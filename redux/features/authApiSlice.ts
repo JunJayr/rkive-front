@@ -223,6 +223,17 @@ export interface AccountImportResult {
   headers?: string[];
 }
 
+export interface AccountBulkDeleteResult {
+  message: string;
+  deleted: Array<{ userID: number; email: string }>;
+  skipped: Array<{ userID: number | string; reason: string }>;
+  counts: {
+    requested: number;
+    deleted: number;
+    skipped: number;
+  };
+}
+
 export interface AcademicEndorsement {
   id?: number;
   endorsed: boolean;
@@ -783,6 +794,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  listUsers: builder.query<User[], {
 	    search?: string;
 	    role?: AccountType;
+	    department?: string;
 	    program?: string;
 	    status?: 'active' | 'inactive';
 	  } | void>({
@@ -790,6 +802,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 		  const params = new URLSearchParams();
 		  if (arg?.search) params.set('search', arg.search);
 		  if (arg?.role) params.set('role', arg.role);
+		  if (arg?.department) params.set('department', arg.department);
 		  if (arg?.program) params.set('program', arg.program);
 		  if (arg?.status) params.set('status', arg.status);
 		  const qs = params.toString();
@@ -830,6 +843,15 @@ const authApiSlice = apiSlice.injectEndpoints({
 		  method: 'POST',
 		  body: {},
 		}),
+	  }),
+
+	  bulkDeleteAccounts: builder.mutation<AccountBulkDeleteResult, string[]>({
+		query: (userIDs) => ({
+		  url: '/accounts/bulk-delete/',
+		  method: 'POST',
+		  body: { userIDs },
+		}),
+		invalidatesTags: ['Accounts'],
 	  }),
 
 	  // --- Dedicated Academic Operations / account management -------------
@@ -1201,6 +1223,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useUpdateUserMutation,
 	useDeleteUserMutation,
 	useSendAccountActivationMutation,
+	useBulkDeleteAccountsMutation,
 	useGetAccountTemplateQuery,
 	useLazyGetAccountTemplateQuery,
 	usePreviewAccountImportMutation,

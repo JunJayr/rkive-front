@@ -1,8 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  FiActivity,
   FiCheckCircle,
   FiDownload,
   FiFileText,
@@ -14,8 +13,6 @@ import {
   FiShield,
   FiTrash2,
   FiUploadCloud,
-  FiUserCheck,
-  FiUserX,
 } from 'react-icons/fi';
 
 import Footer from '@/components/common/Footer';
@@ -30,8 +27,7 @@ import {
   ACCOUNT_TYPE_LABELS,
   normalizeAccountType,
   useAddUserMutation,
-  useDeleteUserMutation,
-  useGetAuditLogsQuery,
+  useBulkDeleteAccountsMutation,
   useGetUserProfileQuery,
   useImportAccountsMutation,
   useLazyGetAccountTemplateQuery,
@@ -46,6 +42,7 @@ import {
 
 const ALL_ROLES: AccountType[] = ['student', 'panel', 'department_head', 'admin', 'superadmin'];
 const CREATABLE_ROLES: AccountType[] = ['student', 'panel', 'department_head', 'admin'];
+const DEPARTMENTS = ['BSIT', 'BSCS', 'BSDS', 'TCM'];
 
 const ROLE_DESCRIPTIONS: Record<AccountType, string> = {
   student: 'Research group workspace: applications, progress, manuscript submission, repository.',
@@ -105,15 +102,15 @@ export default function SuperadminUsersPage() {
 
   const [search, setSearch] = useState('');
   const [role, setRole] = useState<AccountType | ''>('');
-  const [program, setProgram] = useState('');
+  const [department, setDepartment] = useState('');
   const [status, setStatus] = useState<'active' | 'inactive' | ''>('');
 
   const filters = useMemo(() => ({
     search: search.trim(),
     role: role || undefined,
-    program: program.trim(),
+    department: department || undefined,
     status: status || undefined,
-  }), [search, role, program, status]);
+  }), [search, role, department, status]);
 
   const {
     data: users = [],
@@ -125,7 +122,7 @@ export default function SuperadminUsersPage() {
 
   const [addUser, { isLoading: creating }] = useAddUserMutation();
   const [updateUser, { isLoading: savingAccess }] = useUpdateUserMutation();
-  const [deleteUser, { isLoading: deleting }] = useDeleteUserMutation();
+  const [bulkDelete, { isLoading: bulkDeleting }] = useBulkDeleteAccountsMutation();
   const [sendActivation, { isLoading: sendingActivation }] = useSendAccountActivationMutation();
   const [pageNotice, setPageNotice] = useState<NoticeState | null>(null);
 
@@ -134,8 +131,7 @@ export default function SuperadminUsersPage() {
     last_name: '',
     email: '',
     account_type: CREATABLE_ROLES[0],
-    department: '',
-    program_scope: '',
+    department: DEPARTMENTS.includes(profile?.department || '') ? profile!.department! : '',
     password: '',
     repassword: '',
     activation_required: true,
@@ -150,13 +146,29 @@ export default function SuperadminUsersPage() {
   const [commitImport, { isLoading: importing }] = useImportAccountsMutation();
 
   const [selectedUser, setSelectedUser] = useState<AccountUser | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<AccountUser | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
   const [accessNotice, setAccessNotice] = useState<NoticeState | null>(null);
+  const selectAllRef = useRef<HTMLInputElement>(null);
 
-  const { data: accountActivity = [], isFetching: activityLoading } = useGetAuditLogsQuery(
-    selectedUser ? { target_id: String(selectedUser.userID), limit: 12 } : undefined,
-    { skip: !selectedUser },
+  const visibleIds = useMemo(
+    () => users.map((user) => String(user.userID)),
+    [users],
   );
+
+  useEffect(() => {
+    setSelectedIds((previous) => {
+      const next = previous.filter((id) => visibleIds.includes(id));
+      const unchanged = next.length === previous.length && next.every((id, index) => id === previous[index]);
+      return unchanged ? previous : next;
+    });
+  }, [visibleIds]);
+
+  useEffect(() => {
+    if (!selectAllRef.current) return;
+    const selectedVisible = visibleIds.filter((id) => selectedIds.includes(id)).length;
+    selectAllRef.current.indeterminate = selectedVisible > 0 && selectedVisible < visibleIds.length;
+  }, [selectedIds, visibleIds]);
 
   const roleCounts = useMemo(() => {
     const counts: Record<AccountType, number> = {
@@ -166,36 +178,21 @@ export default function SuperadminUsersPage() {
     return counts;
   }, [users]);
 
-  const programOptions = useMemo(() => {
-    const values = new Set<string>();
-    if (profile?.department) values.add(profile.department);
-    users.forEach((user) => {
-      if (user.department) values.add(user.department);
-      (user.program_scope || []).forEach((item) => values.add(item));
-    });
-    return Array.from(values).sort();
-  }, [profile?.department, users]);
-
   const openManage = (user: AccountUser) => {
     setSelectedUser({ ...user });
     setAccessNotice(null);
   };
 
-  const toggleActive = async (user: AccountUser) => {
-    setPageNotice(null);
-    try {
-      await updateUser({
-        userID: user.userID,
-        userData: { is_active: !user.is_active } as never,
-      }).unwrap();
-      setPageNotice({
-        tone: 'success',
-        text: `${user.email} is now ${user.is_active ? 'inactive' : 'active'}.`,
-      });
-      void refetchUsers();
-    } catch (error) {
-      setPageNotice({ tone: 'error', text: errorMessage(error) });
-    }
+  const toggleSelectAll = (checked: boolean) => {
+    setSelectedIds(checked ? visibleIds : []);
+  };
+
+  const toggleSelect = (userID: string, checked: boolean) => {
+    setSelectedIds((previous) => (
+      checked
+        ? (previous.includes(userID) ? previous : [...previous, userID])
+        : previous.filter((id) => id !== userID)
+    ));
   };
 
   const resendActivation = async () => {
@@ -209,25 +206,31 @@ export default function SuperadminUsersPage() {
     }
   };
 
-  const confirmDelete = async () => {
-    if (!deleteTarget) return;
+  const confirmBulkDelete = async () => {
     setPageNotice(null);
     try {
-      const result = await deleteUser(deleteTarget.userID).unwrap();
-      setPageNotice({ tone: 'success', text: result.message });
-      setDeleteTarget(null);
-      if (selectedUser?.userID === deleteTarget.userID) setSelectedUser(null);
+      const result = await bulkDelete(selectedIds).unwrap();
+      const skippedText = result.counts.skipped
+        ? ` ${result.counts.skipped} skipped.`
+        : '';
+      setPageNotice({
+        tone: result.counts.skipped ? 'warning' : 'success',
+        text: `${result.counts.deleted} account(s) deleted.${skippedText}`,
+      });
+      setSelectedIds([]);
+      setBulkConfirmOpen(false);
+      setSelectedUser(null);
       void refetchUsers();
     } catch (error) {
       setPageNotice({ tone: 'error', text: errorMessage(error) });
-      setDeleteTarget(null);
+      setBulkConfirmOpen(false);
     }
   };
 
   const exportCsv = () => {
     const headers = [
       'userID', 'first_name', 'last_name', 'email', 'account_type',
-      'department', 'program_scope', 'is_active',
+      'department', 'is_active',
     ];
     const escape = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
     const lines = [
@@ -239,7 +242,6 @@ export default function SuperadminUsersPage() {
         user.email,
         resolveRole(user),
         user.department || '',
-        (user.program_scope || []).join('; '),
         user.is_active ? 'true' : 'false',
       ].map(escape).join(',')),
     ];
@@ -254,28 +256,35 @@ export default function SuperadminUsersPage() {
   const saveAccess = async () => {
     if (!selectedUser) return;
     const accountType = resolveRole(selectedUser);
+    const userData: Record<string, unknown> = {
+      first_name: selectedUser.first_name,
+      last_name: selectedUser.last_name,
+      email: selectedUser.email,
+      department: selectedUser.department || '',
+    };
+
+    // System-owner access is never granted or changed from this screen.
+    if (accountType !== 'superadmin') {
+      Object.assign(userData, {
+        account_type: accountType,
+        role: accountType,
+        is_staff: accountType === 'admin',
+        is_superuser: false,
+        is_department_head: accountType === 'department_head',
+        is_headdept: accountType === 'department_head',
+        is_faculty: accountType === 'panel',
+        is_student: accountType === 'student',
+        is_dean: false,
+      });
+    }
+
     setAccessNotice(null);
     try {
       await updateUser({
         userID: selectedUser.userID,
-        userData: {
-          first_name: selectedUser.first_name,
-          last_name: selectedUser.last_name,
-          email: selectedUser.email,
-          department: selectedUser.department || '',
-          is_active: Boolean(selectedUser.is_active),
-          account_type: accountType,
-          role: accountType,
-          is_staff: accountType === 'admin' || accountType === 'superadmin',
-          is_superuser: accountType === 'superadmin',
-          is_department_head: accountType === 'department_head',
-          is_headdept: accountType === 'department_head',
-          is_faculty: accountType === 'panel',
-          is_student: accountType === 'student',
-          is_dean: false,
-        } as never,
+        userData: userData as never,
       }).unwrap();
-      setAccessNotice({ tone: 'success', text: `Access updated for ${selectedUser.email}.` });
+      setAccessNotice({ tone: 'success', text: `Account updated for ${selectedUser.email}.` });
       setSelectedUser(null);
       void refetchUsers();
     } catch (error) {
@@ -287,8 +296,15 @@ export default function SuperadminUsersPage() {
     event.preventDefault();
     setCreateNotice(null);
 
-    if (!createForm.activation_required && createForm.password !== createForm.repassword) {
-      setCreateNotice({ tone: 'error', text: 'Passwords do not match.' });
+    const password = createForm.password.trim();
+    const repassword = createForm.repassword.trim();
+    if (password || repassword) {
+      if (password !== repassword) {
+        setCreateNotice({ tone: 'error', text: 'Passwords do not match.' });
+        return;
+      }
+    } else if (!createForm.activation_required) {
+      setCreateNotice({ tone: 'error', text: 'Enter a password or turn on “Send activation email”.' });
       return;
     }
 
@@ -297,16 +313,12 @@ export default function SuperadminUsersPage() {
       last_name: createForm.last_name.trim(),
       email: createForm.email.trim(),
       account_type: createForm.account_type,
-      department: createForm.department.trim() || profile?.department || '',
-      program_scope: createForm.program_scope
-        .split(/[;,]/)
-        .map((item) => item.trim())
-        .filter(Boolean),
+      department: createForm.department,
       activation_required: createForm.activation_required,
     };
-    if (!createForm.activation_required) {
-      body.password = createForm.password;
-      body.repassword = createForm.repassword;
+    if (password) {
+      body.password = password;
+      body.repassword = repassword;
     }
 
     try {
@@ -320,8 +332,7 @@ export default function SuperadminUsersPage() {
         last_name: '',
         email: '',
         account_type: CREATABLE_ROLES[0],
-        department: '',
-        program_scope: '',
+        department: DEPARTMENTS.includes(profile?.department || '') ? profile!.department! : '',
         password: '',
         repassword: '',
         activation_required: true,
@@ -393,7 +404,7 @@ export default function SuperadminUsersPage() {
   const resetFilters = () => {
     setSearch('');
     setRole('');
-    setProgram('');
+    setDepartment('');
     setStatus('');
   };
 
@@ -437,8 +448,8 @@ export default function SuperadminUsersPage() {
             {pageNotice ? (
               <div className="mb-8">
                 <Notice
-                  tone={pageNotice.tone === 'success' ? 'success' : 'error'}
-                  title={pageNotice.tone === 'success' ? 'Done' : 'Account action failed'}
+                  tone={pageNotice.tone}
+                  title={pageNotice.tone === 'success' ? 'Done' : pageNotice.tone === 'warning' ? 'Partial deletion' : 'Account action failed'}
                   message={pageNotice.text}
                 />
               </div>
@@ -489,17 +500,17 @@ export default function SuperadminUsersPage() {
                   </select>
                 </label>
                 <label className="block">
-                  <span className="mb-2 block text-xs font-bold text-mutedSlate">Program</span>
-                  <input
+                  <span className="mb-2 block text-xs font-bold text-mutedSlate">Department</span>
+                  <select
                     className="rk-input"
-                    value={program}
-                    onChange={(event) => setProgram(event.target.value)}
-                    placeholder="BSIT, BSCS..."
-                    list="rkive-programs"
-                  />
-                  <datalist id="rkive-programs">
-                    {programOptions.map((item) => <option key={item} value={item} />)}
-                  </datalist>
+                    value={department}
+                    onChange={(event) => setDepartment(event.target.value)}
+                  >
+                    <option value="">All departments</option>
+                    {DEPARTMENTS.map((item) => (
+                      <option key={item} value={item}>{item}</option>
+                    ))}
+                  </select>
                 </label>
                 <label className="block">
                   <span className="mb-2 block text-xs font-bold text-mutedSlate">Status</span>
@@ -514,6 +525,27 @@ export default function SuperadminUsersPage() {
                   </select>
                 </label>
               </div>
+
+              {selectedIds.length ? (
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
+                  <p className="text-xs font-bold text-rose-800">
+                    {selectedIds.length} account(s) selected
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="rk-button-secondary" onClick={() => setSelectedIds([])}>
+                      Clear selection
+                    </button>
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
+                      onClick={() => setBulkConfirmOpen(true)}
+                    >
+                      <FiTrash2 size={15} aria-hidden="true" />
+                      Delete selected
+                    </button>
+                  </div>
+                </div>
+              ) : null}
 
               <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-mutedSlate">
@@ -553,9 +585,20 @@ export default function SuperadminUsersPage() {
                   <table className="rk-table min-w-[900px]">
                     <thead>
                       <tr>
+                        <th className="w-10">
+                          <input
+                            ref={selectAllRef}
+                            type="checkbox"
+                            className="h-4 w-4 accent-brandNavy"
+                            checked={visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id))}
+                            onChange={(event) => toggleSelectAll(event.target.checked)}
+                            disabled={!visibleIds.length}
+                            aria-label="Select all accounts on this page"
+                          />
+                        </th>
                         <th>Account</th>
                         <th>Role</th>
-                        <th>Program / Department</th>
+                        <th>Department</th>
                         <th>Status</th>
                         <th>Review</th>
                         <th className="text-right">Action</th>
@@ -564,6 +607,17 @@ export default function SuperadminUsersPage() {
                     <tbody>
                       {users.map((user) => (
                         <tr key={user.userID}>
+                          <td>
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4 accent-brandNavy"
+                              checked={selectedIds.includes(String(user.userID))}
+                              onChange={(event) => toggleSelect(String(user.userID), event.target.checked)}
+                              disabled={String(user.userID) === String(profile?.userID)}
+                              aria-label={`Select ${user.email}`}
+                              title={String(user.userID) === String(profile?.userID) ? 'You cannot delete your own account' : undefined}
+                            />
+                          </td>
                           <td>
                             <p className="font-semibold">{user.first_name} {user.last_name}</p>
                             <p className="text-xs text-mutedSlate">{user.email}</p>
@@ -574,12 +628,7 @@ export default function SuperadminUsersPage() {
                               {user.role_label || ACCOUNT_TYPE_LABELS[resolveRole(user)]}
                             </span>
                           </td>
-                          <td>
-                            <p className="text-sm">{user.department || '—'}</p>
-                            {(user.program_scope || []).length ? (
-                              <p className="text-xs text-mutedSlate">{(user.program_scope || []).join(', ')}</p>
-                            ) : null}
-                          </td>
+                          <td className="text-sm">{user.department || '—'}</td>
                           <td><StatusBadge status={user.is_active ? 'active' : 'inactive'} /></td>
                           <td>
                             {user.role_needs_review ? (
@@ -589,31 +638,9 @@ export default function SuperadminUsersPage() {
                             )}
                           </td>
                           <td className="text-right">
-                            <div className="flex flex-wrap justify-end gap-2">
-                              <button type="button" className="rk-button-secondary" onClick={() => openManage(user)}>
-                                Manage
-                              </button>
-                              <button
-                                type="button"
-                                className="rk-button-secondary"
-                                onClick={() => void toggleActive(user)}
-                                disabled={String(user.userID) === String(profile?.userID)}
-                                title={String(user.userID) === String(profile?.userID) ? 'You cannot change your own status' : undefined}
-                              >
-                                {user.is_active ? <FiUserX size={15} aria-hidden="true" /> : <FiUserCheck size={15} aria-hidden="true" />}
-                                {user.is_active ? 'Deactivate' : 'Activate'}
-                              </button>
-                              <button
-                                type="button"
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
-                                onClick={() => setDeleteTarget(user)}
-                                disabled={String(user.userID) === String(profile?.userID)}
-                                title={String(user.userID) === String(profile?.userID) ? 'You cannot delete your own account' : undefined}
-                              >
-                                <FiTrash2 size={15} aria-hidden="true" />
-                                Delete
-                              </button>
-                            </div>
+                            <button type="button" className="rk-button-secondary" onClick={() => openManage(user)}>
+                              Manage
+                            </button>
                           </td>
                         </tr>
                       ))}
@@ -685,29 +712,20 @@ export default function SuperadminUsersPage() {
                       ))}
                     </div>
                   </fieldset>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="block">
-                      <span className="mb-2 block text-xs font-bold text-mutedSlate">Department</span>
-                      <input
-                        className="rk-input"
-                        value={createForm.department}
-                        onChange={(e) => setCreateForm({ ...createForm, department: e.target.value })}
-                        list="create-programs"
-                      />
-                    </label>
-                    <label className="block">
-                      <span className="mb-2 block text-xs font-bold text-mutedSlate">Program scope</span>
-                      <input
-                        className="rk-input"
-                        value={createForm.program_scope}
-                        onChange={(e) => setCreateForm({ ...createForm, program_scope: e.target.value })}
-                        placeholder="BSIT; BSCS"
-                      />
-                    </label>
-                  </div>
-                  <datalist id="create-programs">
-                    {programOptions.map((item) => <option key={item} value={item} />)}
-                  </datalist>
+                  <label className="block">
+                    <span className="mb-2 block text-xs font-bold text-mutedSlate">Department</span>
+                    <select
+                      required
+                      className="rk-input"
+                      value={createForm.department}
+                      onChange={(e) => setCreateForm({ ...createForm, department: e.target.value })}
+                    >
+                      <option value="">Select department</option>
+                      {DEPARTMENTS.map((item) => (
+                        <option key={item} value={item}>{item}</option>
+                      ))}
+                    </select>
+                  </label>
                   <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-brandSurface p-4">
                     <input
                       type="checkbox"
@@ -720,18 +738,39 @@ export default function SuperadminUsersPage() {
                       <span className="block text-xs text-mutedSlate">Recommended. The account stays inactive until the user activates it.</span>
                     </span>
                   </label>
-                  {!createForm.activation_required ? (
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <label className="block">
-                        <span className="mb-2 block text-xs font-bold text-mutedSlate">Password</span>
-                        <input type="password" required className="rk-input" value={createForm.password} onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} />
-                      </label>
-                      <label className="block">
-                        <span className="mb-2 block text-xs font-bold text-mutedSlate">Confirm password</span>
-                        <input type="password" required className="rk-input" value={createForm.repassword} onChange={(e) => setCreateForm({ ...createForm, repassword: e.target.value })} />
-                      </label>
-                    </div>
-                  ) : null}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block">
+                      <span className="mb-2 block text-xs font-bold text-mutedSlate">Password</span>
+                      <input
+                        type="password"
+                        name="password"
+                        autoComplete="new-password"
+                        required={!createForm.activation_required}
+                        className="rk-input"
+                        placeholder="Optional if activation email is on"
+                        value={createForm.password}
+                        onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-2 block text-xs font-bold text-mutedSlate">Confirm password</span>
+                      <input
+                        type="password"
+                        name="repassword"
+                        autoComplete="new-password"
+                        required={!createForm.activation_required}
+                        className="rk-input"
+                        placeholder="Confirm password"
+                        value={createForm.repassword}
+                        onChange={(e) => setCreateForm({ ...createForm, repassword: e.target.value })}
+                      />
+                    </label>
+                  </div>
+                  <p className="-mt-3 text-xs text-mutedSlate">
+                    {createForm.activation_required
+                      ? 'Optional — set a password now, or leave blank and let the activation link set it.'
+                      : 'Required — set the password for this account.'}
+                  </p>
                   <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-5">
                     {creating ? <ActionSpinner label="Creating account" /> : null}
                     <button type="submit" disabled={creating} className="rk-button-primary">
@@ -876,44 +915,45 @@ export default function SuperadminUsersPage() {
                 placeholder="Department name"
               />
             </label>
-            <div className="mt-5 space-y-2">
-              {ALL_ROLES.map((item) => (
-                <label
-                  key={item}
-                  className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 ${
-                    resolveRole(selectedUser) === item
-                      ? 'border-brandNavy bg-brandNavy-50'
-                      : 'border-slate-200'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="access_role"
-                    checked={resolveRole(selectedUser) === item}
-                    onChange={() => setSelectedUser({
-                      ...selectedUser,
-                      account_type: item,
-                      role: item,
-                      is_staff: item === 'admin' || item === 'superadmin',
-                      is_superuser: item === 'superadmin',
-                      is_department_head: item === 'department_head',
-                      is_headdept: item === 'department_head',
-                      is_faculty: item === 'panel',
-                      is_student: item === 'student',
-                    })}
-                  />
-                  <span className="text-sm font-semibold">{ACCOUNT_TYPE_LABELS[item]}</span>
-                </label>
-              ))}
-            </div>
-            <label className="mt-4 flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3">
-              <span className="text-sm font-semibold">Active</span>
-              <input
-                type="checkbox"
-                checked={Boolean(selectedUser.is_active)}
-                onChange={(event) => setSelectedUser({ ...selectedUser, is_active: event.target.checked })}
-              />
-            </label>
+            {resolveRole(selectedUser) === 'superadmin' ? (
+              <div className="mt-5 rounded-xl border border-brandNavy/20 bg-brandNavy-50 px-4 py-3">
+                <p className="text-sm font-bold text-brandNavy">System owner</p>
+                <p className="mt-1 text-xs text-mutedSlate">
+                  Superadmin is not an assignable role. This account’s access level cannot be changed here.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-5 space-y-2">
+                {CREATABLE_ROLES.map((item) => (
+                  <label
+                    key={item}
+                    className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 ${
+                      resolveRole(selectedUser) === item
+                        ? 'border-brandNavy bg-brandNavy-50'
+                        : 'border-slate-200'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="access_role"
+                      checked={resolveRole(selectedUser) === item}
+                      onChange={() => setSelectedUser({
+                        ...selectedUser,
+                        account_type: item,
+                        role: item,
+                        is_staff: item === 'admin',
+                        is_superuser: false,
+                        is_department_head: item === 'department_head',
+                        is_headdept: item === 'department_head',
+                        is_faculty: item === 'panel',
+                        is_student: item === 'student',
+                      })}
+                    />
+                    <span className="text-sm font-semibold">{ACCOUNT_TYPE_LABELS[item]}</span>
+                  </label>
+                ))}
+              </div>
+            )}
             {!selectedUser.is_active ? (
               <button
                 type="button"
@@ -926,54 +966,16 @@ export default function SuperadminUsersPage() {
               </button>
             ) : null}
 
-            <div className="mt-5 rounded-xl border border-slate-200 bg-brandSurface p-4">
-              <div className="flex items-center gap-2">
-                <FiActivity size={15} className="text-brandNavy" aria-hidden="true" />
-                <h4 className="text-sm font-bold text-brandNavy">Recent activity</h4>
-              </div>
-              {activityLoading ? (
-                <div className="mt-3"><ActionSpinner label="Loading activity" /></div>
-              ) : accountActivity.length ? (
-                <ul className="mt-3 space-y-2">
-                  {accountActivity.slice(0, 6).map((log: any) => (
-                    <li key={log.logID} className="rounded-lg bg-white px-3 py-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold text-brandNavy">{log.action}</span>
-                        <span className="text-[10px] text-mutedSlate">
-                          {log.created_at ? new Date(log.created_at).toLocaleString() : ''}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs text-slate-600">{log.summary || '—'}</p>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-2 text-xs text-mutedSlate">No activity has been recorded for this account yet.</p>
-              )}
-            </div>
-
             {accessNotice ? (
               <div className="mt-4">
                 <Notice
                   tone={accessNotice.tone}
-                  title={accessNotice.tone === 'success' ? 'Done' : 'Access not updated'}
+                  title={accessNotice.tone === 'success' ? 'Done' : 'Account not updated'}
                   message={accessNotice.text}
                 />
               </div>
             ) : null}
-            <div className="mt-6 flex flex-wrap justify-end gap-3">
-              <button
-                type="button"
-                className="mr-auto inline-flex items-center gap-1.5 rounded-xl border border-rose-200 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
-                onClick={() => {
-                  setDeleteTarget(selectedUser);
-                  setSelectedUser(null);
-                }}
-                disabled={String(selectedUser.userID) === String(profile?.userID)}
-              >
-                <FiTrash2 size={15} aria-hidden="true" />
-                Delete account
-              </button>
+            <div className="mt-6 flex justify-end gap-3">
               <button type="button" className="rk-button-secondary" onClick={() => setSelectedUser(null)}>
                 Cancel
               </button>
@@ -991,31 +993,31 @@ export default function SuperadminUsersPage() {
         </div>
       ) : null}
 
-      {deleteTarget ? (
+      {bulkConfirmOpen ? (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/70 p-4">
           <div role="alertdialog" aria-modal="true" className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
             <div className="flex items-center gap-2 text-rose-700">
               <FiTrash2 size={20} aria-hidden="true" />
-              <h3 className="text-lg font-bold">Delete this account?</h3>
+              <h3 className="text-lg font-bold">Delete {selectedIds.length} account(s)?</h3>
             </div>
             <p className="mt-4 text-sm text-slate-600">
-              <span className="font-semibold">{deleteTarget.first_name} {deleteTarget.last_name}</span> ({deleteTarget.email}) will lose system access immediately. This cannot be undone.
+              All selected accounts will lose system access immediately. Your own account is skipped automatically. This cannot be undone.
             </p>
             <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-800">
-              Historical nominations and audit records are preserved. A linked Panel / Adviser roster name remains available for past assignments but is unlinked from this login.
+              Historical nominations and audit records are preserved. Linked Panel / Adviser roster names remain available for past assignments.
             </p>
             <div className="mt-6 flex justify-end gap-3">
-              <button type="button" className="rk-button-secondary" onClick={() => setDeleteTarget(null)} disabled={deleting}>
+              <button type="button" className="rk-button-secondary" onClick={() => setBulkConfirmOpen(false)} disabled={bulkDeleting}>
                 Cancel
               </button>
               <button
                 type="button"
                 className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2 text-sm font-bold text-white disabled:opacity-60"
-                onClick={() => void confirmDelete()}
-                disabled={deleting}
+                onClick={() => void confirmBulkDelete()}
+                disabled={bulkDeleting}
               >
-                {deleting ? <ActionSpinner label="Deleting" /> : <FiTrash2 size={15} aria-hidden="true" />}
-                {deleting ? 'Deleting...' : 'Delete account'}
+                {bulkDeleting ? <ActionSpinner label="Deleting" /> : <FiTrash2 size={15} aria-hidden="true" />}
+                {bulkDeleting ? 'Deleting...' : `Delete ${selectedIds.length} account(s)`}
               </button>
             </div>
           </div>
