@@ -747,7 +747,7 @@ export default function SuperadminUsersPage() {
                         autoComplete="new-password"
                         required={!createForm.activation_required}
                         className="rk-input"
-                        placeholder="Optional if activation email is on"
+                        placeholder="Password"
                         value={createForm.password}
                         onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
                       />
@@ -908,12 +908,19 @@ export default function SuperadminUsersPage() {
             </p>
             <label className="mt-4 block">
               <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-mutedSlate">Department</span>
-              <input
+              <select
                 className="rk-input"
                 value={selectedUser.department || ''}
                 onChange={(event) => setSelectedUser({ ...selectedUser, department: event.target.value })}
-                placeholder="Department name"
-              />
+              >
+                <option value="">Select department</option>
+                {DEPARTMENTS.map((item) => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
+                {selectedUser.department && !DEPARTMENTS.includes(selectedUser.department) ? (
+                  <option value={selectedUser.department}>{selectedUser.department}</option>
+                ) : null}
+              </select>
             </label>
             {resolveRole(selectedUser) === 'superadmin' ? (
               <div className="mt-5 rounded-xl border border-brandNavy/20 bg-brandNavy-50 px-4 py-3">

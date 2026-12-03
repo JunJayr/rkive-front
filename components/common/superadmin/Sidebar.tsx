@@ -15,7 +15,6 @@ const menuItems = [
   { name: 'Departments & Heads', href: '/superadmin/departments', icon: FiGrid },
   { name: 'Accounts & Privileged Access', href: '/superadmin/users', icon: FiUsers },
   { name: 'Audit Logs', href: '/superadmin/audit-logs', icon: FiList },
-  { name: 'System Configuration', href: '/superadmin/system', icon: FiSettings },
 ];
 
 export default function Sidebar() {
