@@ -137,6 +137,16 @@ export interface PanelNomination {
   submit_blockers: string[];
   reason: string;
   stage_gate: Pick<StageGate, 'stage' | 'satisfied' | 'missing' | 'message'>;
+  panel_invitations?: Array<{
+    assignment_id: number;
+    faculty_id: number;
+    name: string;
+    position: string;
+    position_label: string;
+    response: 'pending' | 'accepted' | 'declined';
+    response_reason?: string;
+    responded_at?: string | null;
+  }>;
   reviews?: Array<{ review_id: number; reviewer: string; status: string; comments: string; reviewed_at?: string | null }>;
   already_submitted?: boolean;
 }
@@ -447,6 +457,8 @@ export interface WorkflowApplication {
   reviews?: Array<{ review_id: number; reviewer: string; status: string; comments: string; reviewed_at?: string | null }>;
   schedule?: DefenseSchedule | null;
   form_url: string;
+  signed_form_ready?: boolean;
+  signed_form_reason?: string;
   permissions?: {
     can_view: boolean;
     can_edit: boolean;

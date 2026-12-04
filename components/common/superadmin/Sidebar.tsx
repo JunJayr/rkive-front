@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { toast } from 'react-toastify';
-import { FiMenu, FiX, FiHome, FiUsers, FiList, FiSettings, FiLogOut, FiBookOpen, FiChevronLeft, FiChevronRight, FiGrid } from 'react-icons/fi';
+import { FiMenu, FiX, FiHome, FiUsers, FiList, FiLogOut, FiBookOpen, FiChevronLeft, FiChevronRight, FiGrid } from 'react-icons/fi';
 import { useAppDispatch } from '@/redux/hooks';
 import { useLogoutMutation } from '@/redux/features/authApiSlice';
 import { logout as setLogout } from '@/redux/features/authSlice';

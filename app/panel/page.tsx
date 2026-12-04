@@ -118,8 +118,14 @@ function DecisionCard({
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
 
+  const myPanelIds = new Set(
+    (application.panel || [])
+      .filter((member) => member.faculty_id === facultyId || Boolean((member as any).is_mine))
+      .map((member) => member.faculty_id)
+      .filter((id): id is number => typeof id === 'number')
+  );
   const myApproval = application.approvals?.find((approval) =>
-    approval.faculty_id === facultyId && approval.attempt === application.attempt
+    myPanelIds.has(approval.faculty_id) && approval.attempt === application.attempt
   );
   const decided = Boolean(myApproval && ['approved', 'rejected', 'revision_required'].includes(myApproval.status));
 
@@ -229,7 +235,7 @@ export default function PanelDashboardPage() {
 
   const decisionApps = applications.filter((app) =>
     ['submitted', 'pending'].includes(app.status)
-    && app.panel.some((member) => member.faculty_id === facultyId && member.response === 'accepted')
+    && app.panel.some((member) => (member.faculty_id === facultyId || Boolean((member as any).is_mine)) && member.response === 'accepted')
   );
 
   const refreshWorkflow = async () => {

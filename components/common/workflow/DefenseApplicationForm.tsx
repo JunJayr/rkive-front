@@ -276,15 +276,14 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
   };
 
   const handleSubmit = async () => {
-    if (!applicationId) {
-      toast.error('Save or generate the application first.');
-      return;
-    }
     setNotice(null);
     try {
-      await submitApplication(applicationId).unwrap();
+      // Submitting is the save action: persist the current values first so the
+      // student never has to click a separate "save" button.
+      const id = await ensureDraft();
+      await submitApplication(id).unwrap();
       await refresh();
-      toast.success('Application submitted for panel review.');
+      toast.success('Application saved and submitted for panel review.');
     } catch (error) {
       setNotice({ type: 'err', text: errorText(error) });
     }
@@ -305,6 +304,10 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
 
   const handleSignedForm = async () => {
     if (!applicationId) return;
+    if (!application?.signed_form_ready) {
+      toast.info(application?.signed_form_reason || 'The official form unlocks after every panelist approves and signs.');
+      return;
+    }
     try {
       const blob = await getSignedForm(applicationId).unwrap();
       const url = URL.createObjectURL(blob);
@@ -320,14 +323,34 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
     }
   };
 
+  const editable = !application || application.permissions?.can_edit !== false;
+  const formComplete = Boolean(
+    form.department
+      && form.research_title.trim()
+      && form.lead_researcher.trim()
+      && form.lead_contactno.trim()
+      && form.datetime_defense
+      && form.place_defense.trim()
+      && form.documenter.trim()
+      && applicantProponents.length >= 3
+  );
+  const signedFormReady = Boolean(application?.signed_form_ready);
+  const approvalsByFaculty = new Map(
+    (application?.approvals ?? [])
+      .filter((approval) => approval.attempt === application?.attempt)
+      .map((approval) => [approval.faculty_id, approval])
+  );
   const canSubmit = Boolean(
-    application
-      && application.status === 'draft'
-      && application.permissions?.can_submit
-      && application.submit_blockers.length === 0
+    editable
+      && stageState?.available
+      && formComplete
+      && (application
+        ? application.status === 'draft'
+          && application.permissions?.can_submit
+          && application.submit_blockers.length === 0
+        : true)
   );
   const needsRevision = Boolean(application && ['rejected', 'revision_required'].includes(application.status));
-  const editable = !application || application.permissions?.can_edit !== false;
   const gate = application?.stage_gate ?? (stageState && !stageState.available
     ? {
         stage,
@@ -414,16 +437,33 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                         <p className="mt-2 text-xs text-slate-500">No panelists assigned yet. The Department Head assigns panelists for your department.</p>
                       ) : (
                         <ul className="mt-3 space-y-2">
-                          {application.panel.map((member) => (
-                            <li key={member.assignment_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-xs">
-                              <span className="font-semibold text-slate-700">{member.name} <span className="font-normal text-slate-400">· {member.position_label}</span></span>
-                              <span className={`rounded-full px-2 py-0.5 font-bold ${
-                                member.response === 'accepted' ? 'bg-emerald-100 text-emerald-700'
-                                  : member.response === 'declined' ? 'bg-rose-100 text-rose-700'
-                                    : 'bg-amber-100 text-amber-700'
-                              }`}>{member.response}</span>
-                            </li>
-                          ))}
+                          {application.panel.map((member) => {
+                            const approval = approvalsByFaculty.get(member.faculty_id);
+                            const approvalStatus = approval?.status ?? 'pending';
+                            return (
+                              <li key={member.assignment_id} className="rounded-lg bg-white px-3 py-2 text-xs">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="font-semibold text-slate-700">
+                                    {member.name} <span className="font-normal text-slate-400">· {member.position_label}</span>
+                                  </span>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className={`rounded-full px-2 py-0.5 font-bold ${
+                                      member.response === 'accepted' ? 'bg-emerald-100 text-emerald-700'
+                                        : member.response === 'declined' ? 'bg-rose-100 text-rose-700'
+                                          : 'bg-amber-100 text-amber-700'
+                                    }`}>{member.response}</span>
+                                    <span className={`rounded-full px-2 py-0.5 font-bold ${
+                                      approvalStatus === 'approved' ? 'bg-emerald-100 text-emerald-700'
+                                        : approvalStatus === 'rejected' || approvalStatus === 'revision_required' ? 'bg-rose-100 text-rose-700'
+                                          : 'bg-slate-100 text-slate-600'
+                                    }`}>
+                                      {approvalStatus === 'revision_required' ? 'revision' : approvalStatus}
+                                    </span>
+                                  </div>
+                                </div>
+                              </li>
+                            );
+                          })}
                         </ul>
                       )}
                     </div>
@@ -506,9 +546,15 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                       <button type="button" onClick={() => setPreviewUrl(null)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                         <FiArrowLeft size={16} /> Back to Form
                       </button>
-                      <a href={previewUrl ?? '#'} download={`application_${stage}.docx`} className="inline-flex items-center gap-2 rounded-xl bg-[#12186E] px-6 py-3 text-sm font-bold text-white hover:bg-[#0E1358]">
-                        <FiDownload size={17} /> Download Application
-                      </a>
+                      {signedFormReady ? (
+                        <button type="button" onClick={() => void handleSignedForm()} disabled={!applicationId} className="inline-flex items-center gap-2 rounded-xl bg-[#12186E] px-6 py-3 text-sm font-bold text-white hover:bg-[#0E1358] disabled:opacity-50">
+                          <FiDownload size={17} /> Download Signed Form
+                        </button>
+                      ) : (
+                        <p className="max-w-sm text-right text-xs font-semibold text-amber-700">
+                          {application?.signed_form_reason || 'The official signed form becomes downloadable only after every panelist approves and signs.'}
+                        </p>
+                      )}
                     </div>
                   </div>
                 ) : (
@@ -636,13 +682,18 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                             <FiRefreshCw size={17} /> Start Revision
                           </button>
                         )}
-                        {application && (
+                        {application && signedFormReady && (
                           <button type="button" onClick={() => void handleSignedForm()} disabled={!applicationId} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                             <FiDownload size={17} /> Official Form (signed)
                           </button>
                         )}
+                        {application && !signedFormReady && (
+                          <p className="max-w-sm text-xs font-semibold text-amber-700">
+                            {application.signed_form_reason || 'The official signed form unlocks after every panelist approves.'}
+                          </p>
+                        )}
                         <button type="submit" disabled={!editable || busy || !stageState?.available} className="inline-flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 bg-white px-6 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
-                          {generating ? <Spinner sm /> : <><FiFileText size={18} /> Save &amp; Generate Preview</>}
+                          {generating ? <Spinner sm /> : <><FiFileText size={18} /> Preview Form</>}
                         </button>
                         <button type="button" onClick={() => void handleSubmit()} disabled={!canSubmit || busy} className="inline-flex min-h-12 items-center gap-3 rounded-xl bg-[#F9B515] px-8 text-sm font-bold text-[#12186E] hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50">
                           {submitting ? <Spinner sm /> : <><FiCheckCircle size={18} /> Submit Application</>}

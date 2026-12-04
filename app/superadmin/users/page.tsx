@@ -23,6 +23,7 @@ import {
   StatusBadge,
 } from '@/components/common/Feedback';
 import Sidebar from '@/components/common/superadmin/Sidebar';
+import { DEPARTMENTS } from '@/constants/departments';
 import {
   ACCOUNT_TYPE_LABELS,
   normalizeAccountType,
@@ -42,7 +43,6 @@ import {
 
 const ALL_ROLES: AccountType[] = ['student', 'panel', 'department_head', 'admin', 'superadmin'];
 const CREATABLE_ROLES: AccountType[] = ['student', 'panel', 'department_head', 'admin'];
-const DEPARTMENTS = ['BSIT', 'BSCS', 'BSDS', 'TCM'];
 
 const ROLE_DESCRIPTIONS: Record<AccountType, string> = {
   student: 'Research group workspace: applications, progress, manuscript submission, repository.',

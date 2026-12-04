@@ -17,6 +17,7 @@ import {
   useGetEndorsementQuery,
   useGetFacultyQuery,
   useGetMentorshipRequestsQuery,
+  useGetPanelNominationsQuery,
   useGetPanelScoresQuery,
   useGetRevisionItemsQuery,
   useGetRubricsQuery,
@@ -358,9 +359,52 @@ function RevisionVerificationCard({ applicationID }: { applicationID: number }) 
 export function StudentAcademicTools() {
   return (
     <div className="grid gap-5 lg:grid-cols-2">
+      <NominationPanelStatusCard />
       <MentorshipCard />
       <StudentRevisionCard />
     </div>
+  );
+}
+
+function NominationPanelStatusCard() {
+  const { data: nominations = [], isLoading } = useGetPanelNominationsQuery();
+
+  return (
+    <ToolCard title="Panel nomination status" icon={<FiUsers />}>
+      {isLoading ? <ActionSpinner label="Loading nominations" /> : nominations.length === 0 ? (
+        <p className="text-xs text-mutedSlate">No panel nominations submitted yet.</p>
+      ) : (
+        <div className="space-y-4">
+          {nominations.map((nomination) => (
+            <div key={nomination.nomination_id} className="rounded-xl border border-slate-100 bg-brandSurface p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-ink">{nomination.research_title || 'Untitled research'}</p>
+                <StatusBadge status={nomination.status} />
+              </div>
+              <p className="mt-1 text-xs text-mutedSlate">Nomination #{nomination.nomination_id}</p>
+              {!!nomination.panel_invitations?.length ? (
+                <ul className="mt-3 space-y-2">
+                  {nomination.panel_invitations.map((member) => (
+                    <li key={member.assignment_id} className="flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-xs">
+                      <span className="text-slate-700">{member.name} <span className="text-slate-400">- {member.position_label}</span></span>
+                      <span className={`rounded-full px-2 py-0.5 font-bold ${
+                        member.response === 'accepted' ? 'bg-emerald-100 text-emerald-700'
+                          : member.response === 'declined' ? 'bg-rose-100 text-rose-700'
+                            : 'bg-amber-100 text-amber-700'
+                      }`}>
+                        {member.response === 'accepted' ? 'Approved' : member.response === 'declined' ? 'Declined' : 'Pending'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-xs text-mutedSlate">No panel invitation responses yet.</p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </ToolCard>
   );
 }
 

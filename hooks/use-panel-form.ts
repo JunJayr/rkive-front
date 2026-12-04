@@ -414,6 +414,10 @@ export default function usePanelGeneration() {
 
   const handleOfficialForm = async () => {
     if (!nominationId || officialLock.current) return;
+    if (status !== 'approved') {
+      toast.info('The official form unlocks after the nomination is approved.');
+      return;
+    }
     officialLock.current = true;
     try {
       const blob = await generate(false);

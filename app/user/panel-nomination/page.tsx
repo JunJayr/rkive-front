@@ -18,7 +18,7 @@ import {
 } from 'react-icons/fi';
 
 import { usePanelGeneration } from '@/hooks';
-import { useGetDepartmentsQuery } from '@/redux/features/authApiSlice';
+import { DEPARTMENTS, isDepartmentName } from '@/constants/departments';
 
 import Spinner from '@/components/common/Spinner';
 import Footer from '@/components/common/Footer';
@@ -69,15 +69,12 @@ export default function PanelNominationPage() {
     changeFaculty,
     addPanelMember,
     removePanelMember,
-    handleGenerate,
-    handleSaveDraft,
     handleSubmit,
     handleRevision,
     handleOfficialForm,
     clearPreview,
     roleLabel,
   } = usePanelGeneration();
-  const { data: departments = [] } = useGetDepartmentsQuery();
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -149,7 +146,10 @@ export default function PanelNominationPage() {
                 {locked && (
                   <p className="mt-3 flex items-start gap-2 text-xs text-slate-600">
                     <FiInfo className="mt-0.5 shrink-0 text-[#12186E]" />
-                    This nomination is read-only. Use the official form download below for your records.
+                    This nomination is read-only.{' '}
+                    {status === 'approved'
+                      ? 'The official form is available for download below.'
+                      : 'The official form unlocks once the nomination is approved.'}
                   </p>
                 )}
                 {needsRevision && (
@@ -158,6 +158,32 @@ export default function PanelNominationPage() {
                   </button>
                 )}
               </section>
+
+              {!!nomination?.panel_invitations?.length && (
+                <section className="mb-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                  <h2 className="text-base font-bold text-[#12186E]">Panel invitation status</h2>
+                  <p className="mt-1 text-xs text-slate-500">
+                    See which nominated panelists have accepted and who still needs to respond.
+                  </p>
+                  <ul className="mt-4 space-y-2">
+                    {nomination.panel_invitations.map((member) => (
+                      <li key={member.assignment_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-4 py-3 text-sm">
+                        <div>
+                          <p className="font-semibold text-slate-800">{member.name || 'Unknown panelist'}</p>
+                          <p className="text-xs text-slate-500">{member.position_label}</p>
+                        </div>
+                        <span className={`rounded-full px-3 py-1 text-xs font-bold ${
+                          member.response === 'accepted' ? 'bg-emerald-100 text-emerald-700'
+                            : member.response === 'declined' ? 'bg-rose-100 text-rose-700'
+                              : 'bg-amber-100 text-amber-700'
+                        }`}>
+                          {member.response === 'accepted' ? 'Approved' : member.response === 'declined' ? 'Declined' : 'Pending'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
 
               <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
                 <div className="flex items-center gap-4 border-b border-slate-100 bg-[#12186E] px-6 py-6 sm:px-8">
@@ -208,7 +234,7 @@ export default function PanelNominationPage() {
                     </div>
                   </div>
                 ) : (
-                  <form onSubmit={(event) => { event.preventDefault(); void handleGenerate(); }} className="space-y-10 p-5 sm:p-8">
+                  <form onSubmit={(event) => { event.preventDefault(); void handleSubmit(); }} className="space-y-10 p-5 sm:p-8">
                     <section className="space-y-5">
                       <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
                         <FiFileText size={20} className="text-[#12186E]" />
@@ -218,9 +244,12 @@ export default function PanelNominationPage() {
                         <label htmlFor="department" className={labelClass}>Department</label>
                         <select id="department" name="department" value={fields.department} onChange={changeField} disabled={!editable || busy} className={inputClass}>
                           <option value="">Select Department</option>
-                          {departments.map((department) => (
-                            <option key={department.department_id} value={department.name}>{department.name}</option>
+                          {DEPARTMENTS.map((department) => (
+                            <option key={department} value={department}>{department}</option>
                           ))}
+                          {!!fields.department && !isDepartmentName(fields.department) && (
+                            <option value={fields.department}>{fields.department}</option>
+                          )}
                         </select>
                       </div>
                       <div>
@@ -349,8 +378,10 @@ export default function PanelNominationPage() {
                       <div>
                         <p className="text-sm font-bold text-[#12186E]">Before submitting</p>
                         <p className="mt-1 text-xs leading-6 text-slate-600">
-                          Values are saved to the database before a document is generated. After approval,
-                          this roster is copied into every defense form and cannot be replaced there.
+                          Submitting saves this nomination automatically and sends panel invitations for
+                          the first defense draft. After approval, this roster is copied into every defense
+                          form and cannot be replaced there. The official nomination form becomes
+                          downloadable only after the nomination is approved.
                         </p>
                       </div>
                     </div>
@@ -359,19 +390,18 @@ export default function PanelNominationPage() {
                       <p className="text-xs text-slate-400">
                         {nominationId ? `Saved nomination #${nominationId}` : 'Not saved yet'}
                       </p>
-                      <div className="flex w-full flex-wrap justify-end gap-3 sm:w-auto">
-                        {nominationId && ['submitted', 'pending', 'approved'].includes(status) && (
+                      <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+                        {nominationId && status === 'approved' && (
                           <button type="button" onClick={() => void handleOfficialForm()} disabled={busy} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
                             <FiDownload size={17} /> Official Form
                           </button>
                         )}
-                        <button type="button" onClick={() => void handleSaveDraft()} disabled={!editable || busy} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-slate-200 px-6 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
-                          {busy ? <Spinner sm /> : <><FiFileText size={18} /> Save Draft</>}
-                        </button>
-                        <button type="submit" disabled={!editable || busy || blockers.length > 0} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-slate-200 px-6 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
-                          {busy ? <Spinner sm /> : <><FiFileText size={18} /> Save &amp; Generate</>}
-                        </button>
-                        <button type="button" onClick={() => void handleSubmit()} disabled={!editable || busy || blockers.length > 0} className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-xl bg-[#F9B515] px-8 text-sm font-bold text-[#12186E] shadow-sm transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+                        {nominationId && ['submitted', 'pending'].includes(status) && (
+                          <p className="w-full text-right text-xs font-semibold text-amber-700 sm:w-auto">
+                            The official form unlocks once the nomination is approved.
+                          </p>
+                        )}
+                        <button type="submit" disabled={!editable || busy || blockers.length > 0} className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-xl bg-[#F9B515] px-8 text-sm font-bold text-[#12186E] shadow-sm transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
                           {busy ? <Spinner sm /> : <><FiSend size={17} /> Submit Nomination</>}
                         </button>
                       </div>
