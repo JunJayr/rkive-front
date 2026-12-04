@@ -23,7 +23,7 @@ import {
   StatusBadge,
 } from '@/components/common/Feedback';
 import Sidebar from '@/components/common/superadmin/Sidebar';
-import { DEPARTMENTS } from '@/constants/departments';
+import { useDepartmentOptions } from '@/hooks';
 import {
   ACCOUNT_TYPE_LABELS,
   normalizeAccountType,
@@ -131,7 +131,7 @@ export default function SuperadminUsersPage() {
     last_name: '',
     email: '',
     account_type: CREATABLE_ROLES[0],
-    department: DEPARTMENTS.includes(profile?.department || '') ? profile!.department! : '',
+    department: profile?.department || '',
     password: '',
     repassword: '',
     activation_required: true,
@@ -155,6 +155,16 @@ export default function SuperadminUsersPage() {
     () => users.map((user) => String(user.userID)),
     [users],
   );
+
+  const userDepartments = useMemo(
+    () => Array.from(new Set(
+      users.map((user) => (user.department || '').trim()).filter(Boolean),
+    )),
+    [users],
+  );
+  const filterDepartmentOptions = useDepartmentOptions(department, userDepartments);
+  const createDepartmentOptions = useDepartmentOptions(createForm.department);
+  const editDepartmentOptions = useDepartmentOptions(selectedUser?.department);
 
   useEffect(() => {
     setSelectedIds((previous) => {
@@ -332,7 +342,7 @@ export default function SuperadminUsersPage() {
         last_name: '',
         email: '',
         account_type: CREATABLE_ROLES[0],
-        department: DEPARTMENTS.includes(profile?.department || '') ? profile!.department! : '',
+        department: profile?.department || '',
         password: '',
         repassword: '',
         activation_required: true,
@@ -507,8 +517,8 @@ export default function SuperadminUsersPage() {
                     onChange={(event) => setDepartment(event.target.value)}
                   >
                     <option value="">All departments</option>
-                    {DEPARTMENTS.map((item) => (
-                      <option key={item} value={item}>{item}</option>
+                    {filterDepartmentOptions.map((item) => (
+                      <option key={item.value} value={item.value}>{item.label}</option>
                     ))}
                   </select>
                 </label>
@@ -721,8 +731,8 @@ export default function SuperadminUsersPage() {
                       onChange={(e) => setCreateForm({ ...createForm, department: e.target.value })}
                     >
                       <option value="">Select department</option>
-                      {DEPARTMENTS.map((item) => (
-                        <option key={item} value={item}>{item}</option>
+                      {createDepartmentOptions.map((item) => (
+                        <option key={item.value} value={item.value}>{item.label}</option>
                       ))}
                     </select>
                   </label>
@@ -914,12 +924,9 @@ export default function SuperadminUsersPage() {
                 onChange={(event) => setSelectedUser({ ...selectedUser, department: event.target.value })}
               >
                 <option value="">Select department</option>
-                {DEPARTMENTS.map((item) => (
-                  <option key={item} value={item}>{item}</option>
+                {editDepartmentOptions.map((item) => (
+                  <option key={item.value} value={item.value}>{item.label}</option>
                 ))}
-                {selectedUser.department && !DEPARTMENTS.includes(selectedUser.department) ? (
-                  <option value={selectedUser.department}>{selectedUser.department}</option>
-                ) : null}
               </select>
             </label>
             {resolveRole(selectedUser) === 'superadmin' ? (

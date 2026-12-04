@@ -22,7 +22,6 @@ import {
   useGetWorkflowStatusQuery,
   useGetApplicationsQuery,
   useGetApplicationQuery,
-  useGetDepartmentsQuery,
   useCreateApplicationMutation,
   useUpdateApplicationMutation,
   useSubmitApplicationMutation,
@@ -34,6 +33,7 @@ import {
   type Proponent,
 } from '@/redux/features/authApiSlice';
 
+import { useDepartmentOptions } from '@/hooks';
 import Spinner from '@/components/common/Spinner';
 import Footer from '@/components/common/Footer';
 import Sidebar from '@/components/common/Sidebar';
@@ -124,7 +124,6 @@ function statusBadge(status?: string): string {
 export default function DefenseApplicationForm({ stage }: { stage: DefenseStage }) {
   const { data: workflowStatus, isLoading: statusLoading } = useGetWorkflowStatusQuery();
   const { data: applications, isLoading: appsLoading, refetch: refetchApplications } = useGetApplicationsQuery({ stage });
-  const { data: departments = [] } = useGetDepartmentsQuery();
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const stageState = workflowStatus?.stages.find((item) => item.key === stage);
@@ -145,6 +144,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
   const [getSignedForm] = useLazyGetSignedFormQuery();
 
   const [form, setForm] = useState<FormState>(emptyForm);
+  const departmentOptions = useDepartmentOptions(form.department);
   const [proponents, setProponents] = useState<ProponentRow[]>(() => [
     { id: 1, name: '', email: '' },
     { id: 2, name: '', email: '' },
@@ -335,6 +335,12 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       && applicantProponents.length >= 3
   );
   const signedFormReady = Boolean(application?.signed_form_ready);
+  const confirmations = application?.panel_confirmations;
+  const confirmedCount = confirmations?.accepted.length ?? application?.panel_readiness.accepted.length ?? 0;
+  const assignedCount = confirmations?.count ?? application?.panel_readiness.count ?? 0;
+  const pendingConfirmations = confirmations?.pending ?? application?.panel_readiness.pending ?? [];
+  const declinedConfirmations = confirmations?.declined ?? application?.panel_readiness.declined ?? [];
+  const allConfirmed = confirmations?.all_accepted ?? application?.panel_readiness.all_accepted ?? false;
   const approvalsByFaculty = new Map(
     (application?.approvals ?? [])
       .filter((approval) => approval.attempt === application?.attempt)
@@ -468,17 +474,25 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                       )}
                     </div>
                     <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
-                      <h3 className="flex items-center gap-2 text-sm font-bold text-slate-800"><FiCheckCircle size={16} className="text-[#12186E]" /> Panel readiness</h3>
+                      <h3 className="flex items-center gap-2 text-sm font-bold text-slate-800"><FiCheckCircle size={16} className="text-[#12186E]" /> Panel confirmation · {application.stage_label}</h3>
                       <p className="mt-2 text-xs text-slate-600">
-                        {application.panel_readiness.distinct_count} of at least 3 distinct panelists assigned.
-                        {application.panel_readiness.all_accepted ? ' All assigned panelists accepted.' : ''}
+                        {confirmedCount} of {assignedCount || 0} assigned member(s) confirmed this stage.
+                        {allConfirmed
+                          ? ' Every member, including the adviser, accepted the invitation.'
+                          : ' Every assigned member must accept before you can submit this defense.'}
                       </p>
                       <div className="mt-3 space-y-1 text-xs">
-                        {!!application.panel_readiness.pending.length && (
-                          <p className="text-amber-700">Pending: {application.panel_readiness.pending.join(', ')}</p>
+                        {!!pendingConfirmations.length && (
+                          <p className="text-amber-700">Pending confirmation: {pendingConfirmations.join(', ')}</p>
                         )}
-                        {!!application.panel_readiness.declined.length && (
-                          <p className="text-rose-700">Declined: {application.panel_readiness.declined.join(', ')}</p>
+                        {!!declinedConfirmations.length && (
+                          <p className="text-rose-700">Declined: {declinedConfirmations.join(', ')}</p>
+                        )}
+                        {!!confirmations?.approved.length && (
+                          <p className="text-emerald-700">Approved: {confirmations.approved.join(', ')}</p>
+                        )}
+                        {!!confirmations?.rejected.length && (
+                          <p className="text-rose-700">Needs revision / rejected: {confirmations.rejected.join(', ')}</p>
                         )}
                         {application.panel_locked && <p className="font-semibold text-slate-600">Panel is locked for this attempt.</p>}
                       </div>
@@ -565,8 +579,8 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                         <label htmlFor="department" className={labelClass}>Department *</label>
                         <select id="department" name="department" value={form.department} onChange={changeField} required disabled={!editable || busy} className={inputClass}>
                           <option value="">Select Department</option>
-                          {departments.map((department) => (
-                            <option key={department.department_id} value={department.name}>{department.name}</option>
+                          {departmentOptions.map((department) => (
+                            <option key={department.value} value={department.value}>{department.label}</option>
                           ))}
                         </select>
                       </div>

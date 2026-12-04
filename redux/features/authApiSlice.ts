@@ -450,6 +450,16 @@ export interface WorkflowApplication {
     declined: string[];
     all_accepted: boolean;
   };
+  panel_confirmations: {
+    count: number;
+    accepted: string[];
+    pending: string[];
+    declined: string[];
+    approved: string[];
+    rejected: string[];
+    all_accepted: boolean;
+    all_approved: boolean;
+  };
   stage_gate: StageGate;
   submit_blockers: string[];
   other_reviewers: [boolean, string];

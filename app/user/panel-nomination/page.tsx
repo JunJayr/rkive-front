@@ -17,8 +17,7 @@ import {
   FiUsers,
 } from 'react-icons/fi';
 
-import { usePanelGeneration } from '@/hooks';
-import { DEPARTMENTS, isDepartmentName } from '@/constants/departments';
+import { useDepartmentOptions, usePanelGeneration } from '@/hooks';
 
 import Spinner from '@/components/common/Spinner';
 import Footer from '@/components/common/Footer';
@@ -75,6 +74,7 @@ export default function PanelNominationPage() {
     clearPreview,
     roleLabel,
   } = usePanelGeneration();
+  const departmentOptions = useDepartmentOptions(fields.department);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -244,12 +244,9 @@ export default function PanelNominationPage() {
                         <label htmlFor="department" className={labelClass}>Department</label>
                         <select id="department" name="department" value={fields.department} onChange={changeField} disabled={!editable || busy} className={inputClass}>
                           <option value="">Select Department</option>
-                          {DEPARTMENTS.map((department) => (
-                            <option key={department} value={department}>{department}</option>
+                          {departmentOptions.map((department) => (
+                            <option key={department.value} value={department.value}>{department.label}</option>
                           ))}
-                          {!!fields.department && !isDepartmentName(fields.department) && (
-                            <option value={fields.department}>{fields.department}</option>
-                          )}
                         </select>
                       </div>
                       <div>

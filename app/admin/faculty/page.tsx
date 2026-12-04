@@ -5,6 +5,7 @@ import { FiUsers, FiPlus, FiEdit2, FiTrash2, FiX, FiSave, FiLink, FiInfo, FiAler
 import Sidebar from '@/components/common/admin/Sidebar';
 import Footer from '@/components/common/Footer';
 import Spinner from '@/components/common/Spinner';
+import { useDepartmentOptions } from '@/hooks';
 import {
   useGetAdminFacultyQuery,
   useCreateFacultyMutation,
@@ -36,6 +37,7 @@ export default function AdminFacultyPage() {
 
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<FacultyForm>(emptyForm);
+  const departmentOptions = useDepartmentOptions(form.department);
   const [error, setError] = useState<string | null>(null);
 
   const usersById = useMemo(() => {
@@ -242,7 +244,12 @@ export default function AdminFacultyPage() {
                 </div>
                 <div>
                   <label htmlFor="f-dept" className="mb-2 block text-sm font-semibold text-slate-700">Department</label>
-                  <input id="f-dept" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className={inputClass} placeholder="Department" />
+                  <select id="f-dept" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className={inputClass}>
+                    <option value="">Select department</option>
+                    {departmentOptions.map((item) => (
+                      <option key={item.value} value={item.value}>{item.label}</option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
