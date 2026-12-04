@@ -401,9 +401,17 @@ export default function PanelNominationPage() {
                             The official form unlocks once the nomination is approved.
                           </p>
                         )}
-                        <button type="submit" disabled={!editable || busy || blockers.length > 0} className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-xl bg-[#F9B515] px-8 text-sm font-bold text-[#12186E] shadow-sm transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
-                          {busy ? <Spinner sm /> : <><FiSend size={17} /> Submit Nomination</>}
-                        </button>
+                        {editable ? (
+                          <button type="submit" disabled={busy || blockers.length > 0} className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-xl bg-[#F9B515] px-8 text-sm font-bold text-[#12186E] shadow-sm transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+                            {busy ? <Spinner sm /> : <><FiSend size={17} /> Submit</>}
+                          </button>
+                        ) : status !== 'approved' && (
+                          <p className={`w-full text-right text-xs font-semibold sm:w-auto ${needsRevision ? 'text-amber-700' : 'text-slate-500'}`}>
+                            {needsRevision
+                              ? 'Start a revision above to update and resubmit this nomination.'
+                              : 'Nomination submitted. Waiting for every nominated panelist to accept.'}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </form>

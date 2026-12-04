@@ -60,7 +60,7 @@ export default function AdminPanelNominationFormPage() {
                   </div>
                   <div>
                     <label htmlFor="date" className="mb-2 block text-sm font-semibold text-slate-700">Date</label>
-                    <input id="date" value={date} onChange={(e) => setDate(e.target.value)} placeholder="e.g. 2026-11-09" className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-[#12186E] focus:ring-2 focus:ring-[#12186E]/15" />
+                    <input id="date" value={date} onChange={(e) => setDate(e.target.value)} placeholder="e.g. 04-12-26" className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-[#12186E] focus:ring-2 focus:ring-[#12186E]/15" />
                   </div>
                 </div>
                 <div className="flex items-start gap-3 rounded-xl bg-blue-50 p-4 text-xs leading-6 text-slate-600">
