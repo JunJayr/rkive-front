@@ -20,6 +20,7 @@ import {
 import { useDepartmentOptions, usePanelGeneration } from '@/hooks';
 
 import Spinner from '@/components/common/Spinner';
+import { NominationStageTracker } from '@/components/common/workflow/NominationReviews';
 import Footer from '@/components/common/Footer';
 import Sidebar from '@/components/common/Sidebar';
 import Layout from '@/components/utils/Layout';
@@ -34,6 +35,8 @@ const FIXED_ROLE_KEYS = ['adviser', 'panel_chair', 'panel1'];
 function statusStyle(status: string): string {
   switch (status) {
     case 'approved': return 'bg-emerald-100 text-emerald-800';
+    case 'adviser_approved':
+    case 'panel_invited': return 'bg-blue-100 text-blue-800';
     case 'submitted':
     case 'pending': return 'bg-blue-100 text-blue-800';
     case 'rejected': return 'bg-rose-100 text-rose-800';
@@ -143,6 +146,43 @@ export default function PanelNominationPage() {
                     Review comment: {decisionReason}
                   </p>
                 )}
+                {nomination && (
+                  <div className="mt-4 space-y-2">
+                    <NominationStageTracker nomination={nomination} />
+                    <div className="grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
+                      <p className="rounded-lg bg-slate-50 px-3 py-2">
+                        Adviser approval:{' '}
+                        <strong className="text-slate-800">
+                          {nomination.adviser_approved_at
+                            ? `${new Date(nomination.adviser_approved_at).toLocaleString()}${nomination.adviser_approved_by ? ` by ${nomination.adviser_approved_by}` : ''}`
+                            : 'Pending'}
+                        </strong>
+                      </p>
+                      <p className="rounded-lg bg-slate-50 px-3 py-2">
+                        Department Head final approval:{' '}
+                        <strong className="text-slate-800">
+                          {nomination.department_head_approved_at
+                            ? `${new Date(nomination.department_head_approved_at).toLocaleString()}${nomination.department_head_approved_by ? ` by ${nomination.department_head_approved_by}` : ''}`
+                            : 'Pending panel responses / Department Head action'}
+                        </strong>
+                      </p>
+                    </div>
+                    {!!nomination.reviews?.length && (
+                      <div className="rounded-lg bg-slate-50 px-3 py-2">
+                        <p className="font-bold text-slate-700">Review history</p>
+                        <ul className="mt-1 space-y-1">
+                          {nomination.reviews.map((review) => (
+                            <li key={review.review_id}>
+                              {review.reviewer || 'Reviewer'} — {(review.status || 'pending').replace('_', ' ')}
+                              {review.reviewed_at ? ` · ${new Date(review.reviewed_at).toLocaleString()}` : ''}
+                              {review.comments ? ` — “${review.comments}”` : ''}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
                 {locked && (
                   <p className="mt-3 flex items-start gap-2 text-xs text-slate-600">
                     <FiInfo className="mt-0.5 shrink-0 text-[#12186E]" />
@@ -171,13 +211,19 @@ export default function PanelNominationPage() {
                         <div>
                           <p className="font-semibold text-slate-800">{member.name || 'Unknown panelist'}</p>
                           <p className="text-xs text-slate-500">{member.position_label}</p>
+                          {member.response_reason ? (
+                            <p className="mt-0.5 text-xs font-semibold text-rose-700">Decline reason: {member.response_reason}</p>
+                          ) : null}
+                          {member.responded_at ? (
+                            <p className="mt-0.5 text-[11px] text-slate-400">Responded {new Date(member.responded_at).toLocaleString()}</p>
+                          ) : null}
                         </div>
                         <span className={`rounded-full px-3 py-1 text-xs font-bold ${
                           member.response === 'accepted' ? 'bg-emerald-100 text-emerald-700'
                             : member.response === 'declined' ? 'bg-rose-100 text-rose-700'
                               : 'bg-amber-100 text-amber-700'
                         }`}>
-                          {member.response === 'accepted' ? 'Approved' : member.response === 'declined' ? 'Declined' : 'Pending'}
+                          {member.response === 'accepted' ? 'Accepted' : member.response === 'declined' ? 'Declined' : 'Pending'}
                         </span>
                       </li>
                     ))}
@@ -375,10 +421,13 @@ export default function PanelNominationPage() {
                       <div>
                         <p className="text-sm font-bold text-[#12186E]">Before submitting</p>
                         <p className="mt-1 text-xs leading-6 text-slate-600">
-                          Submitting saves this nomination automatically and sends panel invitations for
-                          the first defense draft. After approval, this roster is copied into every defense
-                          form and cannot be replaced there. The official nomination form becomes
-                          downloadable only after the nomination is approved.
+                          Exact sequence: you submit → your Adviser reviews and approves → panel
+                          invitations are sent → panelists accept or decline → the Department Head gives
+                          final approval. Accepting an invitation is not final approval. After approval,
+                          this roster is copied into every defense form and cannot be replaced there.
+                          If a panelist declines, the Department Head must select a replacement before
+                          final approval. The official nomination form becomes downloadable only after
+                          the nomination is approved.
                         </p>
                       </div>
                     </div>
@@ -406,7 +455,11 @@ export default function PanelNominationPage() {
                           <p className={`w-full text-right text-xs font-semibold sm:w-auto ${needsRevision ? 'text-amber-700' : 'text-slate-500'}`}>
                             {needsRevision
                               ? 'Start a revision above to update and resubmit this nomination.'
-                              : 'Nomination submitted. Waiting for every nominated panelist to accept.'}
+                              : status === 'submitted' || status === 'pending'
+                                ? 'Nomination submitted. Waiting for Adviser review.'
+                                : status === 'adviser_approved' || status === 'panel_invited'
+                                  ? 'Adviser approved and invitations sent. Waiting for panel responses and Department Head final approval.'
+                                  : 'Nomination submitted. Waiting for every nominated panelist to accept.'}
                           </p>
                         )}
                       </div>

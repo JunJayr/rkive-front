@@ -50,12 +50,15 @@ export default function useLogin() {
         || Boolean(roleResponse.is_admin ?? roleResponse.is_research_admin);
       const isPanel = accountType === 'panel'
         || Boolean(roleResponse.is_panel ?? roleResponse.is_faculty);
+      // Dean is a real final-approver role on the backend (/user-role/
+      // is_dean + account_type 'dean'); ordinary Admin accounts are not Deans.
+      const isDean = accountType === 'dean' || Boolean(roleResponse.is_dean);
 
       dispatch(setAuthLogin({
         isActive: roleResponse.is_active,
         isStaff: isAdmin,
         isSuperuser: isSuperadmin,
-        isDean: false,
+        isDean,
         isHeadDept: isDepartmentHead,
         isDepartmentHead,
         isFaculty: isPanel,
@@ -80,6 +83,8 @@ export default function useLogin() {
 
       if (isSuperadmin) {
         router.push('/superadmin');
+      } else if (isDean) {
+        router.push('/dean');
       } else if (isDepartmentHead) {
         router.push('/department-head');
       } else if (isAdmin) {

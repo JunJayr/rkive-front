@@ -12,7 +12,11 @@ import { logout as setLogout } from '@/redux/features/authSlice';
 
 const menuItems = [
   { name: 'Overview', href: '/department-head', icon: FiHome },
+  { name: 'Panel Registrations', href: '/department-head#panel-registrations', icon: FiShield },
+  { name: 'Student Registrations', href: '/department-head#student-registrations', icon: FiClipboard },
+  { name: 'Nominations', href: '/department-head#nominations', icon: FiClipboard },
   { name: 'Defense Applications', href: '/department-head#applications', icon: FiClipboard },
+  { name: 'Schedule Calendar', href: '/department-head#schedule-calendar', icon: FiCalendar },
   { name: 'Schedules', href: '/department-head#schedules', icon: FiCalendar },
   { name: 'Notifications', href: '/department-head#notifications', icon: FiBell },
 ];

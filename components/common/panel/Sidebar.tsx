@@ -12,9 +12,10 @@ import { logout as setLogout } from '@/redux/features/authSlice';
 
 const menuItems = [
   { name: 'Dashboard', href: '/panel', icon: FiHome },
+  { name: 'My Registration', href: '/panel/registration', icon: FiShield },
   { name: 'Panel Invitations', href: '/panel#invitations', icon: FiFileText },
   { name: 'Review Queue', href: '/panel#reviews', icon: FiCheckSquare },
-  { name: 'My Schedule', href: '/panel#schedule', icon: FiClock },
+  { name: 'My Schedule', href: '/panel/schedule', icon: FiClock },
   { name: 'Repository', href: '/user/search', icon: FiBookOpen },
 ];
 

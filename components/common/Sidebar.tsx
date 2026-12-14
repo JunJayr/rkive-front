@@ -29,9 +29,11 @@ import Spinner from '@/components/common/Spinner';
 
 const menuItems = [
   { name: 'Dashboard', href: '/user', icon: FiHome },
+  { name: 'Academic Registration', href: '/user/academic-registration', icon: FiCheckSquare },
   { name: 'Browse Research', href: '/user/search', icon: FiSearch },
   { name: 'My Collection', href: '/user/bookmarks', icon: FiBookmark },
   { name: 'Panel Nomination', href: '/user/panel-nomination', icon: FiUsers },
+  { name: 'Defense Schedule', href: '/user/schedule', icon: FiClipboard },
   { name: 'Submit Manuscript', href: '/user/submit-study', icon: FiUploadCloud },
 ];
 
@@ -57,6 +59,7 @@ export default function Sidebar() {
   const isDefenseRoute = pathname.startsWith('/user/defense-application');
   const showHeadPortal = auth.isSuperuser || auth.isDepartmentHead || auth.isHeadDept || auth.canAssignPanels;
   const showPanelPortal = auth.isPanel || auth.isFaculty || auth.isSuperuser || auth.isStaff;
+  const showDeanPortal = auth.isDean || auth.accountType === 'dean';
 
   useEffect(() => { setMobileOpen(false); }, [pathname]);
   useEffect(() => { if (isDefenseRoute) setDefenseOpen(true); }, [isDefenseRoute]);
@@ -195,7 +198,7 @@ export default function Sidebar() {
             </ul>
           )}
 
-          {(showHeadPortal || showPanelPortal) && (
+          {(showHeadPortal || showPanelPortal || showDeanPortal) && (
             <>
               <div className="my-5 border-t border-white/10" />
               {expanded && (
@@ -211,6 +214,18 @@ export default function Sidebar() {
                     >
                       <FiShield size={19} />
                       {expanded && <span className="text-[13px] font-semibold">Department Head Portal</span>}
+                    </Link>
+                  </li>
+                )}
+                {showDeanPortal && (
+                  <li>
+                    <Link
+                      href="/dean"
+                      title={!expanded ? 'Dean Final Approval' : undefined}
+                      className={`flex h-11 items-center rounded-xl text-blue-100/90 transition-colors hover:bg-white/10 hover:text-white ${expanded ? 'gap-3 px-3.5' : 'justify-center'}`}
+                    >
+                      <FiShield size={19} />
+                      {expanded && <span className="text-[13px] font-semibold">Dean Final Approval</span>}
                     </Link>
                   </li>
                 )}

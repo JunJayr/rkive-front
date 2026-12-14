@@ -1,0 +1,594 @@
+'use client';
+
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { FiClipboard, FiEye, FiPlus, FiSend, FiTrash2, FiUserCheck, FiUsers } from 'react-icons/fi';
+
+import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
+import Spinner from '@/components/common/Spinner';
+import { useDepartmentOptions } from '@/hooks';
+import {
+  useGetAssignedStudentRegistrationsQuery,
+  useGetDepartmentPanelRegistrationsQuery,
+  useGetFacultyQuery,
+  useGetPanelRegistrationQuery,
+  useGetStudentRegistrationQuery,
+  useLazyGetPanelRegistrationSignatureQuery,
+  useReviewPanelRegistrationMutation,
+  useReviewStudentRegistrationMutation,
+  useSubmitPanelRegistrationMutation,
+  useSubmitStudentRegistrationMutation,
+  type RegistrationDecision,
+  type StudentRegistration,
+} from '@/redux/features/authApiSlice';
+import { formatDateTime, workflowErrorText, workflowInputClass } from './errors';
+
+type NoticeState = { tone: 'success' | 'error'; text: string } | null;
+
+const labelClass = 'mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500';
+
+/** Authenticated view of a panel registration e-signature image. */
+export function PanelSignatureImage({ registrationId }: { registrationId: number }) {
+  const [fetchSignature, { isFetching, error }] = useLazyGetPanelRegistrationSignatureQuery();
+  const [url, setUrl] = useState<string | null>(null);
+
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+
+  const toggle = async () => {
+    if (url) { setUrl(null); return; }
+    try {
+      const blob = await fetchSignature(registrationId).unwrap();
+      setUrl(URL.createObjectURL(blob));
+    } catch {
+      // Inline error rendered below.
+    }
+  };
+
+  return (
+    <span className="inline-flex flex-col gap-1">
+      <button
+        type="button"
+        onClick={() => void toggle()}
+        disabled={isFetching}
+        className="inline-flex items-center gap-1 text-xs font-bold text-[#12186E] hover:underline disabled:opacity-50"
+      >
+        <FiEye size={13} /> {isFetching ? 'Loading signature…' : url ? 'Hide e-signature' : 'View e-signature'}
+      </button>
+      {error ? <span className="text-xs text-rose-700">{workflowErrorText(error)}</span> : null}
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt="Registered panel e-signature" className="max-h-24 rounded-lg border border-slate-200 bg-white object-contain p-1" />
+      ) : null}
+    </span>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Student academic registration (after login/account activation)              */
+/* -------------------------------------------------------------------------- */
+
+interface ProponentRow { id: number; name: string; email: string; student_number: string }
+
+export function StudentRegistrationCard() {
+  const { data: registration, isLoading, refetch } = useGetStudentRegistrationQuery();
+  const { data: faculty = [] } = useGetFacultyQuery();
+  const [submitRegistration, { isLoading: submitting }] = useSubmitStudentRegistrationMutation();
+  const [department, setDepartment] = useState('');
+  const [adviserId, setAdviserId] = useState('');
+  const [proponents, setProponents] = useState<ProponentRow[]>(() => [
+    { id: 1, name: '', email: '', student_number: '' },
+    { id: 2, name: '', email: '', student_number: '' },
+    { id: 3, name: '', email: '', student_number: '' },
+  ]);
+  const nextId = useRef(4);
+  const loadedMarker = useRef('');
+  const [notice, setNotice] = useState<NoticeState>(null);
+  const departmentOptions = useDepartmentOptions(department, registration ? [registration.department] : []);
+
+  // Only accounts linked to a login can be the assigned adviser (backend rule).
+  const adviserOptions = faculty.filter((member) => member.user !== null && member.user !== undefined && member.user !== '');
+
+  useEffect(() => {
+    if (!registration) return;
+    const marker = `${registration.status}:${registration.submitted_at ?? ''}:${registration.approved_at ?? ''}`;
+    if (loadedMarker.current === marker) return;
+    loadedMarker.current = marker;
+    setDepartment(registration.department || '');
+    setAdviserId(registration.adviser_id ? String(registration.adviser_id) : '');
+    const saved = registration.proponents ?? [];
+    setProponents([
+      ...saved.map((p, index) => ({
+        id: index + 1,
+        name: p.name || '',
+        email: p.email || '',
+        student_number: p.student_number || '',
+      })),
+      ...Array.from({ length: Math.max(0, 3 - saved.length) }, () => ({
+        id: nextId.current++, name: '', email: '', student_number: '',
+      })),
+    ]);
+    nextId.current = Math.max(nextId.current, saved.length + 1);
+  }, [registration]);
+
+  const status = registration?.status ?? 'draft';
+  const formVisible = !['submitted', 'approved'].includes(status);
+
+  const submit = async () => {
+    setNotice(null);
+    const cleaned = proponents
+      .filter((row) => row.name.trim())
+      .map((row) => ({ name: row.name.trim(), email: row.email.trim(), student_number: row.student_number.trim() }));
+    if (!department.trim()) { setNotice({ tone: 'error', text: 'Department is required.' }); return; }
+    if (!adviserId) { setNotice({ tone: 'error', text: 'Select your assigned Adviser. Only that adviser can approve this registration.' }); return; }
+    if (cleaned.length < 1) { setNotice({ tone: 'error', text: 'Add at least one proponent (yourself as lead is added automatically if omitted).' }); return; }
+    try {
+      await submitRegistration({ department: department.trim(), adviser_id: Number(adviserId), proponents: cleaned }).unwrap();
+      setNotice({ tone: 'success', text: 'Academic registration submitted. Your assigned Adviser will approve, reject, or request revision.' });
+      loadedMarker.current = '';
+      await refetch();
+    } catch (error) {
+      setNotice({ tone: 'error', text: workflowErrorText(error) });
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <section className="rk-card p-5 sm:p-6" aria-label="Student academic registration">
+        <ActionSpinner label="Loading academic registration" />
+      </section>
+    );
+  }
+
+  return (
+    <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Student academic registration">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="flex items-center gap-2 text-base font-bold text-brandNavy">
+            <FiClipboard /> Academic registration
+          </h3>
+          <p className="mt-1 max-w-2xl text-xs leading-5 text-mutedSlate">
+            Account activation (email verification) only lets you sign in. Academic registration is a
+            separate step: your assigned Adviser must approve it before you can submit a Panel
+            Nomination or defense application.
+          </p>
+        </div>
+        <StatusBadge status={status} />
+      </div>
+
+      {registration ? (
+        <dl className="grid gap-2 rounded-xl border border-slate-100 bg-brandSurface p-4 text-xs sm:grid-cols-2">
+          <div><dt className="font-bold text-slate-500">Department</dt><dd className="mt-0.5 text-slate-800">{registration.department || '—'}</dd></div>
+          <div><dt className="font-bold text-slate-500">Assigned Adviser</dt><dd className="mt-0.5 text-slate-800">{registration.adviser_name || 'Not selected yet'}</dd></div>
+          <div><dt className="font-bold text-slate-500">Submitted</dt><dd className="mt-0.5 text-slate-800">{formatDateTime(registration.submitted_at)}</dd></div>
+          <div><dt className="font-bold text-slate-500">Adviser decision</dt><dd className="mt-0.5 text-slate-800">{registration.approved_at ? formatDateTime(registration.approved_at) : status === 'submitted' ? 'Awaiting Adviser review' : '—'}</dd></div>
+          {!!registration.reason && (
+            <div className="sm:col-span-2"><dt className="font-bold text-rose-600">Adviser reason</dt><dd className="mt-0.5 text-rose-700">{registration.reason}</dd></div>
+          )}
+          {!!registration.proponents?.length && (
+            <div className="sm:col-span-2">
+              <dt className="font-bold text-slate-500">Proponents</dt>
+              <dd className="mt-1 flex flex-wrap gap-1.5">
+                {registration.proponents.map((p) => (
+                  <span key={p.proponent_id} className="rounded-full bg-white px-2.5 py-1 font-semibold text-slate-700 ring-1 ring-slate-200">
+                    {p.name}{p.is_lead ? ' (lead)' : ''}{p.student_number ? ` · ${p.student_number}` : ''}
+                  </span>
+                ))}
+              </dd>
+            </div>
+          )}
+        </dl>
+      ) : null}
+
+      {status === 'submitted' && (
+        <Notice tone="warning" title="Awaiting Adviser approval" message="Your assigned Adviser reviews this registration. You will be notified of the decision here and in your notifications." />
+      )}
+      {status === 'approved' && (
+        <Notice tone="success" title="Academic registration approved" message="You may now proceed to the Panel Nomination and defense workflow." />
+      )}
+
+      {formVisible && (
+        <div className="space-y-4 border-t border-slate-100 pt-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="student-reg-department" className={labelClass}>Department *</label>
+              <select id="student-reg-department" value={department} onChange={(e) => setDepartment(e.target.value)} disabled={submitting} className={workflowInputClass}>
+                <option value="">Select department</option>
+                {departmentOptions.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="student-reg-adviser" className={labelClass}>Assigned Adviser *</label>
+              <select id="student-reg-adviser" value={adviserId} onChange={(e) => setAdviserId(e.target.value)} disabled={submitting} className={workflowInputClass}>
+                <option value="">Select your adviser</option>
+                {adviserOptions.map((member) => (
+                  <option key={member.facultyID} value={member.facultyID}>
+                    {member.name}{member.department ? ` — ${member.department}` : ''}{member.title ? ` (${member.title})` : ''}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-[11px] text-slate-500">Only linked Panel / Adviser accounts can approve registrations.</p>
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-sm font-bold text-slate-800">Proponents and their information</h4>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setProponents((rows) => [...rows, { id: nextId.current++, name: '', email: '', student_number: '' }])}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#12186E] px-2.5 py-1.5 text-xs font-bold text-[#12186E] hover:bg-blue-50 disabled:opacity-50"
+              >
+                <FiPlus size={13} /> Add proponent
+              </button>
+            </div>
+            <div className="grid gap-3">
+              {proponents.map((row, index) => (
+                <div key={row.id} className="grid gap-2 rounded-xl border border-slate-100 bg-slate-50/70 p-3 sm:grid-cols-[36px_1fr_1fr_1fr_auto] sm:items-end">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-xs font-bold text-[#12186E]">{index + 1}</span>
+                  <div>
+                    <label htmlFor={`prop-name-${row.id}`} className={labelClass}>Full name</label>
+                    <input id={`prop-name-${row.id}`} value={row.name} onChange={(e) => setProponents((rows) => rows.map((r) => r.id === row.id ? { ...r, name: e.target.value } : r))} disabled={submitting} placeholder="Full name" className={workflowInputClass} />
+                  </div>
+                  <div>
+                    <label htmlFor={`prop-email-${row.id}`} className={labelClass}>Email</label>
+                    <input id={`prop-email-${row.id}`} type="email" value={row.email} onChange={(e) => setProponents((rows) => rows.map((r) => r.id === row.id ? { ...r, email: e.target.value } : r))} disabled={submitting} placeholder="name@example.com" className={workflowInputClass} />
+                  </div>
+                  <div>
+                    <label htmlFor={`prop-number-${row.id}`} className={labelClass}>Student number</label>
+                    <input id={`prop-number-${row.id}`} value={row.student_number} onChange={(e) => setProponents((rows) => rows.map((r) => r.id === row.id ? { ...r, student_number: e.target.value } : r))} disabled={submitting} placeholder="Student number" className={workflowInputClass} />
+                  </div>
+                  {proponents.length > 1 ? (
+                    <button type="button" aria-label={`Remove proponent ${index + 1}`} disabled={submitting} onClick={() => setProponents((rows) => rows.filter((r) => r.id !== row.id))} className="rounded-lg p-2 text-rose-600 hover:bg-rose-50">
+                      <FiTrash2 size={15} />
+                    </button>
+                  ) : <span />}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <button type="button" onClick={() => void submit()} disabled={submitting} className="rk-button-primary inline-flex items-center gap-2 disabled:opacity-50">
+            {submitting ? <Spinner sm /> : <><FiSend size={15} /> Submit academic registration</>}
+          </button>
+        </div>
+      )}
+
+      {notice ? <Notice tone={notice.tone} title="Academic registration" message={notice.text} /> : null}
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Adviser queue: student registration review                                  */
+/* -------------------------------------------------------------------------- */
+
+function DecisionButtons({
+  busy,
+  onDecide,
+}: {
+  busy: boolean;
+  onDecide: (decision: RegistrationDecision) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <button type="button" disabled={busy} onClick={() => onDecide('approved')} className="rk-button-primary disabled:opacity-50">Approve</button>
+      <button type="button" disabled={busy} onClick={() => onDecide('revision_required')} className="rk-button-secondary disabled:opacity-50">Request revision</button>
+      <button type="button" disabled={busy} onClick={() => onDecide('rejected')} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50">Reject</button>
+    </div>
+  );
+}
+
+export function StudentRegistrationReviewQueue() {
+  const { data: registrations = [], isLoading, refetch } = useGetAssignedStudentRegistrationsQuery();
+  const [review, { isLoading: reviewing }] = useReviewStudentRegistrationMutation();
+  const [reasons, setReasons] = useState<Record<number, string>>({});
+  const [notice, setNotice] = useState<NoticeState>(null);
+
+  const decide = async (registration: StudentRegistration, decision: RegistrationDecision) => {
+    setNotice(null);
+    const userId = registration.user_id;
+    if (!userId) return;
+    const reason = (reasons[userId] ?? '').trim();
+    if (decision !== 'approved' && !reason) {
+      setNotice({ tone: 'error', text: 'A reason is required when rejecting or requesting revision.' });
+      return;
+    }
+    try {
+      await review({ user_id: userId, decision, reason }).unwrap();
+      setNotice({ tone: 'success', text: `Registration ${decision.replace('_', ' ')}.` });
+      await refetch();
+    } catch (error) {
+      setNotice({ tone: 'error', text: workflowErrorText(error) });
+    }
+  };
+
+  return (
+    <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Student registration reviews">
+      <div>
+        <h3 className="flex items-center gap-2 text-base font-bold text-brandNavy"><FiUserCheck /> Student registrations assigned to you</h3>
+        <p className="mt-1 text-xs leading-5 text-mutedSlate">
+          Only the Adviser assigned by the student may approve, reject, or request revision. This queue
+          shows registrations where you are the assigned Adviser.
+        </p>
+      </div>
+      {isLoading ? <ActionSpinner label="Loading registrations" /> : registrations.length === 0 ? (
+        <EmptyState title="No pending registrations" description="Students who select you as their Adviser will appear here for review." />
+      ) : (
+        <ul className="space-y-3">
+          {registrations.map((registration) => {
+            const userId = registration.user_id ?? 0;
+            return (
+              <li key={userId} className="rounded-2xl border border-slate-200 bg-brandSurface p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-bold text-ink">{`${registration.first_name ?? ''} ${registration.last_name ?? ''}`.trim() || registration.email || 'Student'}</p>
+                    <p className="mt-0.5 text-xs text-mutedSlate">
+                      {registration.email} · {registration.department} · Submitted {formatDateTime(registration.submitted_at)}
+                    </p>
+                  </div>
+                  <StatusBadge status={registration.status} />
+                </div>
+                {!!registration.proponents?.length && (
+                  <p className="mt-2 text-xs text-slate-600">
+                    Proponents: {registration.proponents.map((p) => `${p.name}${p.email ? ` (${p.email})` : ''}${p.student_number ? ` · ${p.student_number}` : ''}`).join('; ')}
+                  </p>
+                )}
+                <label htmlFor={`student-reg-reason-${userId}`} className={`${labelClass} mt-3`}>Reason (required to reject / request revision)</label>
+                <textarea
+                  id={`student-reg-reason-${userId}`}
+                  value={reasons[userId] ?? ''}
+                  onChange={(e) => setReasons((prev) => ({ ...prev, [userId]: e.target.value }))}
+                  rows={2}
+                  placeholder="Explain the decision when returning this registration…"
+                  className={workflowInputClass}
+                />
+                <div className="mt-3">
+                  <DecisionButtons busy={reviewing} onDecide={(d) => void decide(registration, d)} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {notice ? <Notice tone={notice.tone} title="Student registration" message={notice.text} /> : null}
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Panel member registration (own record)                                      */
+/* -------------------------------------------------------------------------- */
+
+export function PanelRegistrationCard() {
+  const { data: registration, isLoading, refetch } = useGetPanelRegistrationQuery();
+  const [submitRegistration, { isLoading: submitting }] = useSubmitPanelRegistrationMutation();
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [department, setDepartment] = useState('');
+  const [signature, setSignature] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeState>(null);
+  const seeded = useRef(false);
+  const departmentOptions = useDepartmentOptions(department, registration ? [registration.department] : []);
+
+  useEffect(() => {
+    if (!registration || seeded.current) return;
+    seeded.current = true;
+    setFullName(registration.full_name || '');
+    setEmail(registration.email || '');
+    setDepartment(registration.department || '');
+  }, [registration]);
+
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  const chooseSignature = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    setSignature(file);
+    setPreview(file ? URL.createObjectURL(file) : null);
+  };
+
+  const submit = async () => {
+    setNotice(null);
+    if (!fullName.trim()) { setNotice({ tone: 'error', text: 'Full name is required.' }); return; }
+    if (!email.trim() || !email.includes('@')) { setNotice({ tone: 'error', text: 'A valid email is required.' }); return; }
+    if (!department.trim()) { setNotice({ tone: 'error', text: 'Department is required.' }); return; }
+    if (!signature && !registration?.has_signature) {
+      setNotice({ tone: 'error', text: 'Upload your e-signature image (PNG, JPG, GIF or WEBP, max 5 MB).' });
+      return;
+    }
+    if (signature && signature.size > 5 * 1024 * 1024) {
+      setNotice({ tone: 'error', text: 'Signature image is too large (max 5 MB).' });
+      return;
+    }
+    const body = new FormData();
+    body.append('full_name', fullName.trim());
+    body.append('email', email.trim());
+    body.append('department', department.trim());
+    if (signature) body.append('signature', signature);
+    try {
+      await submitRegistration(body).unwrap();
+      setNotice({ tone: 'success', text: 'Panel registration submitted. A Department Head must approve it before you can accept panel assignments.' });
+      await refetch();
+    } catch (error) {
+      setNotice({ tone: 'error', text: workflowErrorText(error) });
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <section className="rk-card p-5 sm:p-6" aria-label="Panel registration">
+        <ActionSpinner label="Loading panel registration" />
+      </section>
+    );
+  }
+
+  const status = registration?.status;
+
+  return (
+    <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Panel registration">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="flex items-center gap-2 text-base font-bold text-brandNavy"><FiUsers /> Panel registration</h3>
+          <p className="mt-1 max-w-2xl text-xs leading-5 text-mutedSlate">
+            Department Head approval of this registration is required before you can accept panel
+            invitations or review defenses. Approving a defense attaches your e-signature to the form.
+          </p>
+        </div>
+        {status ? <StatusBadge status={status} /> : null}
+      </div>
+
+      {registration && (
+        <dl className="grid gap-2 rounded-xl border border-slate-100 bg-brandSurface p-4 text-xs sm:grid-cols-2">
+          <div><dt className="font-bold text-slate-500">Full name</dt><dd className="mt-0.5 text-slate-800">{registration.full_name}</dd></div>
+          <div><dt className="font-bold text-slate-500">Email</dt><dd className="mt-0.5 text-slate-800">{registration.email}</dd></div>
+          <div><dt className="font-bold text-slate-500">Department</dt><dd className="mt-0.5 text-slate-800">{registration.department}</dd></div>
+          <div><dt className="font-bold text-slate-500">Submitted</dt><dd className="mt-0.5 text-slate-800">{formatDateTime(registration.submitted_at)}</dd></div>
+          {registration.reviewed_at ? (
+            <div><dt className="font-bold text-slate-500">Reviewed</dt><dd className="mt-0.5 text-slate-800">{formatDateTime(registration.reviewed_at)}</dd></div>
+          ) : null}
+          <div>
+            <dt className="font-bold text-slate-500">E-signature</dt>
+            <dd className="mt-1">
+              {registration.has_signature
+                ? <PanelSignatureImage registrationId={registration.registration_id} />
+                : <span className="text-rose-700">No signature on file</span>}
+            </dd>
+          </div>
+          {!!registration.decision_reason && (
+            <div className="sm:col-span-2"><dt className="font-bold text-rose-600">Department Head reason</dt><dd className="mt-0.5 text-rose-700">{registration.decision_reason}</dd></div>
+          )}
+        </dl>
+      )}
+
+      {status === 'submitted' && (
+        <Notice tone="warning" title="Pending Department Head approval" message="You cannot accept panel assignments until your registration is approved." />
+      )}
+      {status === 'approved' && (
+        <Notice tone="success" title="Panel registration approved" message="You are eligible to accept panel invitations and review defenses." />
+      )}
+      {!registration && (
+        <Notice tone="info" title="Registration required" message="Complete the form below to register as a panel member. Your e-signature will be stored on your registration." />
+      )}
+
+      <div className="space-y-4 border-t border-slate-100 pt-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="panel-reg-name" className={labelClass}>Full name *</label>
+            <input id="panel-reg-name" value={fullName} onChange={(e) => setFullName(e.target.value)} disabled={submitting} placeholder="Full name as it should appear on defense forms" className={workflowInputClass} />
+          </div>
+          <div>
+            <label htmlFor="panel-reg-email" className={labelClass}>Email *</label>
+            <input id="panel-reg-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={submitting} placeholder="you@example.com" className={workflowInputClass} />
+          </div>
+        </div>
+        <div>
+          <label htmlFor="panel-reg-department" className={labelClass}>Department *</label>
+          <select id="panel-reg-department" value={department} onChange={(e) => setDepartment(e.target.value)} disabled={submitting} className={workflowInputClass}>
+            <option value="">Select department</option>
+            {departmentOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="panel-reg-signature" className={labelClass}>
+            E-signature upload {registration?.has_signature ? '(upload a new one to replace)' : '*'}
+          </label>
+          <input id="panel-reg-signature" type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={chooseSignature} disabled={submitting} className="w-full text-sm text-slate-600" />
+          {preview && (
+            <div className="mt-2 rounded-lg border border-slate-200 bg-white p-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={preview} alt="Selected e-signature preview" className="max-h-24 object-contain" />
+            </div>
+          )}
+        </div>
+        <button type="button" onClick={() => void submit()} disabled={submitting} className="rk-button-primary inline-flex items-center gap-2 disabled:opacity-50">
+          {submitting ? <Spinner sm /> : <><FiSend size={15} /> {registration ? 'Resubmit panel registration' : 'Submit panel registration'}</>}
+        </button>
+      </div>
+
+      {notice ? <Notice tone={notice.tone} title="Panel registration" message={notice.text} /> : null}
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Department Head queue: panel registration approval                          */
+/* -------------------------------------------------------------------------- */
+
+export function PanelRegistrationReviewQueue() {
+  const { data: registrations = [], isLoading, refetch } = useGetDepartmentPanelRegistrationsQuery();
+  const [review, { isLoading: reviewing }] = useReviewPanelRegistrationMutation();
+  const [reasons, setReasons] = useState<Record<number, string>>({});
+  const [notice, setNotice] = useState<NoticeState>(null);
+
+  const decide = async (registrationId: number, decision: RegistrationDecision) => {
+    setNotice(null);
+    const reason = (reasons[registrationId] ?? '').trim();
+    if (decision !== 'approved' && !reason) {
+      setNotice({ tone: 'error', text: 'A reason is required when rejecting or requesting revision.' });
+      return;
+    }
+    try {
+      await review({ registration_id: registrationId, decision, reason }).unwrap();
+      setNotice({ tone: 'success', text: `Panel registration ${decision.replace('_', ' ')}.` });
+      await refetch();
+    } catch (error) {
+      setNotice({ tone: 'error', text: workflowErrorText(error) });
+    }
+  };
+
+  return (
+    <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Panel registration approvals">
+      <div>
+        <h3 className="flex items-center gap-2 text-base font-bold text-brandNavy"><FiUsers /> Panel registrations awaiting Department Head approval</h3>
+        <p className="mt-1 text-xs leading-5 text-mutedSlate">
+          Only registrations in your department are listed and can be approved. Approval is required
+          before a panel member may accept assignments.
+        </p>
+      </div>
+      {isLoading ? <ActionSpinner label="Loading panel registrations" /> : registrations.length === 0 ? (
+        <EmptyState title="No panel registrations" description="Panel registrations submitted in your department will appear here." />
+      ) : (
+        <ul className="space-y-3">
+          {registrations.map((registration) => (
+            <li key={registration.registration_id} className="rounded-2xl border border-slate-200 bg-brandSurface p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="text-sm font-bold text-ink">{registration.full_name}</p>
+                  <p className="mt-0.5 text-xs text-mutedSlate">
+                    {registration.email} · {registration.department} · Submitted {formatDateTime(registration.submitted_at)}
+                  </p>
+                </div>
+                <StatusBadge status={registration.status} />
+              </div>
+              <div className="mt-2 text-xs text-slate-600">
+                {registration.has_signature
+                  ? <PanelSignatureImage registrationId={registration.registration_id} />
+                  : <span className="text-rose-700">No e-signature on file</span>}
+                {!!registration.decision_reason && <span className="block text-rose-700">Previous reason: {registration.decision_reason}</span>}
+              </div>
+              {registration.status === 'submitted' && (
+                <>
+                  <label htmlFor={`panel-reg-reason-${registration.registration_id}`} className={`${labelClass} mt-3`}>Reason (required to reject / request revision)</label>
+                  <textarea
+                    id={`panel-reg-reason-${registration.registration_id}`}
+                    value={reasons[registration.registration_id] ?? ''}
+                    onChange={(e) => setReasons((prev) => ({ ...prev, [registration.registration_id]: e.target.value }))}
+                    rows={2}
+                    placeholder="Explain the decision when returning this registration…"
+                    className={workflowInputClass}
+                  />
+                  <div className="mt-3">
+                    <DecisionButtons busy={reviewing} onDecide={(d) => void decide(registration.registration_id, d)} />
+                  </div>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {notice ? <Notice tone={notice.tone} title="Panel registration" message={notice.text} /> : null}
+    </section>
+  );
+}

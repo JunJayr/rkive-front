@@ -54,6 +54,6 @@ const baseQueryWithReauth: BaseQueryFn<
 export const apiSlice = createApi({
 	reducerPath: 'api',
 	baseQuery: baseQueryWithReauth,
-	tagTypes: ['Workflow', 'Notifications', 'Accounts', 'Academic'],
+	tagTypes: ['Workflow', 'Notifications', 'Accounts', 'Academic', 'Registrations'],
 	endpoints: builder => ({}),
 });

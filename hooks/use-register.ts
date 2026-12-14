@@ -28,7 +28,7 @@ export default function useRegister(){
   
       try {
         await register({ first_name, last_name, email, password, re_password }).unwrap();
-        toast.success('Please check your email to verify your account');
+        toast.success('Account created. Please check your email to activate your login, then complete academic registration (department, Adviser, proponents) after signing in.');
         router.push('/auth/login');
       } catch (error: any) {
         if (error.data) {

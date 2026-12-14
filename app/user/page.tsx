@@ -17,6 +17,8 @@ import Footer from '@/components/common/Footer';
 import Spinner from '@/components/common/Spinner';
 import Layout from '@/components/utils/Layout';
 import { StudentAcademicTools } from '@/components/common/academic/AcademicWorkflowTools';
+import NotificationsList from '@/components/common/workflow/NotificationsList';
+import { StudentRegistrationCard } from '@/components/common/workflow/Registrations';
 import { useGetWorkflowStatusQuery, useSearchManuscriptsQuery } from '@/redux/features/authApiSlice';
 
 function statusStyle(status?: string | null): string {
@@ -216,6 +218,14 @@ export default function UserDashboardPage() {
                     Open repository <FiArrowRight size={15} />
                   </Link>
                 </div>
+              </section>
+
+              <section id="academic-registration" className="mt-8">
+                <StudentRegistrationCard />
+              </section>
+
+              <section id="notifications" className="mt-6">
+                <NotificationsList limit={5} />
               </section>
 
               <section id="academic-tools" className="mt-6">

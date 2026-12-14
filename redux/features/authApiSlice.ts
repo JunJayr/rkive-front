@@ -14,9 +14,14 @@ export type AccountType =
   | 'student'
   | 'panel'
   | 'department_head'
+  | 'dean'
   | 'admin'
   | 'superadmin';
 
+/** Account types selectable in account-creation UIs. Dean accounts are
+ * provisioned outside the standard creation flow (backend account
+ * administration only accepts the types below), so 'dean' is intentionally
+ * excluded here while remaining a valid role for routing/permissions. */
 export const ACCOUNT_TYPES: AccountType[] = [
   'student',
   'panel',
@@ -29,6 +34,7 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   student: 'Student',
   panel: 'Panel / Adviser',
   department_head: 'Department Head',
+  dean: 'Dean',
   admin: 'Admin',
   superadmin: 'Superadmin',
 };
@@ -38,6 +44,7 @@ export function normalizeAccountType(value?: string | null): AccountType {
   if (v === 'faculty' || v === 'panelist' || v === 'adviser' || v === 'panel_adviser') return 'panel';
   if (v === 'user' || v === 'student') return 'student';
   if (v === 'headdept' || v === 'head_department' || v === 'department_head') return 'department_head';
+  if (v === 'dean') return 'dean';
   if (v === 'admin' || v === 'superadmin') return v as AccountType;
   return 'student';
 }
@@ -126,10 +133,19 @@ export interface PanelNomination {
   proponents: Proponent[];
   faculty_roster: FacultyRosterEntry[];
   form_data: Record<string, unknown>;
-  status: ApplicationStatus;
+  status: NominationStatus;
   decision_reason: string;
   submitted_at?: string | null;
   approved_at?: string | null;
+  adviser_approved_at?: string | null;
+  adviser_approved_by?: string | null;
+  department_head_approved_at?: string | null;
+  department_head_approved_by?: string | null;
+  permissions?: {
+    can_view: boolean;
+    can_edit: boolean;
+    can_submit: boolean;
+  };
   attempt: number;
   created_at?: string | null;
   docx_file: string;
@@ -322,12 +338,21 @@ export interface MentorshipRequestRecord {
 }
 
 export type WorkflowStage = 'panel_nomination' | 'concept' | 'proposal' | 'final' | 'manuscript';
+/** Defense application statuses (backend ApplicationDefense.STATUS_CHOICES). */
 export type ApplicationStatus =
-  | 'draft' | 'submitted' | 'pending' | 'approved' | 'rejected' | 'revision_required';
+  | 'draft' | 'submitted' | 'pending' | 'adviser_endorsed' | 'panel_review'
+  | 'recommended' | 'approved' | 'rejected' | 'revision_required';
+/** Panel nomination statuses (backend PanelApplication.STATUS_CHOICES). */
+export type NominationStatus =
+  | 'draft' | 'submitted' | 'pending' | 'adviser_approved' | 'panel_invited'
+  | 'approved' | 'rejected' | 'revision_required';
+export type RegistrationStatus = 'draft' | 'submitted' | 'approved' | 'rejected' | 'revision_required';
+export type RegistrationDecision = 'approved' | 'rejected' | 'revision_required';
 
 export interface Proponent {
   name: string;
   email?: string;
+  student_number?: string;
   user?: number | string | null;
 }
 
@@ -369,6 +394,9 @@ export interface DefenseSchedule {
   research_title: string;
   lead_researcher: string;
   group: string;
+  department?: string;
+  panelists?: string[];
+  adviser?: string;
   date: string;
   start_time: string;
   end_time: string;
@@ -437,6 +465,14 @@ export interface WorkflowApplication {
   decision_reason: string;
   submitted_at?: string | null;
   approved_at?: string | null;
+  adviser_endorsed_at?: string | null;
+  adviser_endorsed_by?: string | null;
+  panel_review_completed_at?: string | null;
+  dh_recommended_at?: string | null;
+  dh_recommended_by?: string | null;
+  dean_approved_at?: string | null;
+  dean_approved_by?: string | null;
+  has_final_signature?: boolean;
   attempt: number;
   panel_locked: boolean;
   created_at?: string | null;
@@ -464,6 +500,7 @@ export interface WorkflowApplication {
   submit_blockers: string[];
   other_reviewers: [boolean, string];
   approvals?: ApprovalRecord[];
+  approval_records?: ApprovalChainRecord[];
   reviews?: Array<{ review_id: number; reviewer: string; status: string; comments: string; reviewed_at?: string | null }>;
   schedule?: DefenseSchedule | null;
   form_url: string;
@@ -532,6 +569,64 @@ export interface OfficialTemplateRecord {
   file?: string | null;
   is_active: boolean;
   updated_at?: string | null;
+}
+
+/** One DefenseApprovalRecord entry: adviser endorsement, Department Head
+ * recommendation, or Dean final approval/return for an attempt. */
+export interface ApprovalChainRecord {
+  record_id: number;
+  actor?: string | null;
+  actor_name?: string;
+  role: string;
+  action:
+    | 'adviser_endorsed' | 'adviser_returned'
+    | 'dh_recommended' | 'dh_returned'
+    | 'dean_approved' | 'dean_returned'
+    | string;
+  attempt: number;
+  comments: string;
+  has_signature: boolean;
+  created_at?: string | null;
+}
+
+export interface StudentProponentRecord {
+  proponent_id: number;
+  name: string;
+  email: string;
+  student_number?: string;
+  is_lead: boolean;
+  order: number;
+}
+
+/** GET/POST /registration/student/ — serialize_student_registration(). */
+export interface StudentRegistration {
+  user_id?: number;
+  email?: string;
+  first_name?: string;
+  last_name?: string;
+  status: RegistrationStatus;
+  department: string;
+  submitted_at?: string | null;
+  approved_at?: string | null;
+  reason: string;
+  adviser_id?: number | null;
+  adviser_name: string;
+  proponents: StudentProponentRecord[];
+}
+
+/** GET/POST /registration/panel/ — serialize_panel_registration(). */
+export interface PanelRegistrationRecord {
+  registration_id: number;
+  user_id: number;
+  full_name: string;
+  email: string;
+  department: string;
+  status: RegistrationStatus;
+  submitted_at?: string | null;
+  reviewed_at?: string | null;
+  decision_reason: string;
+  has_signature: boolean;
+  signature_url?: string | null;
 }
 
 export interface ScheduleInput {
@@ -1050,6 +1145,79 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: (nomination_id) => ({ url: `/panel-nominations/${nomination_id}/revise/`, method: 'POST', body: {} }),
 		invalidatesTags: ['Workflow'],
 	  }),
+	  // Exact nomination sequence: student submit -> adviser review ->
+	  // invitations -> panelist responses -> Department Head final review.
+	  reviewNominationAsAdviser: builder.mutation<PanelNomination, {
+	    nomination_id: number;
+	    decision: RegistrationDecision;
+	    comments?: string;
+	  }>({
+		query: ({ nomination_id, ...body }) => ({ url: `/panel-nominations/${nomination_id}/adviser-review/`, method: 'POST', body }),
+		invalidatesTags: ['Workflow'],
+	  }),
+	  reviewNominationAsDepartmentHead: builder.mutation<PanelNomination, {
+	    nomination_id: number;
+	    decision: RegistrationDecision;
+	    comments?: string;
+	  }>({
+		query: ({ nomination_id, ...body }) => ({ url: `/panel-nominations/${nomination_id}/department-head-review/`, method: 'POST', body }),
+		invalidatesTags: ['Workflow'],
+	  }),
+
+	  // --- Academic registration (separate from login-account activation) --
+	  getStudentRegistration: builder.query<StudentRegistration, void>({
+		query: () => '/registration/student/',
+		providesTags: ['Registrations', 'Workflow'],
+	  }),
+	  getAssignedStudentRegistrations: builder.query<StudentRegistration[], void>({
+		query: () => '/registration/student/?scope=assigned',
+		providesTags: ['Registrations'],
+	  }),
+	  submitStudentRegistration: builder.mutation<StudentRegistration, {
+	    department: string;
+	    adviser_id: number;
+	    proponents: Proponent[];
+	  }>({
+		query: (body) => ({ url: '/registration/student/', method: 'POST', body }),
+		invalidatesTags: ['Registrations', 'Workflow'],
+	  }),
+	  reviewStudentRegistration: builder.mutation<StudentRegistration, {
+	    user_id: number;
+	    decision: RegistrationDecision;
+	    reason?: string;
+	  }>({
+		query: ({ user_id, ...body }) => ({ url: `/registration/student/${user_id}/review/`, method: 'POST', body }),
+		invalidatesTags: ['Registrations', 'Workflow', 'Notifications'],
+	  }),
+
+	  // --- Panel member registration (Department Head approval required) ---
+	  getPanelRegistration: builder.query<PanelRegistrationRecord | null, void>({
+		query: () => '/registration/panel/',
+		providesTags: ['Registrations'],
+	  }),
+	  getDepartmentPanelRegistrations: builder.query<PanelRegistrationRecord[], void>({
+		query: () => '/registration/panel/?scope=department',
+		providesTags: ['Registrations'],
+	  }),
+	  submitPanelRegistration: builder.mutation<PanelRegistrationRecord, FormData>({
+		query: (body) => ({ url: '/registration/panel/', method: 'POST', body }),
+		invalidatesTags: ['Registrations', 'Workflow'],
+	  }),
+	  reviewPanelRegistration: builder.mutation<PanelRegistrationRecord, {
+	    registration_id: number;
+	    decision: RegistrationDecision;
+	    reason?: string;
+	  }>({
+		query: ({ registration_id, ...body }) => ({ url: `/registration/panel/${registration_id}/review/`, method: 'POST', body }),
+		invalidatesTags: ['Registrations', 'Workflow', 'Notifications'],
+	  }),
+	  getPanelRegistrationSignature: builder.query<Blob, number>({
+		query: (registrationID) => ({
+		  url: `/registration/panel/${registrationID}/signature/`,
+		  responseHandler: (response: Response) => response.blob(),
+		}),
+	  }),
+
 	  getApplications: builder.query<WorkflowApplication[], { stage?: WorkflowStage; scope?: 'mine' | 'department' | 'all' } | void>({
 		query: (arg) => {
 		  const params = new URLSearchParams();
@@ -1081,6 +1249,41 @@ const authApiSlice = apiSlice.injectEndpoints({
 		invalidatesTags: ['Workflow'],
 	  }),
 
+	  // Defense approval chain: adviser endorsement -> panel review ->
+	  // Department Head recommendation -> Dean final approval. Only the Dean
+	  // final-approval step sets status 'approved'.
+	  endorseApplication: builder.mutation<WorkflowApplication, {
+	    applicationID: number;
+	    endorsed: boolean;
+	    comments?: string;
+	  }>({
+		query: ({ applicationID, ...body }) => ({ url: `/applications/${applicationID}/endorse/`, method: 'POST', body }),
+		invalidatesTags: ['Workflow', 'Notifications'],
+	  }),
+	  recommendApplication: builder.mutation<WorkflowApplication, {
+	    applicationID: number;
+	    approved: boolean;
+	    comments?: string;
+	  }>({
+		query: ({ applicationID, ...body }) => ({ url: `/applications/${applicationID}/recommend/`, method: 'POST', body }),
+		invalidatesTags: ['Workflow', 'Notifications'],
+	  }),
+	  deanFinalApproveApplication: builder.mutation<WorkflowApplication, {
+	    applicationID: number;
+	    approved: boolean;
+	    comments?: string;
+	    signature?: File | null;
+	  }>({
+		query: ({ applicationID, approved, comments, signature }) => {
+		  const body = new FormData();
+		  body.append('approved', String(approved));
+		  if (comments) body.append('comments', comments);
+		  if (signature) body.append('signature', signature);
+		  return { url: `/applications/${applicationID}/final-approve/`, method: 'POST', body };
+		},
+		invalidatesTags: ['Workflow', 'Notifications'],
+	  }),
+
 	  getPanelAssignments: builder.query<{
 	    application_id: number;
 	    panel: PanelAssignment[];
@@ -1092,7 +1295,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: (applicationID) => `/applications/${applicationID}/panel/`,
 		providesTags: ['Workflow'],
 	  }),
-	  assignPanelist: builder.mutation<any, { applicationID: number; faculty_id: number; position: string; replace_assignment_id?: number }>({
+	  assignPanelist: builder.mutation<any, { applicationID: number; faculty_id: number; position: string; replace_assignment_id?: number; correction?: boolean }>({
 		query: ({ applicationID, ...body }) => ({ url: `/applications/${applicationID}/panel/`, method: 'POST', body }),
 		invalidatesTags: ['Workflow'],
 	  }),
@@ -1139,6 +1342,25 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  getSignedForm: builder.query<Blob, number>({
 		query: (applicationID) => ({
 		  url: `/applications/${applicationID}/form/`,
+		  responseHandler: (response: Response) => response.blob(),
+		}),
+	  }),
+	  getApprovalSignature: builder.query<Blob, number>({
+		query: (approvalID) => ({
+		  url: `/panel/approvals/${approvalID}/signature/`,
+		  responseHandler: (response: Response) => response.blob(),
+		}),
+	  }),
+	  // Protected signature downloads (backend enforces application visibility).
+	  getFinalApprovalSignature: builder.query<Blob, number>({
+		query: (applicationID) => ({
+		  url: `/applications/${applicationID}/final-signature/`,
+		  responseHandler: (response: Response) => response.blob(),
+		}),
+	  }),
+	  getApprovalRecordSignature: builder.query<Blob, { applicationID: number; recordID: number }>({
+		query: ({ applicationID, recordID }) => ({
+		  url: `/applications/${applicationID}/approval-records/${recordID}/signature/`,
 		  responseHandler: (response: Response) => response.blob(),
 		}),
 	  }),
@@ -1272,12 +1494,29 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useUpdatePanelNominationMutation,
 	useSubmitPanelNominationMutation,
 	useRevisePanelNominationMutation,
+	useReviewNominationAsAdviserMutation,
+	useReviewNominationAsDepartmentHeadMutation,
+	useGetStudentRegistrationQuery,
+	useGetAssignedStudentRegistrationsQuery,
+	useSubmitStudentRegistrationMutation,
+	useReviewStudentRegistrationMutation,
+	useGetPanelRegistrationQuery,
+	useGetDepartmentPanelRegistrationsQuery,
+	useSubmitPanelRegistrationMutation,
+	useReviewPanelRegistrationMutation,
+	useLazyGetPanelRegistrationSignatureQuery,
 	useGetApplicationsQuery,
 	useGetApplicationQuery,
 	useCreateApplicationMutation,
 	useUpdateApplicationMutation,
 	useSubmitApplicationMutation,
 	useReviseApplicationMutation,
+	useEndorseApplicationMutation,
+	useRecommendApplicationMutation,
+	useDeanFinalApproveApplicationMutation,
+	useLazyGetApprovalSignatureQuery,
+	useLazyGetFinalApprovalSignatureQuery,
+	useLazyGetApprovalRecordSignatureQuery,
 	useGetPanelAssignmentsQuery,
 	useAssignPanelistMutation,
 	useRemovePanelistMutation,

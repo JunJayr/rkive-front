@@ -5,6 +5,7 @@ export type AccountType =
   | 'student'
   | 'panel'
   | 'department_head'
+  | 'dean'
   | 'admin'
   | 'superadmin';
 
@@ -89,7 +90,7 @@ const authSlice = createSlice({
       state.isSuperuser = saved.isSuperuser === true;
       state.isStaff = saved.isStaff === true;
       state.isActive = saved.isActive === true;
-      state.isDean = saved.isDean === true;
+      state.isDean = saved.isDean === true || saved.accountType === 'dean';
       state.isHeadDept = saved.isHeadDept === true || saved.isDepartmentHead === true;
       state.isDepartmentHead = saved.isDepartmentHead === true || state.isHeadDept;
       state.isFaculty = saved.isFaculty === true || saved.accountType === 'panel';

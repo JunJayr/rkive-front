@@ -11,6 +11,7 @@ export type AllowedRole =
   | 'student'
   | 'panel'
   | 'department_head'
+  | 'dean'
   | 'admin'
   | 'superadmin';
 
@@ -28,6 +29,7 @@ export default function RequireAuth({ children, allow }: RequireAuthProps) {
 
   const role: AllowedRole | null = useMemo(() => {
     if (auth.accountType === 'superadmin' || auth.isSuperuser) return 'superadmin';
+    if (auth.accountType === 'dean' || auth.isDean) return 'dean';
     if (auth.accountType === 'admin' || auth.isStaff) return 'admin';
     if (auth.accountType === 'department_head' || auth.isDepartmentHead || auth.isHeadDept) {
       return 'department_head';
@@ -37,7 +39,7 @@ export default function RequireAuth({ children, allow }: RequireAuthProps) {
     return null;
   }, [
     auth.accountType, auth.isDepartmentHead, auth.isHeadDept, auth.isFaculty,
-    auth.isPanel, auth.isStaff, auth.isStudent, auth.isSuperuser, isAuthenticated,
+    auth.isPanel, auth.isStaff, auth.isStudent, auth.isSuperuser, auth.isDean, isAuthenticated,
   ]);
 
   useEffect(() => {
@@ -52,6 +54,7 @@ export default function RequireAuth({ children, allow }: RequireAuthProps) {
     }
     if (isAuthenticated === true && allow && allow.length > 0 && role && !allow.includes(role)) {
       if (role === 'superadmin') router.replace('/superadmin');
+      else if (role === 'dean') router.replace('/dean');
       else if (role === 'admin') router.replace('/admin');
       else if (role === 'department_head') router.replace('/department-head');
       else if (role === 'panel') router.replace('/panel');

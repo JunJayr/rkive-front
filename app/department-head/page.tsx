@@ -12,6 +12,14 @@ import {
 } from '@/redux/features/authApiSlice';
 import DepartmentHeadSidebar from '@/components/common/department-head/Sidebar';
 import { DepartmentClearanceCard } from '@/components/common/academic/AcademicWorkflowTools';
+import ApprovalProgress from '@/components/common/workflow/ApprovalProgress';
+import { DhRecommendCard } from '@/components/common/workflow/ApprovalActions';
+import { DepartmentHeadNominationReviews } from '@/components/common/workflow/NominationReviews';
+import {
+  PanelRegistrationReviewQueue,
+  StudentRegistrationReviewQueue,
+} from '@/components/common/workflow/Registrations';
+import ScheduleCalendar from '@/components/common/workflow/ScheduleCalendar';
 
 function errorText(error: any): string {
   const data = error?.data;
@@ -28,6 +36,11 @@ function errorText(error: any): string {
 const STATUS_STYLES: Record<string, string> = {
   draft: 'bg-slate-100 text-slate-700',
   submitted: 'bg-blue-100 text-blue-800',
+  adviser_endorsed: 'bg-blue-100 text-blue-800',
+  panel_review: 'bg-blue-100 text-blue-800',
+  recommended: 'bg-indigo-100 text-indigo-800',
+  adviser_approved: 'bg-blue-100 text-blue-800',
+  panel_invited: 'bg-blue-100 text-blue-800',
   pending: 'bg-amber-100 text-amber-800',
   approved: 'bg-emerald-100 text-emerald-800',
   rejected: 'bg-rose-100 text-rose-800',
@@ -178,6 +191,18 @@ export default function DepartmentHeadPage() {
           </div>
         </section>
 
+        <section id="panel-registrations" className="mb-8">
+          <PanelRegistrationReviewQueue />
+        </section>
+
+        <section id="student-registrations" className="mb-8">
+          <StudentRegistrationReviewQueue />
+        </section>
+
+        <section id="nominations" className="mb-8">
+          <DepartmentHeadNominationReviews />
+        </section>
+
         <section id="applications" className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-bold text-[#12186E]">Defense applications & panels</h2>
           <div className="mt-4 grid gap-6 lg:grid-cols-[280px_1fr]">
@@ -214,8 +239,21 @@ export default function DepartmentHeadPage() {
                       {selected.submit_blockers.map((reason) => <li key={reason}>{reason}</li>)}
                     </ul>
                   )}
-                  {!!selected.decision_reason && <p className="mt-2 text-xs font-semibold text-rose-700">Decision: {selected.decision_reason}</p>}
+                  {!!selected.decision_reason && !['recommended', 'approved'].includes(selected.status) && <p className="mt-2 text-xs font-semibold text-rose-700">Decision: {selected.decision_reason}</p>}
+                  <div className="mt-4">
+                    <ApprovalProgress application={selected} />
+                  </div>
                 </div>
+
+                <DhRecommendCard application={selected} />
+
+                <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">
+                  Panel replacement: declined invitations above must be replaced before final approval.
+                  Changing the panel after Adviser endorsement invalidates that endorsement — the
+                  application returns to the Adviser for renewed endorsement and new panel reviews
+                  (previous decisions stay in history). Use correction/unlock only before submission
+                  when the panel is locked.
+                </p>
 
                 <div className="flex flex-wrap items-center gap-3">
                   <select value={facultyId} onChange={(e) => setFacultyId(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
@@ -278,8 +316,16 @@ export default function DepartmentHeadPage() {
           </div>
         </section>
 
+        <section id="schedule-calendar" className="mb-8">
+          <ScheduleCalendar
+            schedules={(applications ?? []).flatMap((a) => (a.schedule ? [a.schedule] : []))}
+            title="Department defense schedule calendar"
+            emptyText="No defense schedules in your department yet."
+          />
+        </section>
+
         <section id="schedules" className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-bold text-[#12186E]">Defense schedule</h2>
+          <h2 className="text-lg font-bold text-[#12186E]">Defense schedule management</h2>
           {!selected ? <p className="mt-2 text-sm text-slate-500">Select an application first.</p> : (
             <div className="mt-4 grid gap-5 lg:grid-cols-2">
               <div className="grid gap-3 sm:grid-cols-2">

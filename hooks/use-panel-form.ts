@@ -199,7 +199,7 @@ export default function usePanelGeneration() {
   }, [preview]);
 
   const status = nomination?.status ?? 'draft';
-  const locked = ['submitted', 'pending', 'approved'].includes(status);
+  const locked = ['submitted', 'pending', 'adviser_approved', 'panel_invited', 'approved'].includes(status);
   const needsRevision = status === 'rejected' || status === 'revision_required';
   const canManageDepartment = Boolean(
     profile?.is_superadmin

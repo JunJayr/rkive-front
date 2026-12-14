@@ -33,6 +33,7 @@ import {
   type Proponent,
 } from '@/redux/features/authApiSlice';
 
+import ApprovalProgress from '@/components/common/workflow/ApprovalProgress';
 import { useDepartmentOptions } from '@/hooks';
 import Spinner from '@/components/common/Spinner';
 import Footer from '@/components/common/Footer';
@@ -113,6 +114,9 @@ function errorText(error: unknown): string {
 function statusBadge(status?: string): string {
   switch (status) {
     case 'approved': return 'bg-emerald-100 text-emerald-800';
+    case 'adviser_endorsed':
+    case 'panel_review':
+    case 'recommended': return 'bg-blue-100 text-blue-800';
     case 'submitted':
     case 'pending': return 'bg-blue-100 text-blue-800';
     case 'rejected': return 'bg-rose-100 text-rose-800';
@@ -430,11 +434,21 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                       )}
                     </div>
                   )}
-                  {!!application.decision_reason && (
+                  {!!application.decision_reason && !['recommended', 'approved'].includes(application.status) && (
                     <p className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
                       Decision: {application.decision_reason}
                     </p>
                   )}
+
+                  {application.status === 'recommended' && (
+                    <p className="mt-4 rounded-xl bg-blue-50 px-4 py-3 text-xs font-semibold text-blue-900">
+                      Recommended by the Department Head. This defense is not finally approved until the Dean approves it.
+                    </p>
+                  )}
+
+                  <div className="mt-5">
+                    <ApprovalProgress application={application} />
+                  </div>
 
                   <div className="mt-5 grid gap-4 md:grid-cols-2">
                     <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">

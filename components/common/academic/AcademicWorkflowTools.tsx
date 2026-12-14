@@ -162,6 +162,10 @@ function EndorsementCard({ applicationID }: { applicationID: number }) {
 
   const submit = async (endorsed: boolean) => {
     setNotice(null);
+    if (!endorsed && !comments.trim()) {
+      setNotice({ tone: 'error', text: 'A reason is required when returning an application instead of endorsing it.' });
+      return;
+    }
     try {
       await setEndorsement({ applicationID, endorsed, comments }).unwrap();
       setNotice({ tone: 'success', text: endorsed ? 'Endorsement recorded.' : 'Endorsement withdrawn.' });
@@ -190,7 +194,7 @@ function EndorsementCard({ applicationID }: { applicationID: number }) {
         aria-label="Endorsement comments"
         value={comments}
         onChange={(event) => setComments(event.target.value)}
-        placeholder="Optional comments for the department head"
+        placeholder="Optional endorsement comments (required reason when returning/withdrawing)"
         rows={2}
         className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15"
       />
@@ -385,15 +389,23 @@ function NominationPanelStatusCard() {
               {!!nomination.panel_invitations?.length ? (
                 <ul className="mt-3 space-y-2">
                   {nomination.panel_invitations.map((member) => (
-                    <li key={member.assignment_id} className="flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-xs">
-                      <span className="text-slate-700">{member.name} <span className="text-slate-400">- {member.position_label}</span></span>
-                      <span className={`rounded-full px-2 py-0.5 font-bold ${
-                        member.response === 'accepted' ? 'bg-emerald-100 text-emerald-700'
-                          : member.response === 'declined' ? 'bg-rose-100 text-rose-700'
-                            : 'bg-amber-100 text-amber-700'
-                      }`}>
-                        {member.response === 'accepted' ? 'Approved' : member.response === 'declined' ? 'Declined' : 'Pending'}
+                    <li key={member.assignment_id} className="rounded-lg bg-white px-3 py-2 text-xs">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="text-slate-700">{member.name} <span className="text-slate-400">- {member.position_label}</span></span>
+                        <span className={`rounded-full px-2 py-0.5 font-bold ${
+                          member.response === 'accepted' ? 'bg-emerald-100 text-emerald-700'
+                            : member.response === 'declined' ? 'bg-rose-100 text-rose-700'
+                              : 'bg-amber-100 text-amber-700'
+                        }`}>
+                          {member.response === 'accepted' ? 'Accepted' : member.response === 'declined' ? 'Declined' : 'Pending'}
+                        </span>
                       </span>
+                      {member.response_reason ? (
+                        <span className="mt-1 block font-semibold text-rose-700">Decline reason: {member.response_reason}</span>
+                      ) : null}
+                      {member.responded_at ? (
+                        <span className="mt-0.5 block text-slate-400">Responded {member.responded_at}</span>
+                      ) : null}
                     </li>
                   ))}
                 </ul>

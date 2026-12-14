@@ -38,7 +38,13 @@ export default function RegisterForm() {
           </div>
 
           <div className="rounded-3xl border border-white/20 bg-white/95 p-6 shadow-2xl shadow-slate-900/20 backdrop-blur sm:p-8">
-            <h2 className="text-center text-lg font-bold text-[#12186E]">Sign in to your account</h2>
+            <h2 className="text-center text-lg font-bold text-[#12186E]">Create your student account</h2>
+            <p className="mt-2 rounded-xl border border-blue-100 bg-blue-50 px-3 py-2.5 text-center text-[11px] leading-5 text-blue-900">
+              Two separate steps: (1) check your email to <strong>activate this login account</strong>, then
+              sign in and complete <strong>academic registration</strong> (department, assigned Adviser, and
+              proponents) in your dashboard. Your Adviser must approve that academic registration before
+              the Panel Nomination / defense workflow opens.
+            </p>
             <form onSubmit={onSubmit} className="mt-6 space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>

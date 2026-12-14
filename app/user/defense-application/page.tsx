@@ -5,6 +5,7 @@ import { FiArrowRight, FiCheckCircle, FiClock, FiFileText, FiLock } from 'react-
 
 import Sidebar from '@/components/common/Sidebar';
 import Footer from '@/components/common/Footer';
+import NotificationsList from '@/components/common/workflow/NotificationsList';
 import Layout from '@/components/utils/Layout';
 import Spinner from '@/components/common/Spinner';
 import {
@@ -39,6 +40,11 @@ const STAGE_COPY: Record<string, { description: string; cta: string }> = {
 function statusStyle(status?: string | null): string {
   switch (status) {
     case 'approved': return 'bg-emerald-100 text-emerald-800';
+    case 'adviser_endorsed':
+    case 'panel_review':
+    case 'recommended':
+    case 'adviser_approved':
+    case 'panel_invited': return 'bg-blue-100 text-blue-800';
     case 'submitted':
     case 'pending': return 'bg-blue-100 text-blue-800';
     case 'rejected': return 'bg-rose-100 text-rose-800';
@@ -112,6 +118,10 @@ export default function DefenseApplicationHub() {
                     </div>
                   );
                 })}
+              </div>
+
+              <div className="mt-6">
+                <NotificationsList limit={5} />
               </div>
 
               <div className="mt-6 flex flex-wrap gap-3 text-sm">

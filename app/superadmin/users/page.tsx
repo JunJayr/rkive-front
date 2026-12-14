@@ -41,13 +41,16 @@ import {
   type AddUserInput,
 } from '@/redux/features/authApiSlice';
 
-const ALL_ROLES: AccountType[] = ['student', 'panel', 'department_head', 'admin', 'superadmin'];
-const CREATABLE_ROLES: AccountType[] = ['student', 'panel', 'department_head', 'admin'];
+const ALL_ROLES: AccountType[] = ['student', 'panel', 'department_head', 'dean', 'admin', 'superadmin'];
+// This page is Superadmin-only; the backend additionally restricts Dean
+// creation/assignment to Superadmins (ordinary Admins cannot grant it).
+const CREATABLE_ROLES: AccountType[] = ['student', 'panel', 'department_head', 'dean', 'admin'];
 
 const ROLE_DESCRIPTIONS: Record<AccountType, string> = {
   student: 'Research group workspace: applications, progress, manuscript submission, repository.',
   panel: 'Academic reviewer: adviser, chair, panelist and scoring. Added to the nomination roster automatically.',
   department_head: 'Own department only: scoped accounts, panel assignment, scheduling and clearance.',
+  dean: 'Final defense approver only (provisioned outside standard account creation).',
   admin: 'Research coordinator: academic operations and document management; no system ownership.',
   superadmin: 'System owner: privileged access, global configuration and audited interventions.',
 };
@@ -91,6 +94,7 @@ function resolveRole(user: AccountUser): AccountType {
   const canonical = normalizeAccountType(user.role || user.account_type);
   if (canonical !== 'student') return canonical;
   if (user.is_superuser) return 'superadmin';
+  if (user.is_dean) return 'dean';
   if (user.is_staff) return 'admin';
   if (user.is_department_head || user.is_headdept) return 'department_head';
   if (user.is_faculty) return 'panel';
@@ -182,7 +186,7 @@ export default function SuperadminUsersPage() {
 
   const roleCounts = useMemo(() => {
     const counts: Record<AccountType, number> = {
-      student: 0, panel: 0, department_head: 0, admin: 0, superadmin: 0,
+      student: 0, panel: 0, department_head: 0, dean: 0, admin: 0, superadmin: 0,
     };
     users.forEach((user) => { counts[resolveRole(user)] += 1; });
     return counts;
@@ -284,7 +288,7 @@ export default function SuperadminUsersPage() {
         is_headdept: accountType === 'department_head',
         is_faculty: accountType === 'panel',
         is_student: accountType === 'student',
-        is_dean: false,
+        is_dean: accountType === 'dean',
       });
     }
 
