@@ -23,6 +23,7 @@ import { Notice, StatusBadge } from '@/components/common/Feedback';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 import { FacultySelector } from '@/components/common/workflow/FacultySelector';
+import AssignmentManager from '@/components/common/workflow/AssignmentManager';
 import Sidebar from '@/components/common/Sidebar';
 import Layout from '@/components/utils/Layout';
 
@@ -55,6 +56,10 @@ export default function PanelNominationPage() {
     registrationLoading,
     registrationGate,
     registrationApproved,
+    isDean,
+    facultyId,
+    refreshNominations,
+    canManageDepartment,
     changeField,
     changeProponent,
     addProponent,
@@ -69,6 +74,29 @@ export default function PanelNominationPage() {
     roleLabel,
   } = usePanelGeneration();
   const departmentOptions = useDepartmentOptions(fields.department);
+
+  const managedAssignments = (nomination?.faculty_roster || []).map((entry) => {
+    const invitation = nomination?.panel_invitations?.find(
+      (member) => member.faculty_id === entry.faculty_id && member.position === entry.role,
+    );
+    const facultyRecord = facultyList.find((member) => member.facultyID === entry.faculty_id);
+    return {
+      assignmentId: invitation?.assignment_id,
+      role: entry.role,
+      label: entry.label || roleLabel(entry.role),
+      facultyId: entry.faculty_id,
+      name: entry.name || invitation?.name || '',
+      department: facultyRecord?.department || facultyRecord?.user_department || undefined,
+      response: invitation?.response,
+    };
+  });
+  const isAssignedAdviser = Boolean(
+    facultyId && nomination?.faculty_roster?.some(
+      (entry) => entry.role === 'adviser' && entry.faculty_id === facultyId,
+    ),
+  );
+  const canDirectReplace = isDean || canManageDepartment || isAssignedAdviser;
+  const canReplaceAdviser = isDean || canManageDepartment;
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -241,6 +269,21 @@ export default function PanelNominationPage() {
                   </ul>
                 </section>
               )}
+
+              {nomination && managedAssignments.length ? (
+                <div className="mb-6">
+                  <AssignmentManager
+                    mode="nomination"
+                    nominationId={nomination.nomination_id}
+                    department={nomination.department}
+                    assignments={managedAssignments}
+                    canDirectReplace={canDirectReplace}
+                    canReplaceAdviser={canReplaceAdviser}
+                    canRequest={!canDirectReplace}
+                    onChanged={() => void refreshNominations()}
+                  />
+                </div>
+              ) : null}
 
               {registrationApproved && !registrationLoading ? (
               <div className="rk-card overflow-hidden">

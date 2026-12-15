@@ -5,7 +5,6 @@ import { ArrowLeft, ArrowRight, Lock } from 'lucide-react';
 
 import Sidebar from '@/components/common/Sidebar';
 import { StatusBadge } from '@/components/common/Feedback';
-import NotificationsList from '@/components/common/workflow/NotificationsList';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 import Panel from '@/components/common/workflow/Panel';
@@ -131,8 +130,6 @@ export default function DefenseApplicationHub() {
             </Panel>
           </>
         )}
-
-        <NotificationsList limit={5} />
       </DashboardShell>
     </Layout>
   );

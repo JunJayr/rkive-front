@@ -1261,8 +1261,20 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: ({ applicationID, ...body }) => ({ url: `/applications/${applicationID}/panel/`, method: 'POST', body }),
 		invalidatesTags: ['Workflow'],
 	  }),
-	  removePanelist: builder.mutation<any, { applicationID: number; assignmentID: number }>({
-		query: ({ applicationID, assignmentID }) => ({ url: `/applications/${applicationID}/panel/${assignmentID}/`, method: 'DELETE' }),
+	  removePanelist: builder.mutation<any, { applicationID: number; assignmentID: number; reason?: string }>({
+		query: ({ applicationID, assignmentID, reason }) => ({
+		  url: `/applications/${applicationID}/panel/${assignmentID}/`,
+		  method: 'DELETE',
+		  ...(reason ? { body: { reason } } : {}),
+		}),
+		invalidatesTags: ['Workflow'],
+	  }),
+	  replaceApplicationAssignment: builder.mutation<any, { applicationID: number; assignmentID: number; faculty_id: number; reason: string }>({
+		query: ({ applicationID, assignmentID, ...body }) => ({ url: `/applications/${applicationID}/panel/${assignmentID}/replace/`, method: 'POST', body }),
+		invalidatesTags: ['Workflow'],
+	  }),
+	  replaceNominationAssignment: builder.mutation<any, { nominationID: number; role: string; faculty_id: number; reason: string }>({
+		query: ({ nominationID, ...body }) => ({ url: `/panel-nominations/${nominationID}/replace/`, method: 'POST', body }),
 		invalidatesTags: ['Workflow'],
 	  }),
 	  unlockPanelCorrection: builder.mutation<WorkflowApplication, number>({
@@ -1479,6 +1491,8 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useGetPanelAssignmentsQuery,
 	useAssignPanelistMutation,
 	useRemovePanelistMutation,
+	useReplaceApplicationAssignmentMutation,
+	useReplaceNominationAssignmentMutation,
 	useUnlockPanelCorrectionMutation,
 	useGetPanelInvitationsQuery,
 	useRespondAssignmentMutation,

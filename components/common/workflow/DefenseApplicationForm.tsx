@@ -28,11 +28,14 @@ import {
   useApplicationGenerateMutation,
   useProposalGenerateMutation,
   useFinalGenerateMutation,
+  useGetUserProfileQuery,
   useLazyGetSignedFormQuery,
   type Proponent,
 } from '@/redux/features/authApiSlice';
 
 import { ApplicationRevisionItemsCard } from '@/components/common/academic/AcademicWorkflowTools';
+import AssignmentManager from '@/components/common/workflow/AssignmentManager';
+import { departmentsMatch } from '@/components/common/workflow/facultyGroups';
 import ApprovalProgress from '@/components/common/workflow/ApprovalProgress';
 import { Notice, StatusBadge } from '@/components/common/Feedback';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
@@ -113,6 +116,7 @@ function errorText(error: unknown): string {
 }
 
 export default function DefenseApplicationForm({ stage }: { stage: DefenseStage }) {
+  const { data: profile } = useGetUserProfileQuery();
   const { data: workflowStatus, isLoading: statusLoading } = useGetWorkflowStatusQuery();
   const { data: applications, isLoading: appsLoading, refetch: refetchApplications } = useGetApplicationsQuery({ stage });
 
@@ -124,6 +128,24 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
   const { data: application, refetch: refetchApplication } = useGetApplicationQuery(applicationId ?? 0, {
     skip: !applicationId,
   });
+
+  // Reassignment authority (backend re-validates): Dean and the
+  // application's Department Head may replace anyone including the
+  // Adviser; the assigned Adviser may replace panelists only; other
+  // group members may only request a change.
+  const isDeanUser = profile?.account_type === 'dean' || Boolean(profile?.is_dean);
+  const isDepartmentHeadForApp = Boolean(
+    application
+    && (profile?.account_type === 'department_head' || profile?.is_department_head || profile?.is_headdept)
+    && departmentsMatch(application.department, profile?.department),
+  );
+  const assignedAdviserAssignment = application?.panel?.find((member) => member.position === 'adviser');
+  const isAssignedAdviserForApp = Boolean(
+    profile?.faculty_id && assignedAdviserAssignment
+    && assignedAdviserAssignment.faculty_id === profile.faculty_id,
+  );
+  const canDirectReplace = isDeanUser || isDepartmentHeadForApp || isAssignedAdviserForApp;
+  const canReplaceAdviser = isDeanUser || isDepartmentHeadForApp;
 
   const [createApplication, { isLoading: creating }] = useCreateApplicationMutation();
   const [updateApplication, { isLoading: updating }] = useUpdateApplicationMutation();
@@ -706,6 +728,28 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                   </form>
                 )}
               </div>
+
+              {applicationId && application?.panel?.length ? (
+                <div className="mt-6">
+                  <AssignmentManager
+                    mode="application"
+                    applicationId={applicationId}
+                    department={application.department}
+                    assignments={application.panel.map((member) => ({
+                      assignmentId: member.assignment_id,
+                      role: member.position,
+                      label: member.position_label,
+                      facultyId: member.faculty_id,
+                      name: member.name,
+                      response: member.response,
+                    }))}
+                    canDirectReplace={canDirectReplace}
+                    canReplaceAdviser={canReplaceAdviser}
+                    canRequest={!canDirectReplace}
+                    onChanged={() => void refresh()}
+                  />
+                </div>
+              ) : null}
 
               {applicationId ? (
                 <div className="mt-6">

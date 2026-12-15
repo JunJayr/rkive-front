@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 
 import PanelSidebar from '@/components/common/panel/Sidebar';
-import NotificationsList from '@/components/common/workflow/NotificationsList';
 import { PanelRegistrationCard } from '@/components/common/workflow/Registrations';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
@@ -20,10 +19,7 @@ export default function PanelRegistrationPage() {
         title="Panel Member Registration"
         subtitle="Register with your e-signature. Department Head approval is required before you can accept panel invitations or participate in defense reviews."
       />
-      <div className="space-y-6">
-        <PanelRegistrationCard />
-        <NotificationsList limit={5} />
-      </div>
+      <PanelRegistrationCard />
     </DashboardShell>
   );
 }

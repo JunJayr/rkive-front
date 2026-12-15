@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 
 import Sidebar from '@/components/common/Sidebar';
-import NotificationsList from '@/components/common/workflow/NotificationsList';
 import { StudentRegistrationCard } from '@/components/common/workflow/Registrations';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
@@ -22,10 +21,7 @@ export default function AcademicRegistrationPage() {
           title="Academic Registration"
           subtitle="Choose your department, assigned Adviser, and proponents. This is separate from login account activation: the Adviser approval below is what authorizes the Panel Nomination and defense workflow."
         />
-        <div className="space-y-6">
-          <StudentRegistrationCard />
-          <NotificationsList limit={5} />
-        </div>
+        <StudentRegistrationCard />
       </DashboardShell>
     </Layout>
   );

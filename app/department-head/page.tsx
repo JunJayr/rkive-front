@@ -8,9 +8,8 @@ import {
   useGetUserProfileQuery, useGetFacultyQuery,
   useGetApplicationsQuery,
   useAssignPanelistMutation,
-  useRemovePanelistMutation, useUnlockPanelCorrectionMutation,
+  useUnlockPanelCorrectionMutation,
   useProposeScheduleMutation, useConfirmScheduleMutation,
-  type PanelAssignment,
 } from '@/redux/features/authApiSlice';
 import DepartmentHeadSidebar from '@/components/common/department-head/Sidebar';
 import { DepartmentClearanceCard } from '@/components/common/academic/AcademicWorkflowTools';
@@ -23,8 +22,8 @@ import {
   StudentRegistrationReviewQueue,
 } from '@/components/common/workflow/Registrations';
 import { FacultySelector } from '@/components/common/workflow/FacultySelector';
+import AssignmentManager from '@/components/common/workflow/AssignmentManager';
 import ScheduleCalendar from '@/components/common/workflow/ScheduleCalendar';
-import DataTable from '@/components/common/workflow/DataTable';
 import StatCard from '@/components/common/workflow/StatCard';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
@@ -38,7 +37,6 @@ export default function DepartmentHeadPage() {
   const { data: applications, refetch: refetchApps } = useGetApplicationsQuery({ scope: scope as 'all' | 'department' });
 
   const [assignPanelist] = useAssignPanelistMutation();
-  const [removePanelist] = useRemovePanelistMutation();
   const [unlockPanel] = useUnlockPanelCorrectionMutation();
   const [proposeSchedule] = useProposeScheduleMutation();
   const [confirmSchedule] = useConfirmScheduleMutation();
@@ -47,7 +45,6 @@ export default function DepartmentHeadPage() {
   const [appQuery, setAppQuery] = useState('');
   const [facultyId, setFacultyId] = useState('');
   const [position, setPosition] = useState('panel1');
-  const [replaceId, setReplaceId] = useState('');
   const [scheduleForm, setScheduleForm] = useState({ date: '', start_time: '', end_time: '', venue_or_link: '' });
   const [busy, setBusy] = useState(false);
 
@@ -108,7 +105,6 @@ export default function DepartmentHeadPage() {
   };
 
   const activePanel = selected?.panel || [];
-  const declined = activePanel.filter((a) => a.response === 'declined');
   const availableFaculty = faculty?.filter((f) => !activePanel.some((a) => a.faculty_id === f.facultyID)) || [];
 
   const assign = () => {
@@ -118,18 +114,9 @@ export default function DepartmentHeadPage() {
         applicationID: selected.application_id,
         faculty_id: Number(facultyId),
         position,
-        replace_assignment_id: replaceId ? Number(replaceId) : undefined,
       }).unwrap();
       setFacultyId('');
-      setReplaceId('');
     }, 'Panelist assignment saved.');
-  };
-
-  const remove = (assignment: PanelAssignment) => {
-    if (!selected) return;
-    run(async () => {
-      await removePanelist({ applicationID: selected.application_id, assignmentID: assignment.assignment_id }).unwrap();
-    }, 'Panelist removed.');
   };
 
   const unlock = () => {
@@ -270,7 +257,7 @@ export default function DepartmentHeadPage() {
                 </p>
 
                 <div>
-                  <h4 className="rk-panel-title mb-3 font-sans !text-sm">Assign panel member</h4>
+                  <h4 className="rk-panel-title mb-3 font-sans !text-sm">Add panel member</h4>
                   <div className="flex flex-wrap items-end gap-3">
                     <div className="min-w-52 flex-1">
                       <label htmlFor="dh-faculty" className="rk-label">Panel / Adviser member</label>
@@ -286,18 +273,12 @@ export default function DepartmentHeadPage() {
                     <div>
                       <label htmlFor="dh-position" className="rk-label">Position</label>
                       <select id="dh-position" value={position} onChange={(e) => setPosition(e.target.value)} className="rk-input">
+                        <option value="adviser">Research Adviser</option>
                         <option value="panel_chair">Panel Chair</option>
                         <option value="panel1">Member 1</option>
                         <option value="panel2">Member 2</option>
                         <option value="panel3">Member 3</option>
                         <option value="extra">Additional Member</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label htmlFor="dh-replace" className="rk-label">Replaces (declined)</label>
-                      <select id="dh-replace" value={replaceId} onChange={(e) => setReplaceId(e.target.value)} className="rk-input">
-                        <option value="">New assignment</option>
-                        {declined.map((a) => <option key={a.assignment_id} value={a.assignment_id}>Replace {a.name}</option>)}
                       </select>
                     </div>
                     <button type="button" onClick={assign} disabled={busy || !facultyId} className="rk-btn-primary disabled:opacity-50">Assign</button>
@@ -309,20 +290,24 @@ export default function DepartmentHeadPage() {
                   </div>
                 </div>
 
-                <DataTable headers={['Panelist', 'Position', 'Response', 'Reason', '']} caption="Panel assignments">
-                  {activePanel.map((a) => (
-                    <tr key={a.assignment_id}>
-                      <td className="font-semibold text-ink">{a.name}</td>
-                      <td>{a.position_label}</td>
-                      <td><StatusBadge status={a.response} /></td>
-                      <td className="text-xs text-mutedSlate">{a.response_reason || '—'}</td>
-                      <td className="text-right">
-                        <button type="button" onClick={() => remove(a)} disabled={busy} className="text-xs font-semibold text-danger hover:underline disabled:opacity-50">Remove</button>
-                      </td>
-                    </tr>
-                  ))}
-                  {!activePanel.length && <tr><td colSpan={5} className="text-center text-mutedSlate">No panelists assigned yet.</td></tr>}
-                </DataTable>
+                <AssignmentManager
+                  mode="application"
+                  applicationId={selected.application_id}
+                  department={selected.department}
+                  assignments={activePanel.map((a) => ({
+                    assignmentId: a.assignment_id,
+                    role: a.position,
+                    label: a.position_label,
+                    facultyId: a.faculty_id,
+                    name: a.name,
+                    response: a.response,
+                    note: a.response_reason || undefined,
+                  }))}
+                  canDirectReplace
+                  canReplaceAdviser
+                  canRequest={false}
+                  onChanged={() => refetchApps()}
+                />
 
                 {!!selected.panel_history?.length && (
                   <details className="rounded-xl border border-brandBorder px-4 py-3 text-sm">

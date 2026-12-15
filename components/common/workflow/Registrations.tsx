@@ -111,7 +111,10 @@ export function StudentRegistrationCard() {
   }, [registration]);
 
   const status = registration?.status ?? 'draft';
-  const formVisible = !['submitted', 'approved'].includes(status);
+  // Editable before submission, when returned for correction, and — as a
+  // correction that re-enters Adviser review — after approval. A pending
+  // ('submitted') registration stays locked while awaiting review.
+  const formVisible = status !== 'submitted';
 
   const submit = async () => {
     setNotice(null);
@@ -183,7 +186,7 @@ export function StudentRegistrationCard() {
         <Notice tone="warning" title="Awaiting Adviser approval" message="Your assigned Adviser reviews this registration. You will be notified of the decision here and in your notifications." />
       )}
       {status === 'approved' && (
-        <Notice tone="success" title="Academic registration approved" message="You may now proceed to the Panel Nomination and defense workflow." />
+        <Notice tone="success" title="Academic registration approved" message="You may now proceed to the Panel Nomination and defense workflow. If details below need correction, resubmitting sends the registration back to your Adviser for re-review and locks Panel Nomination until it is approved again." />
       )}
       {(status === 'rejected' || status === 'revision_required') && (
         <Notice
@@ -213,11 +216,10 @@ export function StudentRegistrationCard() {
                 value={adviserId}
                 onChange={setAdviserId}
                 department={department}
-                restrictToDepartment
                 disabled={submitting}
                 placeholder="Select your adviser"
               />
-              <p className="rk-hint">Only linked Panel / Adviser accounts can approve registrations. Advisers are grouped by department; select your department to see its advisers.</p>
+              <p className="rk-hint">Only linked Panel / Adviser accounts can approve registrations. Advisers from all departments are listed, grouped by department — your department’s advisers appear first, but any eligible adviser may be assigned.</p>
             </div>
           </div>
 
@@ -260,7 +262,7 @@ export function StudentRegistrationCard() {
           </div>
 
           <button type="button" onClick={() => void submit()} disabled={submitting} className="rk-btn-primary inline-flex items-center gap-2 disabled:opacity-50">
-            {submitting ? <Spinner sm /> : <><FiSend size={15} /> Submit academic registration</>}
+            {submitting ? <Spinner sm /> : <><FiSend size={15} /> {status === 'approved' ? 'Resubmit for adviser re-review' : 'Submit academic registration'}</>}
           </button>
         </div>
       )}
