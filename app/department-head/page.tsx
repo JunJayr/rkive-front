@@ -34,7 +34,7 @@ import { workflowErrorText } from '@/components/common/workflow/errors';
 export default function DepartmentHeadPage() {
   const { data: profile } = useGetUserProfileQuery();
   const { data: faculty } = useGetFacultyQuery();
-  const scope = profile?.is_superadmin ? 'all' : 'department';
+  const scope = profile?.account_type === 'admin' ? 'all' : 'department';
   const { data: applications, refetch: refetchApps } = useGetApplicationsQuery({ scope: scope as 'all' | 'department' });
 
   const [assignPanelist] = useAssignPanelistMutation();

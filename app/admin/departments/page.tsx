@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { toast } from 'react-toastify';
 import { Building2, Pencil, Plus, Save, Trash2, UserPlus, Users } from 'lucide-react';
 
-import Sidebar from '@/components/common/superadmin/Sidebar';
+import Sidebar from '@/components/common/admin/Sidebar';
 import { EmptyState, StatusBadge } from '@/components/common/Feedback';
 import ConfirmationModal from '@/components/common/workflow/ConfirmationModal';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
@@ -25,7 +25,7 @@ function messageOf(error: unknown): string {
   return data?.error || 'Unable to complete the request.';
 }
 
-export default function SuperadminDepartmentsPage() {
+export default function AdminDepartmentsPage() {
   const { data: departments = [], isLoading } = useGetDepartmentsQuery();
   const { data: users = [] } = useListUsersQuery();
   const [createDepartment, { isLoading: creatingDepartment }] = useCreateDepartmentMutation();
@@ -106,11 +106,11 @@ export default function SuperadminDepartmentsPage() {
   };
 
   return (
-    <DashboardShell sidebar={<Sidebar />} notificationsHref="/superadmin#notifications" dashboardHref="/superadmin" maxWidth="max-w-6xl">
+    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin" maxWidth="max-w-6xl">
       <DashboardHeader
         eyebrow="System owner"
         title="Departments & Department Heads"
-        subtitle="Departments are the scope used for panel assignment and routine account creation. Department Heads can create Panel / Adviser and Student accounts in their own department only; privileged role grants remain Superadmin-only."
+        subtitle="Departments are the scope used for panel assignment and routine account creation. Department Heads can create Panel / Adviser and Student accounts in their own department only; privileged role grants remain Admin-only."
       />
 
       {isLoading ? (

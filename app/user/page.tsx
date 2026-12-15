@@ -193,7 +193,7 @@ export default function UserDashboardPage() {
           />
           <StatCard
             label="Workflow stages approved"
-            value={`${approvedStages} / ${stages.length || 5}`}
+            value={stages.length ? `${approvedStages} / ${stages.length}` : approvedStages}
             icon={Route}
             tone="navy"
             detail={nextStage ? `Next: ${nextStage.label}` : 'All stages complete'}

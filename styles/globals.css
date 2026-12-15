@@ -92,12 +92,20 @@
 @layer components {
   /* ---------- Surfaces ---------- */
   .rk-card {
-    @apply rounded-xl border border-brandBorder bg-white;
+    @apply rounded-lg border border-brandBorder bg-white;
     box-shadow: 0 1px 2px rgba(23, 43, 77, 0.05);
   }
 
   .rk-panel-title {
-    @apply font-sans text-[15px] font-bold text-ink;
+    @apply font-sans text-[15px] font-bold tracking-tight text-ink;
+  }
+
+  .rk-page-subtitle {
+    @apply max-w-2xl text-[13px] leading-6 text-mutedSlate;
+  }
+
+  .rk-gold-rule {
+    @apply inline-block h-px w-8 bg-brandGold;
   }
 
   .rk-section-title {
@@ -107,7 +115,7 @@
 
   .rk-page-title {
     font-family: var(--font-heading), Georgia, "Times New Roman", serif;
-    @apply text-[26px] font-bold leading-tight text-brandNavy sm:text-3xl;
+    @apply text-balance text-[26px] font-bold leading-[1.15] tracking-tight text-brandNavy sm:text-[32px];
   }
 
   .rk-eyebrow {

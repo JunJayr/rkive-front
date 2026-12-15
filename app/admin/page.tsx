@@ -55,11 +55,11 @@ export default function AdminDashboard() {
   return (
     <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
       <DashboardHeader
-        eyebrow="Academic administration"
-        title="Research Coordinator Dashboard"
-        subtitle="Monitor academic progress, coordinate panels and schedules, manage ISO forms and repository metadata, and generate reports. Account creation and imports live in the dedicated Academic Operations workspace."
+        eyebrow="System administration"
+        title="Admin Dashboard"
+        subtitle="Monitor academic progress, manage accounts, departments, ISO forms and repository metadata, and review audit activity. Admin has no academic approval authority."
       >
-        <span className="hidden h-11 w-11 items-center justify-center rounded-xl bg-brandNavy-50 text-brandNavy sm:inline-flex" aria-hidden="true">
+        <span className="hidden h-11 w-11 items-center justify-center rounded-lg bg-brandNavy-50 text-brandNavy sm:inline-flex" aria-hidden="true">
           <Shield size={20} />
         </span>
       </DashboardHeader>

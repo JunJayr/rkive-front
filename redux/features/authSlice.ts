@@ -6,8 +6,7 @@ export type AccountType =
   | 'panel'
   | 'department_head'
   | 'dean'
-  | 'admin'
-  | 'superadmin';
+  | 'admin';
 
 export interface AuthState {
   isAuthenticated: boolean;

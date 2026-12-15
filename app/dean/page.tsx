@@ -130,7 +130,7 @@ export default function DeanDashboardPage() {
         <Notice
           tone="error"
           title="Applications could not be loaded."
-          message={`${workflowErrorText(error)} The backend list endpoint requires a Dean (or Superadmin) account.`}
+          message={`${workflowErrorText(error)} The backend list endpoint requires a Dean account.`}
           onRetry={() => void refetch()}
         />
       ) : (
@@ -280,8 +280,7 @@ export default function DeanDashboardPage() {
       </section>
 
       <p className="mt-6 max-w-3xl text-xs leading-5 text-mutedSlate">
-        Only Dean accounts (or Superadmin oversight) can record final approval. Ordinary administrator
-        accounts are excluded by both this interface layout and the backend.
+        Only Dean accounts can record final approval. Administrator accounts are excluded by both this interface layout and the backend.
       </p>
     </DashboardShell>
   );

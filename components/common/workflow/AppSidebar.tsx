@@ -155,12 +155,12 @@ export default function AppSidebar({
 
   const brand = (showLabels: boolean) => (
     <Link href={homeHref} className="flex min-w-0 items-center gap-3" aria-label={`RKIVE ${workspaceLabel} home`}>
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brandGold text-brandNavy">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-brandGold text-brandNavy">
         <BookOpen size={18} aria-hidden />
       </span>
       {showLabels ? (
         <span className="min-w-0 overflow-hidden">
-          <span className="block truncate text-[15px] font-extrabold leading-tight tracking-tight text-white">RKIVE</span>
+          <span className="block truncate font-serif text-[17px] font-bold leading-tight tracking-wide text-white">RKIVE</span>
           <span className="block truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-blue-200/70">
             {workspaceLabel}
           </span>

@@ -78,7 +78,7 @@ export default function useAdminDashboard() {
     // An explicit non-student assignment always wins; legacy flags only
     // resolve ambiguous/default student records from older data.
     if (canonical !== 'student') return canonical;
-    if (user.is_superuser) return 'superadmin';
+    if (user.is_superuser) return 'admin';
     if (user.is_staff) return 'admin';
     if (user.is_department_head || user.is_headdept) return 'department_head';
     if (user.is_faculty) return 'panel';
@@ -92,8 +92,8 @@ export default function useAdminDashboard() {
       account_type: type,
       role: type,
       is_student: type === 'student',
-      is_staff: type === 'admin' || type === 'superadmin',
-      is_superuser: type === 'superadmin',
+      is_staff: type === 'admin',
+      is_superuser: false,
       is_faculty: type === 'panel',
       is_dean: false,
       is_department_head: type === 'department_head',
@@ -110,8 +110,8 @@ export default function useAdminDashboard() {
           account_type,
           role: account_type,
           is_student: account_type === 'student',
-          is_staff: account_type === 'admin' || account_type === 'superadmin',
-          is_superuser: account_type === 'superadmin',
+          is_staff: account_type === 'admin',
+          is_superuser: false,
           is_faculty: account_type === 'panel',
           is_dean: false,
           is_department_head: account_type === 'department_head',

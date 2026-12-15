@@ -23,12 +23,31 @@ export default function StageStepper({
 }) {
   if (!steps.length) return null;
 
+  const reachedIndex = steps.reduce(
+    (acc, step, index) => (step.state === 'done' || step.state === 'current' ? index : acc),
+    -1,
+  );
+  const progressPct = steps.length > 1 && reachedIndex > 0
+    ? (reachedIndex / (steps.length - 1)) * 100
+    : 0;
+
   return (
     <div className="relative" aria-label={ariaLabel}>
       <div
         aria-hidden="true"
         className="absolute bottom-5 left-[18px] top-5 w-px bg-brandBorder sm:bottom-auto sm:left-[8%] sm:right-[8%] sm:top-[18px] sm:h-px sm:w-auto"
       />
+      {progressPct > 0 ? (
+        <div
+          aria-hidden="true"
+          className="absolute left-[8%] right-[8%] top-[18px] hidden h-px sm:block"
+        >
+          <div
+            className="h-full bg-brandGold transition-[width] duration-500"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+      ) : null}
       <ol className="relative flex flex-col gap-4 sm:flex-row sm:gap-0">
         {steps.map((step) => (
           <li

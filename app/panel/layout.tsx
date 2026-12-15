@@ -5,6 +5,7 @@ interface Props {
 }
 
 export default function Layout({ children }: Props) {
-  // Panel / Adviser workspace. Admin access is retained for academic coordination.
-  return <RequireAuth allow={['superadmin', 'admin', 'panel']}>{children}</RequireAuth>;
+  // Panel / Adviser workspace. Department Heads acting as an assigned
+  // adviser may also enter; Admin has no academic workspace access.
+  return <RequireAuth allow={['panel', 'department_head']}>{children}</RequireAuth>;
 }

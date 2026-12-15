@@ -18,7 +18,7 @@ export default function AuditLogsPage() {
       <DashboardHeader
         eyebrow="Administration"
         title="Audit Logs"
-        subtitle="Academic and operational audit visibility for Research Coordinators. Superadmin has full system and security visibility in the Superadmin workspace."
+        subtitle="Full academic and operational audit visibility for Admins, including account, permission, panel, and decision events."
       >
         <button type="button" onClick={() => void refetch()} className="rk-btn-secondary">
           <RefreshCw size={15} className={isFetching ? 'animate-spin' : ''} aria-hidden /> Refresh

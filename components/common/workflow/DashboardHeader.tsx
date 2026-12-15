@@ -18,16 +18,16 @@ export default function DashboardHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-brandBorder pb-5">
       <div className="min-w-0 max-w-3xl">
         {eyebrow ? (
           <p className="rk-eyebrow mb-2 flex items-center gap-2">
-            <span aria-hidden="true" className="inline-block h-px w-6 bg-brandGold" />
+            <span aria-hidden="true" className="rk-gold-rule" />
             {eyebrow}
           </p>
         ) : null}
         <h1 className="rk-page-title">{title}</h1>
-        {subtitle ? <p className="mt-2 text-sm leading-6 text-mutedSlate">{subtitle}</p> : null}
+        {subtitle ? <p className="rk-page-subtitle mt-2">{subtitle}</p> : null}
       </div>
       {children ? <div className="flex flex-wrap items-center gap-2">{children}</div> : null}
     </header>

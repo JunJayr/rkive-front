@@ -6,6 +6,7 @@ import {
   useCreatePanelNominationMutation,
   useGetFacultyQuery,
   useGetPanelNominationsQuery,
+  useGetStudentRegistrationQuery,
   useGetUserProfileQuery,
   useGetWorkflowStatusQuery,
   usePanelGenerateMutation,
@@ -99,6 +100,10 @@ export default function usePanelGeneration() {
   const { data: profile } = useGetUserProfileQuery();
   const { data: facultyList = [] } = useGetFacultyQuery();
   const { data: workflowStatus } = useGetWorkflowStatusQuery();
+  const { data: studentRegistration } = useGetStudentRegistrationQuery();
+  const registrationApproved = Boolean(
+    studentRegistration?.legacy_exempt || studentRegistration?.status === 'approved'
+  );
   const { data: nominations = [], refetch: refetchNominations } = useGetPanelNominationsQuery();
   const [panelGenerate, { isLoading: generating }] = usePanelGenerateMutation();
   const [createNomination, { isLoading: creating }] = useCreatePanelNominationMutation();
@@ -202,10 +207,9 @@ export default function usePanelGeneration() {
   const locked = ['submitted', 'pending', 'adviser_approved', 'panel_invited', 'approved'].includes(status);
   const needsRevision = status === 'rejected' || status === 'revision_required';
   const canManageDepartment = Boolean(
-    profile?.is_superadmin
+    profile?.account_type === 'department_head'
       || profile?.is_department_head
       || profile?.is_headdept
-      || profile?.can_administer_academics
   );
   const editable = !locked && !needsRevision;
 
@@ -215,6 +219,9 @@ export default function usePanelGeneration() {
 
   const localBlockers = useMemo(() => {
     const reasons: string[] = [];
+    if (!registrationApproved) {
+      reasons.push('Academic registration must be approved by your assigned Adviser before a Panel Nomination can be submitted. Complete Academic Registration first.');
+    }
     if (!fields.research_title.trim()) reasons.push('Research title is required.');
     if (!fields.lead_researcher.trim()) reasons.push('Lead researcher is required.');
     if (cleanedProponents.length < 3) reasons.push('At least three research proponents are required.');
@@ -231,7 +238,7 @@ export default function usePanelGeneration() {
       reasons.push(`At least three distinct nominated faculty members are required (currently ${panelIds.size}).`);
     }
     return reasons;
-  }, [cleanedProponents.length, fields.lead_researcher, fields.research_title, roster]);
+  }, [cleanedProponents.length, fields.lead_researcher, fields.research_title, roster, registrationApproved]);
 
   const blockers = editable ? localBlockers : (nomination?.submit_blockers ?? []);
   const busy = generating || creating || updating || submitting || revising;

@@ -5,6 +5,6 @@ interface Props {
 }
 
 export default function Layout({ children }: Props) {
-	// Research Coordinator (Admin) workspace. Superadmin may access for oversight.
-	return <RequireAuth allow={['superadmin', 'admin']}>{children}</RequireAuth>;
+	// Admin workspace: system administration only (no academic approvals).
+	return <RequireAuth allow={['admin']}>{children}</RequireAuth>;
 }

@@ -5,6 +5,8 @@ import { FiCheckCircle, FiUsers } from 'react-icons/fi';
 
 import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import {
+  useAssignPanelistMutation,
+  useGetFacultyQuery,
   useGetPanelNominationsQuery,
   useReviewNominationAsAdviserMutation,
   useReviewNominationAsDepartmentHeadMutation,
@@ -183,9 +185,38 @@ function FiUserCheckIcon() {
  * once every invited panelist has accepted and none has declined. */
 export function DepartmentHeadNominationReviews() {
   const { data: nominations = [], isLoading, refetch } = useGetPanelNominationsQuery({ scope: 'department' });
+  const { data: faculty = [] } = useGetFacultyQuery();
   const [review, { isLoading: reviewing }] = useReviewNominationAsDepartmentHeadMutation();
+  const [assignPanelist, { isLoading: assigning }] = useAssignPanelistMutation();
   const [comments, setComments] = useState<Record<number, string>>({});
+  const [replacements, setReplacements] = useState<Record<number, string>>({});
   const [notice, setNotice] = useState<NoticeState>(null);
+
+  const replaceDeclined = async (nomination: PanelNomination, assignmentId: number, position: string) => {
+    setNotice(null);
+    const applicationID = nomination.seeded_application_id;
+    const facultyId = Number(replacements[assignmentId] ?? 0);
+    if (!applicationID) {
+      setNotice({ tone: 'error', text: 'No panel draft is linked to this nomination yet.' });
+      return;
+    }
+    if (!facultyId) {
+      setNotice({ tone: 'error', text: 'Select a replacement panelist first.' });
+      return;
+    }
+    try {
+      await assignPanelist({
+        applicationID,
+        faculty_id: facultyId,
+        position,
+        replace_assignment_id: assignmentId,
+      }).unwrap();
+      setNotice({ tone: 'success', text: 'Replacement panelist invited. Final approval remains blocked until they accept.' });
+      await refetch();
+    } catch (error) {
+      setNotice({ tone: 'error', text: workflowErrorText(error) });
+    }
+  };
 
   const actionable = nominations.filter((n) => ['adviser_approved', 'panel_invited'].includes(n.status));
   const decided = nominations.filter((n) => ['approved', 'rejected', 'revision_required'].includes(n.status));
@@ -236,6 +267,42 @@ export function DepartmentHeadNominationReviews() {
                 <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-mutedSlate">Panel invitation responses</p>
                 <InvitationList nomination={nomination} />
               </div>
+              {nomination.panel_invitations?.filter((i) => i.response === 'declined').map((declined) => {
+                const assignedIds = new Set((nomination.panel_invitations ?? []).map((i) => i.faculty_id));
+                return (
+                  <div key={`replace-${declined.assignment_id}`} className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-danger/25 bg-danger/5 p-3">
+                    <div className="min-w-[12rem] flex-1">
+                      <label htmlFor={`replace-${declined.assignment_id}`} className={labelClass}>
+                        Replacement for {declined.name} ({declined.position_label})
+                      </label>
+                      <select
+                        id={`replace-${declined.assignment_id}`}
+                        value={replacements[declined.assignment_id] ?? ''}
+                        onChange={(e) => setReplacements((prev) => ({ ...prev, [declined.assignment_id]: e.target.value }))}
+                        className={workflowInputClass}
+                      >
+                        <option value="">Select replacement panelist…</option>
+                        {faculty
+                          .filter((f: any) => !assignedIds.has(f.facultyID))
+                          .map((f: any) => (
+                            <option key={f.facultyID} value={f.facultyID}>{f.name}{f.department ? ` — ${f.department}` : ''}</option>
+                          ))}
+                      </select>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={assigning || !replacements[declined.assignment_id]}
+                      onClick={() => void replaceDeclined(nomination, declined.assignment_id, declined.position)}
+                      className="rk-btn-secondary rk-btn-sm disabled:opacity-50"
+                    >
+                      Send replacement invitation
+                    </button>
+                    <p className="w-full text-[11px] leading-4 text-mutedSlate">
+                      The declined invitation and its reason stay in the history. The replacement must accept before final approval.
+                    </p>
+                  </div>
+                );
+              })}
               <label htmlFor={`dh-nomination-${nomination.nomination_id}`} className={`${labelClass} mt-3`}>Comments (required to reject / request revision)</label>
               <textarea
                 id={`dh-nomination-${nomination.nomination_id}`}

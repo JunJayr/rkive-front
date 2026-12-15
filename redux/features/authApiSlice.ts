@@ -15,19 +15,16 @@ export type AccountType =
   | 'panel'
   | 'department_head'
   | 'dean'
-  | 'admin'
-  | 'superadmin';
+  | 'admin';
 
 /** Account types selectable in account-creation UIs. Dean accounts are
- * provisioned outside the standard creation flow (backend account
- * administration only accepts the types below), so 'dean' is intentionally
- * excluded here while remaining a valid role for routing/permissions. */
+ * provisioned by an Admin through account administration; the type list
+ * below is used only where a creation form offers a subset. */
 export const ACCOUNT_TYPES: AccountType[] = [
   'student',
   'panel',
   'department_head',
   'admin',
-  'superadmin',
 ];
 
 export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
@@ -36,7 +33,6 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   department_head: 'Department Head',
   dean: 'Dean',
   admin: 'Admin',
-  superadmin: 'Superadmin',
 };
 
 export function normalizeAccountType(value?: string | null): AccountType {
@@ -45,7 +41,8 @@ export function normalizeAccountType(value?: string | null): AccountType {
   if (v === 'user' || v === 'student') return 'student';
   if (v === 'headdept' || v === 'head_department' || v === 'department_head') return 'department_head';
   if (v === 'dean') return 'dean';
-  if (v === 'admin' || v === 'superadmin') return v as AccountType;
+  // Former Superadmin accounts were consolidated into Admin.
+  if (v === 'admin' || v === 'superadmin' || v === 'super_admin') return 'admin';
   return 'student';
 }
 
@@ -165,6 +162,7 @@ export interface PanelNomination {
   }>;
   reviews?: Array<{ review_id: number; reviewer: string; status: string; comments: string; reviewed_at?: string | null }>;
   already_submitted?: boolean;
+  seeded_application_id?: number | null;
 }
 
 interface RepositoryManuscript {
@@ -612,6 +610,8 @@ export interface StudentRegistration {
   adviser_id?: number | null;
   adviser_name: string;
   proponents: StudentProponentRecord[];
+  legacy_exempt?: boolean;
+  attempts?: number;
 }
 
 /** GET/POST /registration/panel/ — serialize_panel_registration(). */

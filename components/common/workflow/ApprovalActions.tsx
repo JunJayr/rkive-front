@@ -159,9 +159,12 @@ export function DeanFinalApproveCard({
   }
 
   return (
-    <section className="rk-card space-y-3 p-5" aria-label="Dean final approval">
-      <h4 className="flex items-center gap-2 font-sans text-sm font-bold text-ink"><FiCheckCircle aria-hidden /> Dean final approval</h4>
-      <p className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs leading-5 text-[#7c4a08]">
+    <section className="rk-card space-y-3 border-l-4 border-l-brandGold p-5" aria-label="Dean final approval">
+      <div>
+        <p className="rk-eyebrow mb-1">Final authority</p>
+        <h4 className="flex items-center gap-2 font-serif text-base font-bold text-brandNavy"><FiCheckCircle aria-hidden /> Dean final approval</h4>
+      </div>
+      <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs leading-5 text-[#7c4a08]">
         <FiAlertCircle className="mt-0.5 shrink-0" size={14} />
         <span>
           This is the final approval step. If you upload your signature and approve, your

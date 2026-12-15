@@ -42,22 +42,23 @@ export default function useLogin() {
       const accountType = normalizeAccountType(
         roleResponse.role || roleResponse.account_type
       );
-      const isSuperadmin = accountType === 'superadmin'
-        || Boolean(roleResponse.is_superadmin ?? roleResponse.is_superuser);
+      // Exactly five roles. Canonical accountType wins; legacy flags are
+      // fallbacks only, and a canonical Admin is never treated as Dean or
+      // Department Head from stale flags.
       const isDepartmentHead = accountType === 'department_head'
-        || Boolean(roleResponse.is_department_head);
-      const isAdmin = accountType === 'admin' || accountType === 'superadmin'
-        || Boolean(roleResponse.is_admin ?? roleResponse.is_research_admin);
+        || (accountType !== 'admin' && Boolean(roleResponse.is_department_head));
+      const isAdmin = accountType === 'admin'
+        || Boolean(roleResponse.is_admin ?? roleResponse.is_research_admin)
+        || Boolean(roleResponse.is_superuser);
       const isPanel = accountType === 'panel'
         || Boolean(roleResponse.is_panel ?? roleResponse.is_faculty);
-      // Dean is a real final-approver role on the backend (/user-role/
-      // is_dean + account_type 'dean'); ordinary Admin accounts are not Deans.
-      const isDean = accountType === 'dean' || Boolean(roleResponse.is_dean);
+      const isDean = accountType === 'dean'
+        || (accountType !== 'admin' && Boolean(roleResponse.is_dean));
 
       dispatch(setAuthLogin({
         isActive: roleResponse.is_active,
         isStaff: isAdmin,
-        isSuperuser: isSuperadmin,
+        isSuperuser: isAdmin,
         isDean,
         isHeadDept: isDepartmentHead,
         isDepartmentHead,
@@ -81,14 +82,12 @@ export default function useLogin() {
         return;
       }
 
-      if (isSuperadmin) {
-        router.push('/superadmin');
+      if (accountType === 'admin' || isAdmin) {
+        router.push('/admin');
       } else if (isDean) {
         router.push('/dean');
       } else if (isDepartmentHead) {
         router.push('/department-head');
-      } else if (isAdmin) {
-        router.push('/admin');
       } else if (isPanel) {
         router.push('/panel');
       } else {

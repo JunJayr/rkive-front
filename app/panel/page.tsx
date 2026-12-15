@@ -20,8 +20,10 @@ import NotificationsList from '@/components/common/workflow/NotificationsList';
 import { AdviserNominationReviews } from '@/components/common/workflow/NominationReviews';
 import {
   PanelRegistrationCard,
+  REGISTERED_SIGNATURE_NOTICE,
   StudentRegistrationReviewQueue,
 } from '@/components/common/workflow/Registrations';
+import ApprovalProgress from '@/components/common/workflow/ApprovalProgress';
 import ScheduleCalendar from '@/components/common/workflow/ScheduleCalendar';
 import ConfirmationModal from '@/components/common/workflow/ConfirmationModal';
 import StatCard from '@/components/common/workflow/StatCard';
@@ -49,10 +51,12 @@ function errorText(error: unknown): string {
 function InvitationCard({
   invitation,
   busy,
+  canAccept,
   onRespond,
 }: {
   invitation: PanelInvitation;
   busy: boolean;
+  canAccept: boolean;
   onRespond: (invitation: PanelInvitation, accept: boolean, reason: string) => void;
 }) {
   const [reason, setReason] = useState('');
@@ -84,7 +88,13 @@ function InvitationCard({
             placeholder="Explain why you cannot serve on this panel…"
           />
           <div className="mt-2.5 flex flex-wrap gap-2">
-            <button type="button" disabled={busy} onClick={() => onRespond(invitation, true, '')} className="rk-btn-success rk-btn-sm disabled:opacity-60">
+            <button
+              type="button"
+              disabled={busy || !canAccept}
+              title={canAccept ? undefined : 'Department Head approval of your panel registration is required before you can accept.'}
+              onClick={() => onRespond(invitation, true, '')}
+              className="rk-btn-success rk-btn-sm disabled:opacity-60"
+            >
               <Check size={14} aria-hidden /> Accept invitation
             </button>
             <button type="button" disabled={busy || !reason.trim()} onClick={() => onRespond(invitation, false, reason)} className="rk-btn-danger-outline rk-btn-sm disabled:opacity-60">
@@ -101,12 +111,16 @@ function DecisionCard({
   application,
   facultyId,
   busy,
+  canDecide,
+  hasRegisteredSignature,
   onDecide,
   onAttach,
 }: {
   application: WorkflowApplication;
   facultyId?: number | null;
   busy: boolean;
+  canDecide: boolean;
+  hasRegisteredSignature: boolean;
   onDecide: (application: WorkflowApplication, decision: 'approve' | 'reject' | 'revision', reason: string, comments: string, signature: File | null) => void;
   onAttach: (application: WorkflowApplication, file: File) => void;
 }) {
@@ -177,15 +191,30 @@ function DecisionCard({
               </ul>
             </div>
           )}
+          <details className="group mt-3 rounded-lg border border-brandBorder bg-white px-3.5 py-3">
+            <summary className="cursor-pointer text-xs font-bold text-brandNavy marker:text-brandGold">
+              Full approval timeline — Adviser → Panel → Department Head → Dean
+            </summary>
+            <div className="mt-3">
+              <ApprovalProgress application={application} />
+            </div>
+          </details>
         </div>
         <div className="w-full shrink-0 space-y-3 xl:w-96">
           <div className="rounded-xl border border-brandBorder bg-brandSurface/60 p-3.5">
             <p className="mb-2.5 flex items-start gap-1.5 rounded-lg border border-warning/40 bg-warning/10 px-2.5 py-2 text-[11px] font-semibold leading-4 text-[#7c4a08]">
               <AlertTriangle className="mt-0.5 shrink-0" size={12} aria-hidden />
-              Before you approve: your e-signature will be attached to the official defense form for this application.
+              <span>{REGISTERED_SIGNATURE_NOTICE}</span>
             </p>
             <label htmlFor={`signature-${application.application_id}`} className="rk-label">
-              Your signature <span className="font-normal text-mutedSlate">{myApproval?.has_signature ? '(attached)' : '(required to approve)'}</span>
+              Your signature{' '}
+              <span className="font-normal text-mutedSlate">
+                {myApproval?.has_signature
+                  ? '(attached)'
+                  : hasRegisteredSignature
+                    ? '(registered signature on file — will be affixed on approval; upload only to attach a different authorized signature)'
+                    : '(required to approve)'}
+              </span>
             </label>
             <input id={`signature-${application.application_id}`} type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={chooseFile} disabled={busy || decided} className="rk-file-input" />
             {preview && (
@@ -233,10 +262,11 @@ function DecisionCard({
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || !canDecide}
+                  title={canDecide ? undefined : 'Department Head approval of your panel registration is required before you can review defenses.'}
                   onClick={() => {
-                    if (!file && !myApproval?.has_signature) {
-                      setLocalError('Attach your e-signature first — approving attaches your signature to the defense form.');
+                    if (!file && !myApproval?.has_signature && !hasRegisteredSignature) {
+                      setLocalError('No registered e-signature is on file. Complete panel registration with your e-signature, or attach a signature image first.');
                       return;
                     }
                     setLocalError(null);
@@ -246,10 +276,10 @@ function DecisionCard({
                 >
                   <Check size={14} aria-hidden /> Approve with signature
                 </button>
-                <button type="button" disabled={busy || !reason.trim()} onClick={() => onDecide(application, 'revision', reason, comments, null)} className="rk-btn-amber rk-btn-sm disabled:opacity-60">
+                <button type="button" disabled={busy || !canDecide || !reason.trim()} onClick={() => onDecide(application, 'revision', reason, comments, null)} className="rk-btn-amber rk-btn-sm disabled:opacity-60">
                   <PencilLine size={14} aria-hidden /> Request revision
                 </button>
-                <button type="button" disabled={busy || !reason.trim()} onClick={() => onDecide(application, 'reject', reason, comments, null)} className="rk-btn-danger rk-btn-sm disabled:opacity-60">
+                <button type="button" disabled={busy || !canDecide || !reason.trim()} onClick={() => onDecide(application, 'reject', reason, comments, null)} className="rk-btn-danger rk-btn-sm disabled:opacity-60">
                   <X size={14} aria-hidden /> Reject
                 </button>
               </div>
@@ -264,9 +294,12 @@ function DecisionCard({
         title="Approve this defense?"
         message={(
           <>
-            Your e-signature will be attached to the official defense form for{' '}
-            <strong className="text-ink">{application.research_title || 'this application'}</strong>.
-            This decision cannot be changed for this attempt.
+            <p>
+              Your e-signature will be attached to the official defense form for{' '}
+              <strong className="text-ink">{application.research_title || 'this application'}</strong>.
+              This decision cannot be changed for this attempt.
+            </p>
+            <p className="mt-2">{REGISTERED_SIGNATURE_NOTICE}</p>
           </>
         )}
         confirmLabel="Yes, approve with my signature"
@@ -423,6 +456,7 @@ export default function PanelDashboardPage() {
                 key={invitation.assignment_id}
                 invitation={invitation}
                 busy={responding && busyId === `invite-${invitation.assignment_id}`}
+                canAccept={registrationApproved}
                 onRespond={(item, accept, reason) => void onRespond(item, accept, reason)}
               />
             ))}
@@ -453,6 +487,8 @@ export default function PanelDashboardPage() {
                 application={application}
                 facultyId={facultyId}
                 busy={Boolean(busyId?.startsWith(`signature-${application.application_id}`) || busyId?.startsWith(`decision-${application.application_id}`))}
+                canDecide={registrationApproved}
+                hasRegisteredSignature={Boolean(panelRegistration?.has_signature)}
                 onAttach={(app, file) => void onAttach(app, file)}
                 onDecide={(app, decision, reason, note, signature) => void onDecide(app, decision, reason, note, signature)}
               />

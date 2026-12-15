@@ -22,7 +22,7 @@ import {
   Notice,
   StatusBadge,
 } from '@/components/common/Feedback';
-import Sidebar from '@/components/common/superadmin/Sidebar';
+import Sidebar from '@/components/common/admin/Sidebar';
 import { useDepartmentOptions } from '@/hooks';
 import {
   ACCOUNT_TYPE_LABELS,
@@ -41,18 +41,17 @@ import {
   type AddUserInput,
 } from '@/redux/features/authApiSlice';
 
-const ALL_ROLES: AccountType[] = ['student', 'panel', 'department_head', 'dean', 'admin', 'superadmin'];
-// This page is Superadmin-only; the backend additionally restricts Dean
-// creation/assignment to Superadmins (ordinary Admins cannot grant it).
+const ALL_ROLES: AccountType[] = ['student', 'panel', 'department_head', 'dean', 'admin'];
+// Admin-only page. The backend restricts Dean creation/assignment to
+// Admins; Department Heads cannot grant privileged roles.
 const CREATABLE_ROLES: AccountType[] = ['student', 'panel', 'department_head', 'dean', 'admin'];
 
 const ROLE_DESCRIPTIONS: Record<AccountType, string> = {
   student: 'Research group workspace: applications, progress, manuscript submission, repository.',
   panel: 'Academic reviewer: adviser, chair, panelist and scoring. Added to the nomination roster automatically.',
   department_head: 'Own department only: scoped accounts, panel assignment, scheduling and clearance.',
-  dean: 'Final defense approver only (provisioned outside standard account creation).',
-  admin: 'Research coordinator: academic operations and document management; no system ownership.',
-  superadmin: 'System owner: privileged access, global configuration and audited interventions.',
+  dean: 'Final defense approver only (provisioned by an Admin).',
+  admin: 'System administration: accounts, departments, documents and configuration. No academic approval authority.',
 };
 
 type NoticeState = { tone: 'success' | 'warning' | 'error'; text: string };
@@ -94,7 +93,7 @@ function errorMessage(error: unknown): string {
 function resolveRole(user: AccountUser): AccountType {
   const canonical = normalizeAccountType(user.role || user.account_type);
   if (canonical !== 'student') return canonical;
-  if (user.is_superuser) return 'superadmin';
+  if (user.is_superuser) return 'admin';
   if (user.is_dean) return 'dean';
   if (user.is_staff) return 'admin';
   if (user.is_department_head || user.is_headdept) return 'department_head';
@@ -102,7 +101,7 @@ function resolveRole(user: AccountUser): AccountType {
   return 'student';
 }
 
-export default function SuperadminUsersPage() {
+export default function AdminUsersPage() {
   const { data: profile } = useGetUserProfileQuery();
 
   const [search, setSearch] = useState('');
@@ -187,7 +186,7 @@ export default function SuperadminUsersPage() {
 
   const roleCounts = useMemo(() => {
     const counts: Record<AccountType, number> = {
-      student: 0, panel: 0, department_head: 0, dean: 0, admin: 0, superadmin: 0,
+      student: 0, panel: 0, department_head: 0, dean: 0, admin: 0,
     };
     users.forEach((user) => { counts[resolveRole(user)] += 1; });
     return counts;
@@ -278,8 +277,8 @@ export default function SuperadminUsersPage() {
       department: selectedUser.department || '',
     };
 
-    // System-owner access is never granted or changed from this screen.
-    if (accountType !== 'superadmin') {
+    // Superuser status is never granted from this screen.
+    {
       Object.assign(userData, {
         account_type: accountType,
         role: accountType,
@@ -442,7 +441,7 @@ export default function SuperadminUsersPage() {
                   Accounts &amp; Privileged Access
                 </h1>
                 <p className="mt-3 max-w-3xl text-sm text-mutedSlate">
-                  Directory, privileged roles, activation and CSV imports in one place. Superadmin accounts are provisioned by the system owner and are not created here.
+                  Directory, privileged roles, activation and CSV imports in one place. The former Superadmin role was consolidated into Admin and is not assignable.
                 </p>
               </div>
               <button type="button" className="rk-button-secondary shrink-0" onClick={exportCsv} disabled={usersLoading || !users.length}>
@@ -671,7 +670,7 @@ export default function SuperadminUsersPage() {
                   <div>
                     <h2 className="rk-section-title">Create one account</h2>
                     <p className="mt-1 text-xs text-mutedSlate">
-                      Assign Student, Panel / Adviser, Department Head or Admin. Superadmin is excluded, and Panel / Adviser accounts are added to the nomination roster automatically.
+                      Assign Student, Panel / Adviser, Department Head, Dean or Admin. Panel / Adviser accounts are added to the nomination roster automatically.
                     </p>
                   </div>
                   <FiPlus className="shrink-0 text-brandGold" size={24} aria-hidden="true" />
@@ -934,14 +933,7 @@ export default function SuperadminUsersPage() {
                 ))}
               </select>
             </label>
-            {resolveRole(selectedUser) === 'superadmin' ? (
-              <div className="mt-5 rounded-xl border border-brandNavy/20 bg-brandNavy-50 px-4 py-3">
-                <p className="text-sm font-bold text-brandNavy">System owner</p>
-                <p className="mt-1 text-xs text-mutedSlate">
-                  Superadmin is not an assignable role. This account’s access level cannot be changed here.
-                </p>
-              </div>
-            ) : (
+            {(
               <div className="mt-5 space-y-2">
                 {CREATABLE_ROLES.map((item) => (
                   <label

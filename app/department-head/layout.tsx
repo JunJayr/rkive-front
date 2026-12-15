@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function DepartmentHeadLayout({ children }: { children: React.ReactNode }) {
-  return <RequireAuth allow={['department_head', 'superadmin']}>{children}</RequireAuth>;
+  return <RequireAuth allow={['department_head']}>{children}</RequireAuth>;
 }

@@ -5,5 +5,6 @@ interface Props {
 }
 
 export default function Layout({ children }: Props) {
-	return <RequireAuth>{children}</RequireAuth>;
+	// Student workspace (Panel accounts may use repository search pages).
+	return <RequireAuth allow={['student', 'panel']}>{children}</RequireAuth>;
 }

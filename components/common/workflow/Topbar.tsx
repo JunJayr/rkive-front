@@ -65,10 +65,16 @@ export default function Topbar({
     .join('')
     .toUpperCase() || 'R';
 
+  // Repository search lives in the student workspace, which Panel accounts
+  // may also enter; other roles stay within their own workspace.
+  const searchPath = dashboardHref.startsWith('/user') || dashboardHref.startsWith('/panel')
+    ? '/user/search'
+    : dashboardHref;
+
   const submitSearch = (event: FormEvent) => {
     event.preventDefault();
     const q = query.trim();
-    router.push(q ? `/user/search?q=${encodeURIComponent(q)}` : '/user/search');
+    router.push(q ? `${searchPath}?q=${encodeURIComponent(q)}` : searchPath);
   };
 
   const handleLogout = async () => {
@@ -101,7 +107,7 @@ export default function Topbar({
       </form>
 
       <Link
-        href="/user/search"
+        href={searchPath}
         aria-label="Search the research repository"
         className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-brandBorder bg-white text-brandNavy shadow-rk transition hover:bg-brandNavy-50 sm:hidden"
       >

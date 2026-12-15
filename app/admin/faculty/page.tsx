@@ -167,7 +167,6 @@ export default function AdminFacultyPage() {
             <DataTable headers={['Adviser / Panel', 'Department / Title', 'Linked account', 'Actions']} caption="Adviser and panel records">
               {faculty.map((f: any) => {
                 const linked = f.user ? usersById.get(String(f.user)) : null;
-                const isSuper = Boolean(linked?.is_superuser);
                 const isPanel = Boolean(linked && (linked.is_faculty || linked.is_panel));
                 const isAdmin = Boolean(linked && (linked.is_staff || linked.is_superuser));
                 return (
@@ -189,8 +188,7 @@ export default function AdminFacultyPage() {
                           </div>
                           <p className="mt-0.5 text-xs text-mutedSlate">{f.user_email}</p>
                           <div className="mt-1.5 flex flex-wrap gap-1.5">
-                            {isSuper ? <span className="rk-badge !bg-brandNavy !text-white !ring-brandNavy">Superadmin</span> : null}
-                            {isAdmin && !isSuper ? <span className="rk-badge rk-badge--info">Admin</span> : null}
+                            {isAdmin ? <span className="rk-badge rk-badge--info">Admin</span> : null}
                             {isPanel && !isAdmin ? <span className="rk-badge rk-badge--gold">Panel / Adviser (assignment-based)</span> : null}
                             {!isPanel && !isAdmin ? <span className="rk-badge rk-badge--danger">Not a Panel / Adviser reviewer account</span> : null}
                           </div>
@@ -264,9 +262,7 @@ export default function AdminFacultyPage() {
                   <option value="">— Not linked —</option>
                   {users.map((u: any) => {
                     const id = String(u.userID);
-                    const type = normalizeAccountType(u.role || u.account_type) === 'superadmin'
-                      ? 'Superadmin'
-                      : normalizeAccountType(u.role || u.account_type) === 'admin' || u.is_staff
+                    const type = normalizeAccountType(u.role || u.account_type) === 'admin' || u.is_staff
                         ? 'Admin'
                         : u.is_faculty || normalizeAccountType(u.role || u.account_type) === 'panel'
                           ? 'Panel / Adviser'

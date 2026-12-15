@@ -12,8 +12,7 @@ export type AllowedRole =
   | 'panel'
   | 'department_head'
   | 'dean'
-  | 'admin'
-  | 'superadmin';
+  | 'admin';
 
 interface RequireAuthProps {
   children: ReactNode;
@@ -28,13 +27,25 @@ export default function RequireAuth({ children, allow }: RequireAuthProps) {
   const isAuthenticated = auth.isAuthenticated;
 
   const role: AllowedRole | null = useMemo(() => {
-    if (auth.accountType === 'superadmin' || auth.isSuperuser) return 'superadmin';
-    if (auth.accountType === 'dean' || auth.isDean) return 'dean';
-    if (auth.accountType === 'admin' || auth.isStaff) return 'admin';
-    if (auth.accountType === 'department_head' || auth.isDepartmentHead || auth.isHeadDept) {
-      return 'department_head';
+    // Canonical five-role resolution. The stored accountType (from the
+    // backend /user-role/ payload) wins; legacy flags are only a fallback
+    // and academic flags take precedence over generic staff/superuser flags
+    // so a staff-flagged Department Head or Panel account is never
+    // redirected into the Admin workspace. Legacy superuser accounts are
+    // consolidated Admins.
+    const stored = auth.accountType;
+    if (
+      stored === 'student' || stored === 'panel' || stored === 'department_head'
+      || stored === 'dean' || stored === 'admin'
+    ) {
+      // Trust stored academic roles over stale generic flags; a stored
+      // 'student' from a pre-login default still requires authentication.
+      if (stored !== 'student' || auth.isStudent || isAuthenticated) return stored;
     }
-    if (auth.accountType === 'panel' || auth.isPanel || auth.isFaculty) return 'panel';
+    if (auth.isDepartmentHead || auth.isHeadDept) return 'department_head';
+    if (auth.isDean) return 'dean';
+    if (auth.isPanel || auth.isFaculty) return 'panel';
+    if (auth.isStaff || auth.isSuperuser) return 'admin';
     if (auth.isStudent || isAuthenticated) return 'student';
     return null;
   }, [
@@ -53,8 +64,7 @@ export default function RequireAuth({ children, allow }: RequireAuthProps) {
       return;
     }
     if (isAuthenticated === true && allow && allow.length > 0 && role && !allow.includes(role)) {
-      if (role === 'superadmin') router.replace('/superadmin');
-      else if (role === 'dean') router.replace('/dean');
+      if (role === 'dean') router.replace('/dean');
       else if (role === 'admin') router.replace('/admin');
       else if (role === 'department_head') router.replace('/department-head');
       else if (role === 'panel') router.replace('/panel');

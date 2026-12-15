@@ -18,7 +18,7 @@ export default function DataTable({
   caption?: string;
 }) {
   return (
-    <div className="rk-scroll overflow-x-auto rounded-xl border border-brandBorder bg-white shadow-rk">
+    <div className="rk-scroll overflow-x-auto rounded-lg border border-brandBorder bg-white shadow-rk">
       <table className="rk-table min-w-[640px]" aria-label={caption}>
         <thead>
           <tr>

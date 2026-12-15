@@ -184,6 +184,13 @@ export function StudentRegistrationCard() {
       {status === 'approved' && (
         <Notice tone="success" title="Academic registration approved" message="You may now proceed to the Panel Nomination and defense workflow." />
       )}
+      {(status === 'rejected' || status === 'revision_required') && (
+        <Notice
+          tone="error"
+          title="Registration returned — corrections needed"
+          message={`Your assigned Adviser returned this registration${registration?.reason ? `: ${registration.reason}` : ''}. Please correct the details below and resubmit for Adviser approval. Panel Nomination and defense applications remain locked until approval.`}
+        />
+      )}
 
       {formVisible && (
         <div className="space-y-4 border-t border-brandBorder pt-4">
@@ -357,6 +364,9 @@ export function StudentRegistrationReviewQueue() {
   );
 }
 
+export const REGISTERED_SIGNATURE_NOTICE =
+  'Your registered e-signature will be used and affixed to the designated panelist signature field in the official defense application form when you provide the required approval. Please ensure that your uploaded signature is correct and authorized for use.';
+
 /* -------------------------------------------------------------------------- */
 /* Panel member registration (own record)                                      */
 /* -------------------------------------------------------------------------- */
@@ -433,7 +443,8 @@ export function PanelRegistrationCard() {
           <h3 className="flex items-center gap-2 font-sans text-base font-bold text-ink"><FiUsers /> Panel registration</h3>
           <p className="mt-1 max-w-2xl text-xs leading-5 text-mutedSlate">
             Department Head approval of this registration is required before you can accept panel
-            invitations or review defenses. Approving a defense attaches your e-signature to the form.
+            invitations or review defenses. When you formally approve a defense, your registered
+            e-signature is affixed to the official defense application form.
           </p>
         </div>
         {status ? <StatusBadge status={status} /> : null}
@@ -471,6 +482,7 @@ export function PanelRegistrationCard() {
       {!registration && (
         <Notice tone="info" title="Registration required" message="Complete the form below to register as a panel member. Your e-signature will be stored on your registration." />
       )}
+      <Notice tone="warning" title="How your signature is used" message={REGISTERED_SIGNATURE_NOTICE} />
 
       <div className="space-y-4 border-t border-brandBorder pt-4">
         <div className="grid gap-4 sm:grid-cols-2">

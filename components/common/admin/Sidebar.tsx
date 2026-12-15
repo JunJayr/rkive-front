@@ -2,6 +2,7 @@
 
 import {
   BookOpen,
+  Building2,
   FileCheck2,
   FileText,
   LayoutDashboard,
@@ -26,6 +27,8 @@ export default function Sidebar() {
             { name: 'Dashboard', href: '/admin', icon: LayoutDashboard, exact: true },
             { name: 'Manuscript', href: '/admin/manuscript', icon: BookOpen },
             { name: 'Panel / Adviser Links', href: '/admin/faculty', icon: Users },
+            { name: 'Accounts & Roles', href: '/admin/users', icon: Users },
+            { name: 'Departments', href: '/admin/departments', icon: Building2 },
           ],
         },
         {
@@ -33,7 +36,7 @@ export default function Sidebar() {
           items: [
             { name: 'ISO Application Form', href: '/admin/forms/application', icon: FileText },
             { name: 'ISO Panel Nomination', href: '/admin/forms/nomination', icon: FileCheck2 },
-            { name: 'Audit Logs (Limited)', href: '/admin/audit-logs', icon: ScrollText },
+            { name: 'Audit Logs', href: '/admin/audit-logs', icon: ScrollText },
             { name: 'Settings & Templates', href: '/admin/settings', icon: Settings },
           ],
         },
