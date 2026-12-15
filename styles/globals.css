@@ -4,22 +4,21 @@
 
 @layer base {
   :root {
-    /* Official RKIVE design tokens (visual reference):
-       navy #142F63 / #1D407B, gold #D9AC48, page bg #F4F6FA,
-       text #172B4D / #64748B, border #E5EAF2,
+    /* RKIVE brand tokens — navy & gold identity.
+       Navy #142F63 / #1D407B, gold #D9AC48, surface #F4F6FA,
+       ink #172B4D, muted #64748B, border #E5EAF2,
        success #16865B, warning #E9A23B, danger #DC4C4C. */
-    --brand-navy: #142F63;
-    --brand-navy-secondary: #1D407B;
-    --brand-gold: #D9AC48;
-    --brand-white: #ffffff;
-    --brand-surface: #F4F6FA;
+    --brand-navy: #142f63;
+    --brand-navy-secondary: #1d407b;
+    --brand-gold: #d9ac48;
+    --brand-gold-dark: #8a6d1f;
+    --brand-surface: #f4f6fa;
     --brand-ink: #172b4d;
     --brand-muted: #64748b;
     --brand-border: #e5eaf2;
     --brand-success: #16865b;
     --brand-warning: #e9a23b;
     --brand-danger: #dc4c4c;
-    --font-heading: Georgia, "Times New Roman", serif;
 
     --background: 218 33% 97%;
     --foreground: 219 52% 19%;
@@ -45,29 +44,7 @@
     --chart-3: 158 72% 31%;
     --chart-4: 214 70% 42%;
     --chart-5: 36 82% 57%;
-    --radius: 0.85rem;
-  }
-
-  .dark {
-    --background: 220 18% 10%;
-    --foreground: 40 20% 96%;
-    --card: 220 18% 13%;
-    --card-foreground: 40 20% 96%;
-    --popover: 220 18% 13%;
-    --popover-foreground: 40 20% 96%;
-    --primary: 43 94% 53%;
-    --primary-foreground: 234 71% 14%;
-    --secondary: 220 14% 18%;
-    --secondary-foreground: 40 20% 96%;
-    --muted: 220 14% 18%;
-    --muted-foreground: 215 16% 70%;
-    --accent: 234 60% 38%;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 62% 42%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 220 14% 22%;
-    --input: 220 14% 22%;
-    --ring: 43 94% 53%;
+    --radius: 0.625rem;
   }
 
   * {
@@ -87,48 +64,184 @@
   h2,
   h3,
   h4 {
-    @apply font-serif text-ink;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.01em;
   }
 
   :focus-visible {
-    outline: 3px solid var(--brand-gold);
+    outline: 2px solid var(--brand-navy);
     outline-offset: 2px;
-    box-shadow: 0 0 0 1px var(--brand-navy);
   }
 
   ::selection {
     background: var(--brand-gold);
     color: var(--brand-navy);
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
 @layer components {
+  /* ---------- Surfaces ---------- */
   .rk-card {
-    @apply rounded-2xl border border-brandBorder bg-white;
-    box-shadow: 0 1px 3px rgba(23, 43, 77, 0.06), 0 4px 14px rgba(23, 43, 77, 0.04);
+    @apply rounded-xl border border-brandBorder bg-white;
+    box-shadow: 0 1px 2px rgba(23, 43, 77, 0.05);
   }
 
-  .rk-input {
-    @apply w-full rounded-xl border border-brandBorder bg-white px-4 py-3 text-sm text-ink outline-none transition placeholder:text-mutedSlate focus:border-brandNavy focus:ring-2 focus:ring-brandGold/30;
+  .rk-panel-title {
+    @apply font-sans text-[15px] font-bold text-ink;
   }
 
+  .rk-section-title {
+    font-family: var(--font-heading), Georgia, "Times New Roman", serif;
+    @apply text-xl font-bold text-brandNavy;
+  }
+
+  .rk-page-title {
+    font-family: var(--font-heading), Georgia, "Times New Roman", serif;
+    @apply text-[26px] font-bold leading-tight text-brandNavy sm:text-3xl;
+  }
+
+  .rk-eyebrow {
+    @apply text-[11px] font-bold uppercase tracking-[0.18em];
+    color: var(--brand-gold-dark);
+  }
+
+  .rk-link {
+    @apply text-sm font-semibold text-brandNavy underline-offset-2 hover:underline;
+  }
+
+  /* ---------- Buttons ---------- */
+  .rk-btn {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-55;
+  }
+
+  .rk-btn-primary {
+    @apply rk-btn bg-brandNavy text-white hover:bg-brandNavy-600 active:bg-brandNavy-700;
+  }
+
+  .rk-btn-secondary {
+    @apply rk-btn border border-brandBorder bg-white text-ink hover:border-brandNavy-200 hover:bg-brandNavy-50;
+  }
+
+  .rk-btn-ghost {
+    @apply rk-btn text-brandNavy hover:bg-brandNavy-50;
+  }
+
+  .rk-btn-danger {
+    @apply rk-btn bg-danger text-white hover:bg-[#c13d3d] active:bg-[#a93434];
+  }
+
+  .rk-btn-danger-outline {
+    @apply rk-btn border border-danger/40 bg-white text-danger hover:bg-rose-50;
+  }
+
+  .rk-btn-success {
+    @apply rk-btn bg-success text-white hover:bg-[#0f7550] active:bg-[#0c6444];
+  }
+
+  .rk-btn-amber {
+    @apply rk-btn bg-brandGold font-bold text-brandNavy hover:bg-brandGold-300 active:bg-brandGold-200;
+  }
+
+  .rk-btn-sm {
+    @apply min-h-8 rounded-md px-3 py-1.5 text-xs;
+  }
+
+  /* Legacy aliases (existing callers) */
   .rk-button {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60;
+    @apply rk-btn;
   }
 
   .rk-button-primary {
-    @apply rk-button bg-brandNavy text-white hover:bg-brandNavy-600;
+    @apply rk-btn-primary;
   }
 
   .rk-button-secondary {
-    @apply rk-button border border-brandBorder bg-white text-brandNavy hover:border-brandNavy/30 hover:bg-brandNavy-50;
+    @apply rk-btn-secondary;
   }
 
+  /* ---------- Forms ---------- */
+  .rk-label {
+    @apply mb-1.5 block text-[13px] font-semibold text-ink;
+  }
+
+  .rk-input {
+    @apply w-full min-w-0 rounded-lg border border-brandBorder bg-white px-3 py-2.5 text-sm text-ink outline-none transition placeholder:text-mutedSlate/70 focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15 disabled:bg-brandSurface disabled:text-mutedSlate;
+    min-height: 2.5rem;
+  }
+
+  .rk-textarea {
+    @apply rk-input resize-y;
+  }
+
+  .rk-hint {
+    @apply mt-1 text-xs text-mutedSlate;
+  }
+
+  .rk-error-text {
+    @apply mt-1 text-xs font-medium text-danger;
+  }
+
+  .rk-file-input {
+    @apply block w-full text-sm text-mutedSlate file:mr-3 file:rounded-md file:border-0 file:bg-brandNavy-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-brandNavy hover:file:bg-brandNavy-100;
+  }
+
+  /* ---------- Status badges ---------- */
   .rk-badge {
-    @apply inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold;
+    @apply inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset;
   }
 
+  .rk-badge--success {
+    @apply bg-success/10 text-[#0c5c3f] ring-success/25;
+  }
+
+  .rk-badge--warning {
+    @apply bg-warning/15 text-[#7c4a08] ring-warning/30;
+  }
+
+  .rk-badge--danger {
+    @apply bg-danger/10 text-[#9c2b2b] ring-danger/25;
+  }
+
+  .rk-badge--info {
+    @apply bg-brandNavy-50 text-brandNavy-600 ring-brandNavy-100;
+  }
+
+  .rk-badge--neutral {
+    @apply bg-slate-100 text-slate-600 ring-slate-200;
+  }
+
+  .rk-badge--gold {
+    @apply bg-brandGold/15 text-[#7c5c10] ring-brandGold/35;
+  }
+
+  /* ---------- Tables ---------- */
+  .rk-table {
+    @apply w-full border-collapse text-left text-[13px];
+  }
+
+  .rk-table th {
+    @apply border-b border-brandBorder bg-brandSurface px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-mutedSlate;
+  }
+
+  .rk-table td {
+    @apply border-b border-brandBorder/70 px-4 py-3 align-middle text-ink;
+  }
+
+  .rk-table tbody tr:hover {
+    @apply bg-brandSurface/70;
+  }
+
+  /* ---------- Misc ---------- */
   .rk-id {
     @apply font-mono text-xs tracking-tight text-mutedSlate;
   }
@@ -137,23 +250,21 @@
     @apply animate-pulse rounded-lg bg-slate-200/80;
   }
 
-  .rk-section-title {
-    @apply text-xl font-bold text-brandNavy sm:text-2xl;
+  .rk-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100, 116, 139, 0.45) transparent;
   }
 
-  .rk-table {
-    @apply w-full border-collapse text-left text-sm;
+  .rk-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
   }
 
-  .rk-table th {
-    @apply border-b border-brandBorder bg-brandSurface px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-mutedSlate;
+  .rk-scroll::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-slate-400/50;
   }
 
-  .rk-table td {
-    @apply border-b border-brandBorder/70 px-4 py-3 align-middle text-ink;
-  }
-
-  .rk-table tbody tr:hover {
-    @apply bg-brandSurface;
+  .rk-scroll::-webkit-scrollbar-track {
+    background: transparent;
   }
 }

@@ -1,0 +1,41 @@
+'use client';
+
+import type { ReactNode } from 'react';
+
+import Footer from '@/components/common/Footer';
+import Topbar from '@/components/common/workflow/Topbar';
+
+/**
+ * Standard authenticated workspace frame used by every role dashboard:
+ * sidebar (role-specific) + sticky topbar + content column with consistent
+ * gutters and max width + footer. Mobile spacing accounts for the fixed
+ * brand bar rendered by the sidebar on small screens.
+ */
+export default function DashboardShell({
+  sidebar,
+  notificationsHref,
+  dashboardHref,
+  maxWidth = 'max-w-7xl',
+  children,
+}: {
+  sidebar: ReactNode;
+  notificationsHref: string;
+  dashboardHref: string;
+  maxWidth?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-screen bg-brandSurface text-ink">
+      {sidebar}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <main className="flex-1 px-4 pb-14 pt-20 sm:px-6 md:pt-2 lg:px-8">
+          <div className={`mx-auto w-full ${maxWidth}`}>
+            <Topbar notificationsHref={notificationsHref} dashboardHref={dashboardHref} />
+            {children}
+          </div>
+        </main>
+        <Footer />
+      </div>
+    </div>
+  );
+}

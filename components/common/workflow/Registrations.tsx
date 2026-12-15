@@ -24,7 +24,7 @@ import { formatDateTime, workflowErrorText, workflowInputClass } from './errors'
 
 type NoticeState = { tone: 'success' | 'error'; text: string } | null;
 
-const labelClass = 'mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500';
+const labelClass = 'rk-label';
 
 /** Authenticated view of a panel registration e-signature image. */
 export function PanelSignatureImage({ registrationId }: { registrationId: number }) {
@@ -49,14 +49,14 @@ export function PanelSignatureImage({ registrationId }: { registrationId: number
         type="button"
         onClick={() => void toggle()}
         disabled={isFetching}
-        className="inline-flex items-center gap-1 text-xs font-bold text-[#142F63] hover:underline disabled:opacity-50"
+        className="rk-link inline-flex items-center gap-1 !text-xs disabled:opacity-50"
       >
-        <FiEye size={13} /> {isFetching ? 'Loading signature…' : url ? 'Hide e-signature' : 'View e-signature'}
+        <FiEye size={13} aria-hidden /> {isFetching ? 'Loading signature…' : url ? 'Hide e-signature' : 'View e-signature'}
       </button>
-      {error ? <span className="text-xs text-rose-700">{workflowErrorText(error)}</span> : null}
+      {error ? <span className="text-xs text-[#9c2b2b]">{workflowErrorText(error)}</span> : null}
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="Registered panel e-signature" className="max-h-24 rounded-lg border border-slate-200 bg-white object-contain p-1" />
+        <img src={url} alt="Registered panel e-signature" className="max-h-24 rounded-lg border border-brandBorder bg-white object-contain p-1" />
       ) : null}
     </span>
   );
@@ -142,7 +142,7 @@ export function StudentRegistrationCard() {
     <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Student academic registration">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="flex items-center gap-2 text-base font-bold text-brandNavy">
+          <h3 className="flex items-center gap-2 font-sans text-base font-bold text-ink">
             <FiClipboard /> Academic registration
           </h3>
           <p className="mt-1 max-w-2xl text-xs leading-5 text-mutedSlate">
@@ -155,20 +155,20 @@ export function StudentRegistrationCard() {
       </div>
 
       {registration ? (
-        <dl className="grid gap-2 rounded-xl border border-slate-100 bg-brandSurface p-4 text-xs sm:grid-cols-2">
-          <div><dt className="font-bold text-slate-500">Department</dt><dd className="mt-0.5 text-slate-800">{registration.department || '—'}</dd></div>
-          <div><dt className="font-bold text-slate-500">Assigned Adviser</dt><dd className="mt-0.5 text-slate-800">{registration.adviser_name || 'Not selected yet'}</dd></div>
-          <div><dt className="font-bold text-slate-500">Submitted</dt><dd className="mt-0.5 text-slate-800">{formatDateTime(registration.submitted_at)}</dd></div>
-          <div><dt className="font-bold text-slate-500">Adviser decision</dt><dd className="mt-0.5 text-slate-800">{registration.approved_at ? formatDateTime(registration.approved_at) : status === 'submitted' ? 'Awaiting Adviser review' : '—'}</dd></div>
+        <dl className="grid gap-2 rounded-xl border-brandBorder bg-brandSurface/60 p-4 text-xs sm:grid-cols-2">
+          <div><dt className="font-bold text-mutedSlate">Department</dt><dd className="mt-0.5 text-ink">{registration.department || '—'}</dd></div>
+          <div><dt className="font-bold text-mutedSlate">Assigned Adviser</dt><dd className="mt-0.5 text-ink">{registration.adviser_name || 'Not selected yet'}</dd></div>
+          <div><dt className="font-bold text-mutedSlate">Submitted</dt><dd className="mt-0.5 text-ink">{formatDateTime(registration.submitted_at)}</dd></div>
+          <div><dt className="font-bold text-mutedSlate">Adviser decision</dt><dd className="mt-0.5 text-ink">{registration.approved_at ? formatDateTime(registration.approved_at) : status === 'submitted' ? 'Awaiting Adviser review' : '—'}</dd></div>
           {!!registration.reason && (
-            <div className="sm:col-span-2"><dt className="font-bold text-rose-600">Adviser reason</dt><dd className="mt-0.5 text-rose-700">{registration.reason}</dd></div>
+            <div className="sm:col-span-2"><dt className="font-bold text-danger">Adviser reason</dt><dd className="mt-0.5 text-[#9c2b2b]">{registration.reason}</dd></div>
           )}
           {!!registration.proponents?.length && (
             <div className="sm:col-span-2">
-              <dt className="font-bold text-slate-500">Proponents</dt>
+              <dt className="font-bold text-mutedSlate">Proponents</dt>
               <dd className="mt-1 flex flex-wrap gap-1.5">
                 {registration.proponents.map((p) => (
-                  <span key={p.proponent_id} className="rounded-full bg-white px-2.5 py-1 font-semibold text-slate-700 ring-1 ring-slate-200">
+                  <span key={p.proponent_id} className="rounded-md bg-white px-2.5 py-1 font-semibold text-ink ring-1 ring-brandBorder">
                     {p.name}{p.is_lead ? ' (lead)' : ''}{p.student_number ? ` · ${p.student_number}` : ''}
                   </span>
                 ))}
@@ -186,7 +186,7 @@ export function StudentRegistrationCard() {
       )}
 
       {formVisible && (
-        <div className="space-y-4 border-t border-slate-100 pt-4">
+        <div className="space-y-4 border-t border-brandBorder pt-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="student-reg-department" className={labelClass}>Department *</label>
@@ -207,26 +207,26 @@ export function StudentRegistrationCard() {
                   </option>
                 ))}
               </select>
-              <p className="mt-1 text-[11px] text-slate-500">Only linked Panel / Adviser accounts can approve registrations.</p>
+              <p className="rk-hint">Only linked Panel / Adviser accounts can approve registrations.</p>
             </div>
           </div>
 
           <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-sm font-bold text-slate-800">Proponents and their information</h4>
+              <h4 className="font-sans text-sm font-bold text-ink">Proponents and their information</h4>
               <button
                 type="button"
                 disabled={submitting}
                 onClick={() => setProponents((rows) => [...rows, { id: nextId.current++, name: '', email: '', student_number: '' }])}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#142F63] px-2.5 py-1.5 text-xs font-bold text-[#142F63] hover:bg-blue-50 disabled:opacity-50"
+                className="rk-btn-secondary rk-btn-sm disabled:opacity-50"
               >
-                <FiPlus size={13} /> Add proponent
+                <FiPlus size={13} aria-hidden /> Add proponent
               </button>
             </div>
             <div className="grid gap-3">
               {proponents.map((row, index) => (
-                <div key={row.id} className="grid gap-2 rounded-xl border border-slate-100 bg-slate-50/70 p-3 sm:grid-cols-[36px_1fr_1fr_1fr_auto] sm:items-end">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-xs font-bold text-[#142F63]">{index + 1}</span>
+                <div key={row.id} className="grid gap-2 rounded-xl border border-brandBorder bg-brandSurface/60 p-3 sm:grid-cols-[36px_1fr_1fr_1fr_auto] sm:items-end">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brandNavy-50 text-xs font-bold text-brandNavy">{index + 1}</span>
                   <div>
                     <label htmlFor={`prop-name-${row.id}`} className={labelClass}>Full name</label>
                     <input id={`prop-name-${row.id}`} value={row.name} onChange={(e) => setProponents((rows) => rows.map((r) => r.id === row.id ? { ...r, name: e.target.value } : r))} disabled={submitting} placeholder="Full name" className={workflowInputClass} />
@@ -240,7 +240,7 @@ export function StudentRegistrationCard() {
                     <input id={`prop-number-${row.id}`} value={row.student_number} onChange={(e) => setProponents((rows) => rows.map((r) => r.id === row.id ? { ...r, student_number: e.target.value } : r))} disabled={submitting} placeholder="Student number" className={workflowInputClass} />
                   </div>
                   {proponents.length > 1 ? (
-                    <button type="button" aria-label={`Remove proponent ${index + 1}`} disabled={submitting} onClick={() => setProponents((rows) => rows.filter((r) => r.id !== row.id))} className="rounded-lg p-2 text-rose-600 hover:bg-rose-50">
+                    <button type="button" aria-label={`Remove proponent ${index + 1}`} disabled={submitting} onClick={() => setProponents((rows) => rows.filter((r) => r.id !== row.id))} className="rounded-lg p-2 text-danger transition hover:bg-danger/10 disabled:opacity-50">
                       <FiTrash2 size={15} />
                     </button>
                   ) : <span />}
@@ -249,7 +249,7 @@ export function StudentRegistrationCard() {
             </div>
           </div>
 
-          <button type="button" onClick={() => void submit()} disabled={submitting} className="rk-button-primary inline-flex items-center gap-2 disabled:opacity-50">
+          <button type="button" onClick={() => void submit()} disabled={submitting} className="rk-btn-primary inline-flex items-center gap-2 disabled:opacity-50">
             {submitting ? <Spinner sm /> : <><FiSend size={15} /> Submit academic registration</>}
           </button>
         </div>
@@ -273,9 +273,9 @@ function DecisionButtons({
 }) {
   return (
     <div className="flex flex-wrap gap-2">
-      <button type="button" disabled={busy} onClick={() => onDecide('approved')} className="rk-button-primary disabled:opacity-50">Approve</button>
-      <button type="button" disabled={busy} onClick={() => onDecide('revision_required')} className="rk-button-secondary disabled:opacity-50">Request revision</button>
-      <button type="button" disabled={busy} onClick={() => onDecide('rejected')} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50">Reject</button>
+      <button type="button" disabled={busy} onClick={() => onDecide('approved')} className="rk-btn-success rk-btn-sm disabled:opacity-50">Approve</button>
+      <button type="button" disabled={busy} onClick={() => onDecide('revision_required')} className="rk-btn-amber rk-btn-sm disabled:opacity-50">Request revision</button>
+      <button type="button" disabled={busy} onClick={() => onDecide('rejected')} className="rk-btn-danger-outline rk-btn-sm disabled:opacity-50">Reject</button>
     </div>
   );
 }
@@ -307,7 +307,7 @@ export function StudentRegistrationReviewQueue() {
   return (
     <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Student registration reviews">
       <div>
-        <h3 className="flex items-center gap-2 text-base font-bold text-brandNavy"><FiUserCheck /> Student registrations assigned to you</h3>
+        <h3 className="flex items-center gap-2 font-sans text-base font-bold text-ink"><FiUserCheck /> Student registrations assigned to you</h3>
         <p className="mt-1 text-xs leading-5 text-mutedSlate">
           Only the Adviser assigned by the student may approve, reject, or request revision. This queue
           shows registrations where you are the assigned Adviser.
@@ -320,7 +320,7 @@ export function StudentRegistrationReviewQueue() {
           {registrations.map((registration) => {
             const userId = registration.user_id ?? 0;
             return (
-              <li key={userId} className="rounded-2xl border border-slate-200 bg-brandSurface p-4">
+              <li key={userId} className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="text-sm font-bold text-ink">{`${registration.first_name ?? ''} ${registration.last_name ?? ''}`.trim() || registration.email || 'Student'}</p>
@@ -331,7 +331,7 @@ export function StudentRegistrationReviewQueue() {
                   <StatusBadge status={registration.status} />
                 </div>
                 {!!registration.proponents?.length && (
-                  <p className="mt-2 text-xs text-slate-600">
+                  <p className="mt-2 text-xs text-mutedSlate">
                     Proponents: {registration.proponents.map((p) => `${p.name}${p.email ? ` (${p.email})` : ''}${p.student_number ? ` · ${p.student_number}` : ''}`).join('; ')}
                   </p>
                 )}
@@ -430,7 +430,7 @@ export function PanelRegistrationCard() {
     <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Panel registration">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="flex items-center gap-2 text-base font-bold text-brandNavy"><FiUsers /> Panel registration</h3>
+          <h3 className="flex items-center gap-2 font-sans text-base font-bold text-ink"><FiUsers /> Panel registration</h3>
           <p className="mt-1 max-w-2xl text-xs leading-5 text-mutedSlate">
             Department Head approval of this registration is required before you can accept panel
             invitations or review defenses. Approving a defense attaches your e-signature to the form.
@@ -440,24 +440,24 @@ export function PanelRegistrationCard() {
       </div>
 
       {registration && (
-        <dl className="grid gap-2 rounded-xl border border-slate-100 bg-brandSurface p-4 text-xs sm:grid-cols-2">
-          <div><dt className="font-bold text-slate-500">Full name</dt><dd className="mt-0.5 text-slate-800">{registration.full_name}</dd></div>
-          <div><dt className="font-bold text-slate-500">Email</dt><dd className="mt-0.5 text-slate-800">{registration.email}</dd></div>
-          <div><dt className="font-bold text-slate-500">Department</dt><dd className="mt-0.5 text-slate-800">{registration.department}</dd></div>
-          <div><dt className="font-bold text-slate-500">Submitted</dt><dd className="mt-0.5 text-slate-800">{formatDateTime(registration.submitted_at)}</dd></div>
+        <dl className="grid gap-2 rounded-xl border-brandBorder bg-brandSurface/60 p-4 text-xs sm:grid-cols-2">
+          <div><dt className="font-bold text-mutedSlate">Full name</dt><dd className="mt-0.5 text-ink">{registration.full_name}</dd></div>
+          <div><dt className="font-bold text-mutedSlate">Email</dt><dd className="mt-0.5 text-ink">{registration.email}</dd></div>
+          <div><dt className="font-bold text-mutedSlate">Department</dt><dd className="mt-0.5 text-ink">{registration.department}</dd></div>
+          <div><dt className="font-bold text-mutedSlate">Submitted</dt><dd className="mt-0.5 text-ink">{formatDateTime(registration.submitted_at)}</dd></div>
           {registration.reviewed_at ? (
-            <div><dt className="font-bold text-slate-500">Reviewed</dt><dd className="mt-0.5 text-slate-800">{formatDateTime(registration.reviewed_at)}</dd></div>
+            <div><dt className="font-bold text-mutedSlate">Reviewed</dt><dd className="mt-0.5 text-ink">{formatDateTime(registration.reviewed_at)}</dd></div>
           ) : null}
           <div>
-            <dt className="font-bold text-slate-500">E-signature</dt>
+            <dt className="font-bold text-mutedSlate">E-signature</dt>
             <dd className="mt-1">
               {registration.has_signature
                 ? <PanelSignatureImage registrationId={registration.registration_id} />
-                : <span className="text-rose-700">No signature on file</span>}
+                : <span className="text-[#9c2b2b]">No signature on file</span>}
             </dd>
           </div>
           {!!registration.decision_reason && (
-            <div className="sm:col-span-2"><dt className="font-bold text-rose-600">Department Head reason</dt><dd className="mt-0.5 text-rose-700">{registration.decision_reason}</dd></div>
+            <div className="sm:col-span-2"><dt className="font-bold text-danger">Department Head reason</dt><dd className="mt-0.5 text-[#9c2b2b]">{registration.decision_reason}</dd></div>
           )}
         </dl>
       )}
@@ -472,7 +472,7 @@ export function PanelRegistrationCard() {
         <Notice tone="info" title="Registration required" message="Complete the form below to register as a panel member. Your e-signature will be stored on your registration." />
       )}
 
-      <div className="space-y-4 border-t border-slate-100 pt-4">
+      <div className="space-y-4 border-t border-brandBorder pt-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="panel-reg-name" className={labelClass}>Full name *</label>
@@ -494,15 +494,15 @@ export function PanelRegistrationCard() {
           <label htmlFor="panel-reg-signature" className={labelClass}>
             E-signature upload {registration?.has_signature ? '(upload a new one to replace)' : '*'}
           </label>
-          <input id="panel-reg-signature" type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={chooseSignature} disabled={submitting} className="w-full text-sm text-slate-600" />
+          <input id="panel-reg-signature" type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={chooseSignature} disabled={submitting} className="rk-file-input" />
           {preview && (
-            <div className="mt-2 rounded-lg border border-slate-200 bg-white p-2">
+            <div className="mt-2 rounded-lg border border-brandBorder bg-white p-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={preview} alt="Selected e-signature preview" className="max-h-24 object-contain" />
             </div>
           )}
         </div>
-        <button type="button" onClick={() => void submit()} disabled={submitting} className="rk-button-primary inline-flex items-center gap-2 disabled:opacity-50">
+        <button type="button" onClick={() => void submit()} disabled={submitting} className="rk-btn-primary inline-flex items-center gap-2 disabled:opacity-50">
           {submitting ? <Spinner sm /> : <><FiSend size={15} /> {registration ? 'Resubmit panel registration' : 'Submit panel registration'}</>}
         </button>
       </div>
@@ -541,7 +541,7 @@ export function PanelRegistrationReviewQueue() {
   return (
     <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Panel registration approvals">
       <div>
-        <h3 className="flex items-center gap-2 text-base font-bold text-brandNavy"><FiUsers /> Panel registrations awaiting Department Head approval</h3>
+        <h3 className="flex items-center gap-2 font-sans text-base font-bold text-ink"><FiUsers /> Panel registrations awaiting Department Head approval</h3>
         <p className="mt-1 text-xs leading-5 text-mutedSlate">
           Only registrations in your department are listed and can be approved. Approval is required
           before a panel member may accept assignments.
@@ -552,7 +552,7 @@ export function PanelRegistrationReviewQueue() {
       ) : (
         <ul className="space-y-3">
           {registrations.map((registration) => (
-            <li key={registration.registration_id} className="rounded-2xl border border-slate-200 bg-brandSurface p-4">
+            <li key={registration.registration_id} className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="text-sm font-bold text-ink">{registration.full_name}</p>
@@ -562,11 +562,11 @@ export function PanelRegistrationReviewQueue() {
                 </div>
                 <StatusBadge status={registration.status} />
               </div>
-              <div className="mt-2 text-xs text-slate-600">
+              <div className="mt-2 text-xs text-mutedSlate">
                 {registration.has_signature
                   ? <PanelSignatureImage registrationId={registration.registration_id} />
-                  : <span className="text-rose-700">No e-signature on file</span>}
-                {!!registration.decision_reason && <span className="block text-rose-700">Previous reason: {registration.decision_reason}</span>}
+                  : <span className="text-[#9c2b2b]">No e-signature on file</span>}
+                {!!registration.decision_reason && <span className="block text-[#9c2b2b]">Previous reason: {registration.decision_reason}</span>}
               </div>
               {registration.status === 'submitted' && (
                 <>

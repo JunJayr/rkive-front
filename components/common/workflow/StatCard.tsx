@@ -5,10 +5,18 @@ import type { ComponentType, ReactNode } from 'react';
 
 type IconType = ComponentType<{ size?: number; className?: string; 'aria-hidden'?: boolean }>;
 
+const TONES: Record<string, string> = {
+  navy: 'bg-brandNavy-50 text-brandNavy',
+  gold: 'bg-brandGold/15 text-[#8a6d1f]',
+  success: 'bg-success/10 text-success',
+  warning: 'bg-warning/15 text-[#a86a0a]',
+  danger: 'bg-danger/10 text-danger',
+};
+
 /**
- * Reference-style statistic card: icon tile, large value, label, optional
- * detail line. Renders as a link when `href` is provided (every card must
- * lead somewhere useful). Values must come from real API data.
+ * Compact dashboard statistic. Label sits above the value; the icon is a
+ * quiet tinted tile, not a banner. Values must come from real API data.
+ * Renders as a link when `href` is provided.
  */
 export default function StatCard({
   label,
@@ -25,31 +33,25 @@ export default function StatCard({
   href?: string;
   tone?: 'navy' | 'gold' | 'success' | 'warning' | 'danger';
 }) {
-  const tones: Record<string, string> = {
-    navy: 'bg-brandNavy-50 text-brandNavy',
-    gold: 'bg-amber-50 text-amber-600',
-    success: 'bg-emerald-50 text-success',
-    warning: 'bg-amber-50 text-warning',
-    danger: 'bg-rose-50 text-danger',
-  };
-
   const body = (
     <>
-      <span className={`inline-flex h-11 w-11 items-center justify-center rounded-2xl ${tones[tone]}`}>
-        <Icon size={20} aria-hidden />
-      </span>
-      <p className="mt-3 text-3xl font-extrabold tracking-tight text-ink">{value}</p>
-      <p className="mt-1 text-sm font-semibold text-slate-700">{label}</p>
-      {detail ? <p className="mt-0.5 text-xs text-mutedSlate">{detail}</p> : null}
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-mutedSlate">{label}</p>
+        <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${TONES[tone]}`}>
+          <Icon size={16} aria-hidden />
+        </span>
+      </div>
+      <p className="mt-2 font-sans text-[26px] font-bold leading-none tracking-tight text-ink">{value}</p>
+      {detail ? <p className="mt-2 truncate text-xs text-mutedSlate" title={detail}>{detail}</p> : null}
     </>
   );
 
   if (href) {
     return (
-      <Link href={href} className="rk-card block p-5 transition hover:-translate-y-0.5 hover:shadow-md">
+      <Link href={href} className="rk-card block p-4 transition hover:border-brandNavy-200 hover:shadow-rk-md sm:p-5">
         {body}
       </Link>
     );
   }
-  return <div className="rk-card p-5">{body}</div>;
+  return <div className="rk-card p-4 sm:p-5">{body}</div>;
 }

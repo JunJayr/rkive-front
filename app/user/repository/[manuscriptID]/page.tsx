@@ -4,27 +4,23 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
-  FiArrowLeft,
-  FiBookOpen,
-  FiCalendar,
-  FiDownload,
-  FiEye,
-  FiFileText,
-  FiLock,
-  FiTag,
-  FiUsers,
-  FiAlertCircle,
-  FiCheckCircle,
-  FiX,
-  FiBookmark,
-  FiCopy,
-  FiLayers,
-  FiAward,
-} from 'react-icons/fi';
+  ArrowLeft,
+  Bookmark,
+  BookOpen,
+  Check,
+  Copy,
+  Download,
+  Eye,
+  FileText,
+  Lock,
+  Tag,
+  Users,
+  X,
+} from 'lucide-react';
 
 import Sidebar from '@/components/common/Sidebar';
-import Footer from '@/components/common/Footer';
-import Spinner from '@/components/common/Spinner';
+import { Notice, StatusBadge } from '@/components/common/Feedback';
+import DashboardShell from '@/components/common/workflow/DashboardShell';
 import Layout from '@/components/utils/Layout';
 import {
   useGetRepositoryManuscriptQuery,
@@ -44,6 +40,14 @@ function visibilityLabel(v?: string) {
   if (v === 'public') return 'Public';
   if (v === 'restricted') return 'Restricted';
   return 'Institution';
+}
+
+function SectionHeading({ icon: Icon, children }: { icon: typeof FileText; children: React.ReactNode }) {
+  return (
+    <h2 className="mb-3 flex items-center gap-2 font-sans text-[13px] font-bold uppercase tracking-wide text-mutedSlate">
+      <Icon size={15} className="text-brandNavy" aria-hidden /> {children}
+    </h2>
+  );
 }
 
 export default function RepositoryDetailPage() {
@@ -169,182 +173,177 @@ export default function RepositoryDetailPage() {
     }
   };
 
+  const detailRows: [string, React.ReactNode][] = manuscript
+    ? [
+        ['Adviser', manuscript.adviser || '—'],
+        ['Department', manuscript.department || '—'],
+        ['Program', manuscript.program || '—'],
+        ['Year completed', manuscript.year_completed ?? '—'],
+        ['Published / Approved', formatDate(manuscript.published_at || manuscript.approved_at) || '—'],
+        ['Visibility', visibilityLabel(manuscript.visibility)],
+        ['Panel / Committee', (manuscript.panel_members?.length ?? 0) > 0 ? manuscript.panel_members.join(', ') : '—'],
+      ]
+    : [];
+
   return (
     <Layout>
-      <div className="flex min-h-screen bg-[#F4F6FA] text-slate-800">
-        <Sidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <main className="flex-1 px-4 pb-14 pt-20 sm:px-6 md:pt-8 lg:px-10">
-            <div className="mx-auto w-full max-w-6xl">
-              <Link href="/user/search" className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-[#142F63] hover:underline">
-                <FiArrowLeft size={16} /> Back to Browse Research
-              </Link>
+      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user#notifications" dashboardHref="/user" maxWidth="max-w-6xl">
+        <Link href="/user/search" className="rk-link mb-5 inline-flex items-center gap-1.5 !text-xs">
+          <ArrowLeft size={13} aria-hidden /> Back to Browse Research
+        </Link>
 
-              {(isLoading || isFetching) && (
-                <div className="flex min-h-[320px] flex-col items-center justify-center rounded-2xl border border-slate-200/80 bg-white">
-                  <Spinner />
-                  <p className="mt-4 text-sm text-slate-500">Loading research details…</p>
+        {(isLoading || isFetching) && (
+          <div className="space-y-4" role="status" aria-label="Loading research details">
+            <div className="rk-skeleton h-40 w-full" />
+            <div className="rk-skeleton h-64 w-full" />
+          </div>
+        )}
+
+        {isError && !isFetching && (
+          <Notice
+            tone="error"
+            title="Research not available"
+            message="This manuscript may not exist, may not be approved, or you may not have permission to view it."
+          />
+        )}
+
+        {manuscript && !isFetching && !isError && (
+          <article>
+            {/* Header */}
+            <header className="rk-card border-t-4 border-t-brandGold px-5 py-6 sm:px-8">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <StatusBadge status="approved" label="Approved" />
+                  <span className="rk-badge rk-badge--neutral">{visibilityLabel(manuscript.visibility)}</span>
+                  {manuscript.category && <span className="rk-badge rk-badge--gold">{manuscript.category}</span>}
+                  {manuscript.year_completed && <span className="rk-badge rk-badge--neutral tabular-nums">{manuscript.year_completed}</span>}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => void toggleBookmark()}
+                  disabled={addingBookmark || removingBookmark}
+                  aria-pressed={isBookmarked}
+                  className={`${isBookmarked ? 'rk-btn-amber' : 'rk-btn-secondary'} rk-btn-sm shrink-0 disabled:opacity-60`}
+                >
+                  <Bookmark size={15} className={isBookmarked ? 'fill-current' : ''} aria-hidden />
+                  {isBookmarked ? 'Saved to collection' : 'Save to collection'}
+                </button>
+              </div>
+              <p className="rk-eyebrow mt-5">Research manuscript</p>
+              <h1 className="rk-page-title mt-2 max-w-4xl !text-[28px] leading-snug sm:!text-4xl">{manuscript.title}</h1>
+              {(manuscript.authors?.length ?? 0) > 0 && (
+                <p className="mt-3 flex items-start gap-2 text-sm text-mutedSlate">
+                  <Users size={15} className="mt-0.5 shrink-0" aria-hidden />
+                  <span>{manuscript.authors.join(', ')}</span>
+                </p>
               )}
+            </header>
 
-              {isError && !isFetching && (
-                <div className="flex flex-col items-center rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-500"><FiAlertCircle size={26} /></div>
-                  <h2 className="mt-4 text-lg font-bold text-slate-800">Research not available</h2>
-                  <p className="mt-2 max-w-md text-sm text-slate-500">This manuscript may not exist, may not be approved, or you may not have permission to view it.</p>
-                  <Link href="/user/search" className="mt-5 rounded-xl bg-[#142F63] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1D407B]">Browse Research</Link>
-                </div>
-              )}
+            <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+              <div className="min-w-0 space-y-6">
+                <section className="rk-card px-5 py-5 sm:px-6">
+                  <SectionHeading icon={FileText}>Abstract</SectionHeading>
+                  <p className="whitespace-pre-line font-serif text-[16px] leading-8 text-ink/90">
+                    {manuscript.description || 'No abstract provided.'}
+                  </p>
+                </section>
 
-              {manuscript && !isFetching && !isError && (
-                <article className="overflow-hidden rounded-[26px] border border-slate-200/80 bg-white shadow-sm">
-                  <div className="bg-gradient-to-br from-[#142F63] via-[#142F63] to-[#1a5494] px-6 py-7 text-white sm:px-8 sm:py-8">
-                    <div className="flex flex-wrap items-start justify-between gap-4">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 px-3 py-1 text-xs font-bold text-emerald-50 ring-1 ring-inset ring-emerald-300/20">
-                          <FiCheckCircle size={13} /> Approved
-                        </span>
-                        <span className="rounded-full bg-white/12 px-3 py-1 text-xs font-semibold ring-1 ring-inset ring-white/15">{visibilityLabel(manuscript.visibility)}</span>
-                        {manuscript.category && <span className="rounded-full bg-[#D9AC48]/20 px-3 py-1 text-xs font-semibold text-amber-100 ring-1 ring-inset ring-[#D9AC48]/25">{manuscript.category}</span>}
-                        {manuscript.year_completed && <span className="rounded-full bg-white/12 px-3 py-1 text-xs font-semibold ring-1 ring-inset ring-white/15">{manuscript.year_completed}</span>}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={toggleBookmark}
-                        disabled={addingBookmark || removingBookmark}
-                        className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition disabled:opacity-60 ${
-                          isBookmarked ? 'bg-[#D9AC48] text-[#142F63]' : 'bg-white/12 text-white ring-1 ring-inset ring-white/20 hover:bg-white/18'
-                        }`}
-                      >
-                        <FiBookmark size={16} className={isBookmarked ? 'fill-current' : ''} /> {isBookmarked ? 'Saved' : 'Save to Collection'}
-                      </button>
+                {(manuscript.keywords?.length ?? 0) > 0 && (
+                  <section className="rk-card px-5 py-5 sm:px-6">
+                    <SectionHeading icon={Tag}>Keywords</SectionHeading>
+                    <div className="flex flex-wrap gap-1.5">
+                      {manuscript.keywords.map((kw: string) => (
+                        <span key={kw} className="rounded-md bg-brandSurface px-2.5 py-1 text-xs font-semibold text-ink ring-1 ring-brandBorder">{kw}</span>
+                      ))}
                     </div>
-                    <p className="mt-5 text-xs font-bold uppercase tracking-[0.18em] text-[#D9AC48]/90">Research Manuscript</p>
-                    <h1 className="mt-2 max-w-4xl text-2xl font-extrabold leading-snug tracking-tight sm:text-[2rem]">{manuscript.title}</h1>
-                    {(manuscript.authors?.length ?? 0) > 0 && (
-                      <p className="mt-4 flex items-start gap-2 text-sm text-blue-100/90">
-                        <FiUsers size={16} className="mt-0.5 shrink-0 text-blue-200/80" />
-                        <span>{manuscript.authors.join(', ')}</span>
-                      </p>
+                  </section>
+                )}
+
+                <section className="rk-card px-5 py-5 sm:px-6">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <SectionHeading icon={BookOpen}>Citation</SectionHeading>
+                    <button type="button" onClick={() => void copyCitation()} className="rk-btn-secondary rk-btn-sm">
+                      {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />} {copied ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                  <p className="text-sm leading-7 text-mutedSlate">{citationText}</p>
+                </section>
+
+                <section className="rk-card px-5 py-5 sm:px-6">
+                  <SectionHeading icon={BookOpen}>Document access</SectionHeading>
+                  <p className="text-sm leading-6 text-mutedSlate">
+                    Preview and download are provided through secure, permission-checked access.
+                    {!manuscript.allow_download && (
+                      <span className="mt-1.5 flex items-center gap-1.5 text-xs font-medium">
+                        <Lock size={13} aria-hidden /> Download is not enabled for this manuscript.
+                      </span>
                     )}
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button type="button" onClick={() => void handlePreview()} disabled={previewLoading} className="rk-btn-primary disabled:opacity-60">
+                      <Eye size={16} aria-hidden /> {previewLoading ? 'Loading preview…' : previewUrl ? 'Show preview' : 'Preview PDF'}
+                    </button>
+                    <button type="button" onClick={() => void handleDownload()} disabled={downloadLoading || !manuscript.allow_download} title={manuscript.allow_download ? 'Download PDF' : 'Download not enabled'} className="rk-btn-secondary disabled:cursor-not-allowed disabled:opacity-50">
+                      <Download size={16} aria-hidden /> {downloadLoading ? 'Downloading…' : 'Download PDF'}
+                    </button>
                   </div>
-
-                  <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_320px]">
-                    <div className="space-y-6 p-5 sm:p-7 lg:p-8">
-                      <section>
-                        <h2 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-slate-500"><FiFileText size={16} className="text-[#142F63]" /> Abstract</h2>
-                        <div className="rounded-2xl bg-[#F4F6FA] p-5 ring-1 ring-inset ring-slate-100">
-                          <p className="whitespace-pre-line text-[15px] leading-7 text-slate-700">{manuscript.description || 'No abstract provided.'}</p>
-                        </div>
-                      </section>
-
-                      {(manuscript.keywords?.length ?? 0) > 0 && (
-                        <section>
-                          <h2 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-slate-500"><FiTag size={16} className="text-[#142F63]" /> Keywords</h2>
-                          <div className="flex flex-wrap gap-2">
-                            {manuscript.keywords.map((kw: string) => (
-                              <span key={kw} className="rounded-full bg-amber-50 px-3 py-1.5 text-sm font-semibold text-amber-800 ring-1 ring-inset ring-amber-100">{kw}</span>
-                            ))}
-                          </div>
-                        </section>
-                      )}
-
-                      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <div className="mb-3 flex items-center justify-between gap-3">
-                          <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Citation</h2>
-                          <button type="button" onClick={copyCitation} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">
-                            <FiCopy size={13} /> {copied ? 'Copied' : 'Copy'}
-                          </button>
-                        </div>
-                        <p className="text-sm leading-7 text-slate-600">{citationText}</p>
-                      </section>
-
-                      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <h2 className="mb-2 flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-slate-500"><FiBookOpen size={16} className="text-[#142F63]" /> Document Access</h2>
-                        <p className="text-sm leading-6 text-slate-600">
-                          Preview and download are provided through secure, permission-checked access.
-                          {!manuscript.allow_download && (
-                            <span className="mt-2 flex items-center gap-1.5 text-xs font-medium text-slate-500"><FiLock size={13} /> Download is not enabled for this manuscript.</span>
-                          )}
-                        </p>
-                        <div className="mt-4 flex flex-wrap gap-3">
-                          <button type="button" onClick={handlePreview} disabled={previewLoading} className="inline-flex items-center gap-2 rounded-xl bg-[#142F63] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#1D407B] disabled:opacity-60">
-                            <FiEye size={16} /> {previewLoading ? 'Loading preview…' : previewUrl ? 'Show Preview' : 'Preview PDF'}
-                          </button>
-                          <button type="button" onClick={handleDownload} disabled={downloadLoading || !manuscript.allow_download} title={manuscript.allow_download ? 'Download PDF' : 'Download not enabled'} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
-                            <FiDownload size={16} /> {downloadLoading ? 'Downloading…' : 'Download PDF'}
-                          </button>
-                        </div>
-                        {(previewError || downloadError) && <p className="mt-3 text-sm font-medium text-red-600">{previewError || downloadError}</p>}
-                        {showPreview && previewUrl && (
-                          <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                            <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3">
-                              <p className="text-sm font-bold text-slate-700">PDF Preview</p>
-                              <button type="button" onClick={() => setShowPreview(false)} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100">
-                                <FiX size={14} /> Hide
-                              </button>
-                            </div>
-                            <iframe title="Manuscript PDF preview" src={previewUrl} className="h-[70vh] min-h-[420px] w-full bg-slate-100" />
-                          </div>
-                        )}
-                      </section>
-                    </div>
-
-                    <aside className="border-t border-slate-100 bg-slate-50/50 p-5 sm:p-7 lg:border-l lg:border-t-0 lg:p-6">
-                      <h2 className="mb-5 flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-slate-500"><FiLayers size={16} className="text-[#142F63]" /> Details</h2>
-                      <dl className="space-y-4 text-sm">
-                        {[
-                          ['Adviser', manuscript.adviser, <FiAward key="a" size={14} />],
-                          ['Department', manuscript.department, null],
-                          ['Program', manuscript.program, null],
-                          ['Year completed', manuscript.year_completed, <FiCalendar key="c" size={14} />],
-                          ['Published / Approved', formatDate(manuscript.published_at || manuscript.approved_at), null],
-                          ['Visibility', visibilityLabel(manuscript.visibility), null],
-                        ].map(([label, value, icon]) => (
-                          <div key={String(label)} className="rounded-xl bg-white p-3.5 ring-1 ring-inset ring-slate-100">
-                            <dt className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-400">{icon}{label as string}</dt>
-                            <dd className="font-medium text-slate-800">{(value as any) || '—'}</dd>
-                          </div>
-                        ))}
-                        <div className="rounded-xl bg-white p-3.5 ring-1 ring-inset ring-slate-100">
-                          <dt className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-400">Panel / Committee</dt>
-                          <dd className="font-medium text-slate-800">{(manuscript.panel_members?.length ?? 0) > 0 ? manuscript.panel_members.join(', ') : '—'}</dd>
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="rounded-xl bg-white p-3.5 ring-1 ring-inset ring-slate-100">
-                            <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">Views</dt>
-                            <dd className="mt-1 text-lg font-extrabold text-[#142F63]">{manuscript.view_count ?? 0}</dd>
-                          </div>
-                          <div className="rounded-xl bg-white p-3.5 ring-1 ring-inset ring-slate-100">
-                            <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">Downloads</dt>
-                            <dd className="mt-1 text-lg font-extrabold text-[#142F63]">{manuscript.download_count ?? 0}</dd>
-                          </div>
-                        </div>
-                      </dl>
-                    </aside>
-                  </div>
-
-                  {related.length > 0 && (
-                    <section className="border-t border-slate-100 bg-white px-5 py-7 sm:px-7 lg:px-8">
-                      <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Related Research</h2>
-                      <p className="mt-1 text-sm text-slate-500">Similar approved manuscripts you may find useful.</p>
-                      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                        {related.map((item: any) => (
-                          <Link key={item.manuscriptID} href={`/user/repository/${item.manuscriptID}`} className="group rounded-2xl border border-slate-200 p-4 transition hover:border-blue-200 hover:bg-[#F4F6FA]">
-                            <p className="line-clamp-2 text-sm font-bold text-slate-800 group-hover:text-[#142F63]">{item.title}</p>
-                            <p className="mt-1.5 text-xs text-slate-500">{(item.authors ?? []).slice(0, 2).join(', ') || '—'}{item.year_completed ? ` · ${item.year_completed}` : ''}</p>
-                          </Link>
-                        ))}
-                      </div>
-                    </section>
+                  {(previewError || downloadError) && (
+                    <p className="rk-error-text mt-3 text-sm" role="alert">{previewError || downloadError}</p>
                   )}
-                </article>
-              )}
+                  {showPreview && previewUrl && (
+                    <div className="mt-5 overflow-hidden rounded-xl border border-brandBorder">
+                      <div className="flex items-center justify-between border-b border-brandBorder bg-brandSurface px-4 py-2.5">
+                        <p className="font-sans text-[13px] font-bold text-ink">PDF preview</p>
+                        <button type="button" onClick={() => setShowPreview(false)} className="rk-btn-ghost rk-btn-sm gap-1.5">
+                          <X size={13} aria-hidden /> Hide
+                        </button>
+                      </div>
+                      <iframe title="Manuscript PDF preview" src={previewUrl} className="h-[70vh] min-h-[420px] w-full bg-slate-100" />
+                    </div>
+                  )}
+                </section>
+              </div>
+
+              <aside className="rk-card px-5 py-5" aria-label="Manuscript details">
+                <h2 className="mb-2 font-sans text-[13px] font-bold uppercase tracking-wide text-mutedSlate">Details</h2>
+                <dl className="divide-y divide-brandBorder/70">
+                  {detailRows.map(([label, value]) => (
+                    <div key={label} className="py-3">
+                      <dt className="text-[11px] font-bold uppercase tracking-wide text-mutedSlate/80">{label}</dt>
+                      <dd className="mt-1 text-sm font-medium text-ink">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="mt-2 grid grid-cols-2 gap-3 border-t border-brandBorder pt-4">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-mutedSlate/80">Views</p>
+                    <p className="mt-1 font-sans text-xl font-bold tabular-nums text-brandNavy">{manuscript.view_count ?? 0}</p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-mutedSlate/80">Downloads</p>
+                    <p className="mt-1 font-sans text-xl font-bold tabular-nums text-brandNavy">{manuscript.download_count ?? 0}</p>
+                  </div>
+                </div>
+              </aside>
             </div>
-          </main>
-          <Footer />
-        </div>
-      </div>
+
+            {related.length > 0 && (
+              <section className="rk-card mt-6 px-5 py-5 sm:px-6" aria-label="Related research">
+                <h2 className="font-sans text-[15px] font-bold text-ink">Related research</h2>
+                <p className="mt-0.5 text-xs text-mutedSlate">Similar approved manuscripts you may find useful.</p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {related.map((item: any) => (
+                    <Link key={item.manuscriptID} href={`/user/repository/${item.manuscriptID}`} className="group rounded-lg border border-brandBorder p-4 transition hover:border-brandNavy-200 hover:shadow-rk">
+                      <p className="line-clamp-2 text-sm font-bold text-ink group-hover:text-brandNavy">{item.title}</p>
+                      <p className="mt-1.5 text-xs text-mutedSlate">{(item.authors ?? []).slice(0, 2).join(', ') || '—'}{item.year_completed ? ` · ${item.year_completed}` : ''}</p>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+          </article>
+        )}
+      </DashboardShell>
     </Layout>
   );
 }

@@ -2,7 +2,10 @@
 
 import type { ReactNode } from 'react';
 
-/** Standard dashboard page heading used across roles (reference style). */
+/**
+ * Standard page heading for every workspace. Serif display title, small
+ * contextual eyebrow, one-line description, optional right-side actions.
+ */
 export default function DashboardHeader({
   eyebrow,
   title,
@@ -15,13 +18,16 @@ export default function DashboardHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div className="min-w-0">
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+      <div className="min-w-0 max-w-3xl">
         {eyebrow ? (
-          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.2em] text-brandGold">{eyebrow}</p>
+          <p className="rk-eyebrow mb-2 flex items-center gap-2">
+            <span aria-hidden="true" className="inline-block h-px w-6 bg-brandGold" />
+            {eyebrow}
+          </p>
         ) : null}
-        <h1 className="font-serif text-3xl font-extrabold tracking-tight text-brandNavy">{title}</h1>
-        {subtitle ? <p className="mt-2 max-w-3xl text-sm leading-6 text-mutedSlate">{subtitle}</p> : null}
+        <h1 className="rk-page-title">{title}</h1>
+        {subtitle ? <p className="mt-2 text-sm leading-6 text-mutedSlate">{subtitle}</p> : null}
       </div>
       {children ? <div className="flex flex-wrap items-center gap-2">{children}</div> : null}
     </header>

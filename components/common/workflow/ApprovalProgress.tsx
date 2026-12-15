@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { FiCheck, FiCheckCircle, FiClock, FiPenTool, FiShield, FiUserCheck, FiUsers, FiX } from 'react-icons/fi';
+import { PenLine } from 'lucide-react';
 
 import { StatusBadge } from '@/components/common/Feedback';
 import {
@@ -12,6 +12,7 @@ import {
   type WorkflowApplication,
 } from '@/redux/features/authApiSlice';
 import { formatDateTime, workflowErrorText } from './errors';
+import StageStepper, { type StageStep } from './StageStepper';
 
 const ACTION_LABELS: Record<string, string> = {
   adviser_endorsed: 'Adviser endorsed',
@@ -45,13 +46,13 @@ function SignatureImageButton({ load, alt }: { load: () => Promise<Blob>; alt: s
 
   return (
     <span className="inline-flex flex-col items-start gap-1">
-      <button type="button" onClick={() => void toggle()} disabled={loading} className="text-xs font-bold text-[#142F63] hover:underline disabled:opacity-50">
+      <button type="button" onClick={() => void toggle()} disabled={loading} className="rk-link !text-xs disabled:opacity-50">
         {loading ? 'Loading signature…' : url ? 'Hide signature' : 'View signature'}
       </button>
-      {loadError ? <span className="text-xs text-rose-700">{loadError}</span> : null}
+      {loadError ? <span className="text-xs text-danger">{loadError}</span> : null}
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt={alt} className="max-h-20 rounded-lg border border-slate-200 bg-white object-contain p-1" />
+        <img src={url} alt={alt} className="max-h-20 rounded-lg border border-brandBorder bg-white object-contain p-1" />
       ) : null}
     </span>
   );
@@ -90,7 +91,6 @@ function FinalSignatureViewer({ applicationId }: { applicationId: number }) {
 interface Step {
   key: string;
   title: string;
-  icon: React.ReactNode;
   state: 'done' | 'current' | 'upcoming' | 'returned';
   detail?: string;
   when?: string;
@@ -147,7 +147,6 @@ export default function ApprovalProgress({ application }: { application: Workflo
     {
       key: 'adviser',
       title: 'Adviser endorsement',
-      icon: <FiUserCheck size={16} />,
       state: adviserRecord?.action === 'adviser_returned' && !endorsed
         ? 'returned'
         : endorsed ? 'done' : application.status === 'submitted' || application.status === 'pending' ? 'current' : 'upcoming',
@@ -158,8 +157,7 @@ export default function ApprovalProgress({ application }: { application: Workflo
     },
     {
       key: 'panel',
-      title: 'Panel member reviews & signatures',
-      icon: <FiUsers size={16} />,
+      title: 'Panel reviews & signatures',
       state: panelComplete ? 'done' : application.status === 'panel_review' ? 'current' : 'upcoming',
       when: shortWhen(application.panel_review_completed_at),
       detail: panelComplete
@@ -169,7 +167,6 @@ export default function ApprovalProgress({ application }: { application: Workflo
     {
       key: 'dh',
       title: 'Department Head recommendation',
-      icon: <FiShield size={16} />,
       state: dhRecord?.action === 'dh_returned' && !dhDone
         ? 'returned'
         : dhDone ? 'done' : panelComplete ? 'current' : 'upcoming',
@@ -181,7 +178,6 @@ export default function ApprovalProgress({ application }: { application: Workflo
     {
       key: 'dean',
       title: 'Dean final approval',
-      icon: <FiCheckCircle size={16} />,
       state: deanRecord?.action === 'dean_returned' && !deanDone
         ? 'returned'
         : deanDone ? 'done' : dhDone ? 'current' : 'upcoming',
@@ -192,99 +188,94 @@ export default function ApprovalProgress({ application }: { application: Workflo
     },
   ];
 
+  const stepperSteps: StageStep[] = steps.map((step) => ({
+    key: step.key,
+    label: step.title,
+    state: step.state,
+    statusLabel: step.when || (step.state === 'current' ? 'In progress' : step.state === 'returned' ? 'Returned' : 'Pending'),
+  }));
+
   const currentAttemptApprovals = (application.approvals ?? []).filter(
     (a) => a.attempt === application.attempt,
   );
-  const stepStyle = (state: Step['state']) => state === 'done'
-    ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-    : state === 'returned'
-      ? 'border-rose-200 bg-rose-50 text-rose-900'
-      : state === 'current'
-        ? 'border-blue-200 bg-blue-50 text-blue-900'
-        : 'border-slate-200 bg-slate-50 text-slate-600';
+
+  const stateLabel: Record<Step['state'], string> = {
+    done: 'Complete',
+    current: 'In progress',
+    returned: 'Returned',
+    upcoming: 'Pending',
+  };
 
   return (
-    <section aria-label="Defense approval progress" className="space-y-4">
+    <section aria-label="Defense approval progress" className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-bold text-[#142F63]">Defense approval progress</h3>
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
-          <FiClock size={13} /> {applicationStatusLabel(application)}
-          {application.status === 'approved' && application.dean_approved_at
-            ? <StatusBadge status="approved" />
-            : <StatusBadge status={application.status} />}
+        <h3 className="font-sans text-sm font-bold text-brandNavy">Defense approval progress</h3>
+        <span className="flex flex-wrap items-center gap-2 text-xs text-mutedSlate">
+          {applicationStatusLabel(application)}
+          <StatusBadge status={application.status} />
         </span>
       </div>
 
-      {/* Horizontal approval timeline (reference style); stacks on mobile. */}
-      <div className="relative rounded-2xl border border-brandBorder bg-brandSurface/60 px-4 py-4 sm:px-6" aria-label="Approval timeline">
-        <div className="absolute left-8 top-0 h-full w-px bg-brandBorder sm:left-0 sm:right-0 sm:top-8 sm:h-px sm:w-auto" aria-hidden="true" />
-        <ol className="relative flex flex-col gap-4 sm:flex-row sm:gap-0">
-          {steps.map((step) => (
-            <li key={`timeline-${step.key}`} className="flex items-start gap-3 sm:flex-1 sm:flex-col sm:items-center sm:px-2 sm:text-center">
-              <span
-                className={`z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-white shadow-sm ${
-                  step.state === 'done'
-                    ? 'border-success bg-success'
-                    : step.state === 'returned'
-                      ? 'border-danger bg-danger'
-                      : step.state === 'current'
-                        ? 'border-brandGold bg-brandNavy ring-4 ring-brandGold/25'
-                        : 'border-slate-300 bg-slate-300'
-                }`}
-                aria-hidden="true"
-              >
-                {step.state === 'done' ? <FiCheck size={17} /> : step.state === 'returned' ? <FiX size={16} /> : step.state === 'current' ? <FiClock size={16} /> : <span className="h-2.5 w-2.5 rounded-full bg-white/80" />}
-              </span>
-              <span className="min-w-0 sm:mt-2">
-                <span className="block text-xs font-bold text-ink">{step.title}</span>
-                <span className="mt-0.5 block text-[11px] text-mutedSlate">
-                  {step.when || (step.state === 'current' ? 'In progress' : step.state === 'returned' ? 'Returned' : 'Pending')}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ol>
+      <div className="rounded-xl border border-brandBorder bg-brandSurface/60 px-4 py-4 sm:px-6">
+        <StageStepper steps={stepperSteps} ariaLabel="Approval timeline" />
       </div>
 
-      <ol className="grid gap-3 md:grid-cols-2">
+      <ol className="divide-y divide-brandBorder rounded-xl border border-brandBorder bg-white">
         {steps.map((step, index) => (
-          <li key={step.key} className={`rounded-2xl border p-4 ${stepStyle(step.state)}`}>
-            <p className="flex items-center gap-2 text-sm font-bold">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/70">{step.icon}</span>
-              Step {index + 1}: {step.title}
-              <span className="ml-auto text-[11px] font-bold uppercase tracking-wide">
-                {step.state === 'done' ? 'Complete' : step.state === 'returned' ? 'Returned' : step.state === 'current' ? 'In progress' : 'Pending'}
-              </span>
-            </p>
-            {step.detail ? <p className="mt-2 text-xs leading-5 opacity-90">{step.detail}</p> : null}
-            {step.key === 'dean' && application.has_final_signature ? (
-              <div className="mt-2">
-                <FinalSignatureViewer applicationId={application.application_id} />
-              </div>
-            ) : null}
+          <li key={step.key} className="flex gap-3 px-4 py-3.5 sm:px-5">
+            <span
+              aria-hidden="true"
+              className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                step.state === 'done'
+                  ? 'bg-success/15 text-[#0c5c3f]'
+                  : step.state === 'returned'
+                    ? 'bg-danger/10 text-danger'
+                    : step.state === 'current'
+                      ? 'bg-brandNavy text-white'
+                      : 'bg-slate-100 text-mutedSlate'
+              }`}
+            >
+              {index + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-bold text-ink">
+                {step.title}
+                <span className={`text-[11px] font-semibold uppercase tracking-wide ${
+                  step.state === 'done' ? 'text-success' : step.state === 'returned' ? 'text-danger' : step.state === 'current' ? 'text-brandNavy-600' : 'text-mutedSlate'
+                }`}>
+                  {stateLabel[step.state]}
+                </span>
+              </p>
+              {step.detail ? <p className="mt-1 text-xs leading-5 text-mutedSlate">{step.detail}</p> : null}
+              {step.key === 'dean' && application.has_final_signature ? (
+                <div className="mt-2">
+                  <FinalSignatureViewer applicationId={application.application_id} />
+                </div>
+              ) : null}
+            </div>
           </li>
         ))}
       </ol>
 
       {!!currentAttemptApprovals.length && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <h4 className="flex items-center gap-2 text-sm font-bold text-slate-800">
-            <FiPenTool size={15} className="text-[#142F63]" /> Panel reviews &amp; signatures (attempt {application.attempt})
+        <div className="rounded-xl border border-brandBorder bg-white px-4 py-4 sm:px-5">
+          <h4 className="flex items-center gap-2 font-sans text-[13px] font-bold text-ink">
+            <PenLine size={15} className="text-brandNavy" aria-hidden /> Panel reviews &amp; signatures (attempt {application.attempt})
           </h4>
-          <ul className="mt-3 divide-y divide-slate-100">
+          <ul className="mt-2 divide-y divide-brandBorder/70">
             {currentAttemptApprovals.map((approval) => (
               <li key={approval.approval_id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
-                <span>
-                  <span className="font-semibold text-slate-800">{approval.panelist || `Faculty #${approval.faculty_id}`}</span>
-                  {approval.decided_at ? <span className="text-slate-500"> · {formatDateTime(approval.decided_at)}</span> : null}
-                  {approval.comments ? <span className="text-slate-600"> · “{approval.comments}”</span> : null}
-                  {approval.reason ? <span className="text-rose-700"> · Reason: {approval.reason}</span> : null}
+                <span className="min-w-0">
+                  <span className="font-semibold text-ink">{approval.panelist || `Faculty #${approval.faculty_id}`}</span>
+                  {approval.decided_at ? <span className="text-mutedSlate"> · {formatDateTime(approval.decided_at)}</span> : null}
+                  {approval.comments ? <span className="text-mutedSlate"> · “{approval.comments}”</span> : null}
+                  {approval.reason ? <span className="text-danger"> · Reason: {approval.reason}</span> : null}
                 </span>
                 <span className="flex flex-wrap items-center gap-2">
                   <StatusBadge status={approval.status} />
                   {approval.has_signature
                     ? <SignatureViewer approvalId={approval.approval_id} />
-                    : <span className="text-slate-400">No signature</span>}
+                    : <span className="text-mutedSlate">No signature</span>}
                 </span>
               </li>
             ))}
@@ -293,19 +284,19 @@ export default function ApprovalProgress({ application }: { application: Workflo
       )}
 
       {!!records.length && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <h4 className="text-sm font-bold text-slate-800">Approval history</h4>
-          <ul className="mt-3 space-y-2 text-xs text-slate-700">
+        <div className="rounded-xl border border-brandBorder bg-white px-4 py-4 sm:px-5">
+          <h4 className="font-sans text-[13px] font-bold text-ink">Approval history</h4>
+          <ul className="mt-2 space-y-1.5 text-xs text-mutedSlate">
             {[...records].sort((a, b) => b.record_id - a.record_id).map((record) => (
-              <li key={record.record_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2">
-                <span>
-                  <span className="font-semibold">{ACTION_LABELS[record.action] || record.action}</span>
+              <li key={record.record_id} className="flex flex-wrap items-center justify-between gap-2 border-b border-brandBorder/70 py-2 last:border-0">
+                <span className="min-w-0">
+                  <span className="font-semibold text-ink">{ACTION_LABELS[record.action] || record.action}</span>
                   {' '}· attempt {record.attempt}
                   {record.actor_name || record.actor ? ` · by ${record.actor_name || record.actor}` : ''}
                   {record.role ? ` (${record.role.replace(/_/g, ' ')})` : ''}
                   {record.comments ? ` — “${record.comments}”` : ''}
                 </span>
-                <span className="flex flex-wrap items-center gap-2 text-slate-500">
+                <span className="flex flex-wrap items-center gap-2">
                   {record.has_signature ? (
                     <ApprovalRecordSignatureViewer applicationId={application.application_id} recordId={record.record_id} />
                   ) : null}
@@ -318,16 +309,15 @@ export default function ApprovalProgress({ application }: { application: Workflo
       )}
 
       {!!application.decision_reason && !['recommended', 'approved'].includes(application.status) && (
-        <p className="rounded-xl bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700" role="status">
+        <p className="rounded-lg bg-danger/10 px-3.5 py-2.5 text-xs font-semibold text-[#9c2b2b]" role="status">
           Latest decision: {application.decision_reason}
         </p>
       )}
 
       {application.schedule && (
-        <p className="text-xs text-slate-600">
-          <FiClock className="mr-1 inline" />
-          Schedule: {application.schedule.date} · {application.schedule.start_time}–{application.schedule.end_time} ·{' '}
-          {application.schedule.venue_or_link} <span className="font-semibold">({application.schedule.status})</span>
+        <p className="text-xs text-mutedSlate">
+          Schedule: <span className="font-semibold text-ink">{application.schedule.date} · {application.schedule.start_time}–{application.schedule.end_time}</span> ·{' '}
+          {application.schedule.venue_or_link} <StatusBadge status={application.schedule.status} withDot={false} />
         </p>
       )}
     </section>

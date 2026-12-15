@@ -1,9 +1,15 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { FiUsers, FiPlus, FiEdit2, FiTrash2, FiX, FiSave, FiLink, FiInfo, FiAlertCircle } from 'react-icons/fi';
+import { Link2, Pencil, Plus, Save, Trash2, Users, X } from 'lucide-react';
+
 import Sidebar from '@/components/common/admin/Sidebar';
-import Footer from '@/components/common/Footer';
+import { EmptyState, Notice } from '@/components/common/Feedback';
+import ConfirmationModal from '@/components/common/workflow/ConfirmationModal';
+import DashboardHeader from '@/components/common/workflow/DashboardHeader';
+import DashboardShell from '@/components/common/workflow/DashboardShell';
+import DataTable from '@/components/common/workflow/DataTable';
+import Panel from '@/components/common/workflow/Panel';
 import Spinner from '@/components/common/Spinner';
 import { useDepartmentOptions } from '@/hooks';
 import {
@@ -14,9 +20,6 @@ import {
   useListUsersQuery,
   normalizeAccountType,
 } from '@/redux/features/authApiSlice';
-
-const inputClass =
-  'w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-[#142F63] focus:ring-2 focus:ring-[#142F63]/15';
 
 type FacultyForm = {
   facultyID?: number;
@@ -39,6 +42,7 @@ export default function AdminFacultyPage() {
   const [form, setForm] = useState<FacultyForm>(emptyForm);
   const departmentOptions = useDepartmentOptions(form.department);
   const [error, setError] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ facultyID: number; name: string } | null>(null);
 
   const usersById = useMemo(() => {
     const m = new Map<string, any>();
@@ -86,11 +90,12 @@ export default function AdminFacultyPage() {
     }
   };
 
-  const onDelete = async (facultyID: number, name: string) => {
-    if (!window.confirm(`Delete adviser/panel record "${name}"?`)) return;
+  const onDelete = async () => {
+    if (!pendingDelete) return;
     setError(null);
     try {
-      await deleteFaculty(facultyID).unwrap();
+      await deleteFaculty(pendingDelete.facultyID).unwrap();
+      setPendingDelete(null);
       refetch();
     } catch (err: any) {
       setError(err?.data?.error || 'Unable to delete adviser/panel record.');
@@ -101,150 +106,150 @@ export default function AdminFacultyPage() {
   const busy = creating || updating || deleting;
 
   return (
-    <div className="flex min-h-screen bg-[#F4F6FA] text-slate-800">
-      <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <main className="flex-1 px-5 pb-12 pt-24 sm:px-8 md:pt-10 lg:px-10">
-          <div className="mx-auto w-full max-w-7xl">
-            <header className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-              <div>
-                <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-amber-600">RKIVE / Administration</p>
-                <h1 className="text-3xl font-extrabold tracking-tight text-[#142F63]">Adviser/Panel Links</h1>
-                <p className="mt-2 max-w-2xl text-sm text-slate-500">
-                  Manage adviser/panel records used in nominations and defenses, and link each record to an <span className="font-semibold">Adviser/Panel</span> login account so assigned reviews appear in <span className="font-semibold">/panel</span>.
-                </p>
-              </div>
-              <button type="button" onClick={openCreate} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#D9AC48] px-5 py-3 text-sm font-bold text-[#142F63] transition hover:bg-amber-300">
-                <FiPlus size={18} /> Add Adviser/Panel
-              </button>
-            </header>
+    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
+      <DashboardHeader
+        eyebrow="Administration"
+        title="Adviser / Panel Links"
+        subtitle="Manage adviser and panel records used in nominations and defenses, and link each record to a Panel / Adviser login account so assigned reviews appear in the Panel workspace."
+      >
+        <button type="button" onClick={openCreate} className="rk-btn-amber">
+          <Plus size={16} aria-hidden /> Add Adviser / Panel
+        </button>
+      </DashboardHeader>
 
-            <div className="mb-6 flex items-start gap-3 rounded-2xl border border-blue-100 bg-blue-50/60 p-4 text-sm text-slate-700">
-              <FiInfo className="mt-0.5 shrink-0 text-[#142F63]" />
-              <div>
-                <p className="font-semibold text-[#142F63]">How Adviser/Panel accounts get assignments</p>
-                <p className="mt-1 text-xs leading-6 text-slate-600">
-                  Creating a <b>Panel / Adviser</b> account automatically adds that name to the nomination and defense roster. You can refine the title here, or link an older manually created roster record. Assignments as adviser, chair, or panel member then appear in the account’s <b>/panel</b> queue.
-                </p>
-              </div>
-            </div>
-
-            {error && !open && (
-              <div className="mb-6 flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"><FiAlertCircle /> {error}</div>
-            )}
-
-            <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-              <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-[#142F63]"><FiUsers size={22} /></div>
-                  <div>
-                    <h2 className="text-lg font-bold text-slate-800">Adviser/Panel Records</h2>
-                    <p className="text-xs text-slate-500">{faculty.length} record(s){isFetching ? ' · refreshing…' : ''}</p>
-                  </div>
-                </div>
-              </div>
-
-              {isLoading ? (
-                <div className="flex min-h-48 items-center justify-center"><Spinner /></div>
-              ) : isError ? (
-                <div className="px-6 py-10 text-sm text-red-700">Unable to load adviser/panel records. Admin access is required.</div>
-              ) : faculty.length === 0 ? (
-                <div className="px-6 py-14 text-center">
-                  <FiUsers className="mx-auto text-slate-300" size={34} />
-                  <p className="mt-4 font-semibold text-slate-700">No adviser/panel records yet</p>
-                  <p className="mt-1 text-sm text-slate-500">Add records and link them to Adviser/Panel login accounts.</p>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[900px] text-left">
-                    <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                      <tr>
-                        <th className="px-6 py-4 font-bold">Adviser/Panel</th>
-                        <th className="px-6 py-4 font-bold">Department / Title</th>
-                        <th className="px-6 py-4 font-bold">Linked Account</th>
-                        <th className="px-6 py-4 text-right font-bold">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {faculty.map((f: any) => {
-                        const linked = f.user ? usersById.get(String(f.user)) : null;
-                        const isSuper = Boolean(linked?.is_superuser);
-                        const isPanel = Boolean(linked && (linked.is_faculty || linked.is_panel));
-                        const isAdmin = Boolean(linked && (linked.is_staff || linked.is_superuser));
-                        return (
-                          <tr key={f.facultyID} className="hover:bg-blue-50/20">
-                            <td className="px-6 py-4">
-                              <p className="font-semibold text-slate-800">{f.name}</p>
-                              <p className="mt-0.5 text-xs text-slate-500">ID #{f.facultyID}</p>
-                            </td>
-                            <td className="px-6 py-4 text-sm text-slate-600">
-                              <p>{f.department || <span className="text-slate-400">No department</span>}</p>
-                              <p className="mt-0.5 text-xs text-slate-500">{f.title || '—'}</p>
-                            </td>
-                            <td className="px-6 py-4">
-                              {f.user ? (
-                                <div>
-                                  <div className="flex items-center gap-2">
-                                    <FiLink className="text-emerald-600" size={14} />
-                                    <span className="text-sm font-semibold text-slate-800">{f.user_name || f.user_email || `User #${f.user}`}</span>
-                                  </div>
-                                  <p className="mt-0.5 text-xs text-slate-500">{f.user_email}</p>
-                                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                    {isSuper ? <span className="rounded-md bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white">Superadmin</span> : null}
-                                    {isAdmin && !isSuper ? <span className="rounded-md bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-[#142F63]">Admin</span> : null}
-                                    {isPanel && !isAdmin ? <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">Panel / Adviser (assignment-based)</span> : null}
-                                    {!isPanel && !isAdmin ? <span className="rounded-md bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700">Not a Panel / Adviser reviewer account</span> : null}
-                                  </div>
-                                </div>
-                              ) : (
-                                <span className="text-sm text-slate-400">Not linked</span>
-                              )}
-                            </td>
-                            <td className="px-6 py-4 text-right">
-                              <div className="inline-flex gap-2">
-                                <button type="button" onClick={() => openEdit(f)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-[#142F63] hover:bg-blue-50"><FiEdit2 size={14} /> Edit / Link</button>
-                                <button type="button" onClick={() => onDelete(f.facultyID, f.name)} disabled={busy} className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"><FiTrash2 size={14} /> Delete</button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
-          </div>
-        </main>
-        <Footer />
+      <div className="mb-6 flex items-start gap-3 rounded-xl border border-brandNavy-100 bg-brandNavy-50/60 px-4 py-3.5">
+        <Users size={17} className="mt-0.5 shrink-0 text-brandNavy" aria-hidden />
+        <div>
+          <p className="text-sm font-bold text-brandNavy">How Adviser / Panel accounts get assignments</p>
+          <p className="mt-1 text-xs leading-5 text-brandNavy/80">
+            Creating a <strong>Panel / Adviser</strong> account automatically adds that name to the nomination and defense
+            roster. You can refine the title here, or link an older manually created roster record. Assignments as
+            adviser, chair, or panel member then appear in the account’s Panel queue.
+          </p>
+        </div>
       </div>
 
+      {error && !open && (
+        <div className="mb-6">
+          <Notice tone="error" title="Action needed" message={error} />
+        </div>
+      )}
+
+      <Panel
+        title={
+          <span className="flex items-center gap-2">
+            <Users size={16} className="text-brandNavy" aria-hidden /> Adviser / Panel records
+          </span>
+        }
+        description={`${faculty.length} record(s)${isFetching ? ' · refreshing…' : ''}`}
+        padded={false}
+      >
+        <div className="p-5 sm:p-6">
+          {isLoading ? (
+            <div className="space-y-3" role="status" aria-label="Loading adviser and panel records">
+              <div className="rk-skeleton h-12 w-full" />
+              <div className="rk-skeleton h-12 w-full" />
+              <div className="rk-skeleton h-12 w-2/3" />
+            </div>
+          ) : isError ? (
+            <Notice tone="error" title="Unable to load adviser / panel records." message="Admin access is required." onRetry={() => void refetch()} />
+          ) : faculty.length === 0 ? (
+            <EmptyState
+              title="No adviser / panel records yet"
+              description="Add records and link them to Adviser / Panel login accounts."
+              action={
+                <button type="button" onClick={openCreate} className="rk-btn-primary rk-btn-sm">
+                  <Plus size={14} aria-hidden /> Add record
+                </button>
+              }
+            />
+          ) : (
+            <DataTable headers={['Adviser / Panel', 'Department / Title', 'Linked account', 'Actions']} caption="Adviser and panel records">
+              {faculty.map((f: any) => {
+                const linked = f.user ? usersById.get(String(f.user)) : null;
+                const isSuper = Boolean(linked?.is_superuser);
+                const isPanel = Boolean(linked && (linked.is_faculty || linked.is_panel));
+                const isAdmin = Boolean(linked && (linked.is_staff || linked.is_superuser));
+                return (
+                  <tr key={f.facultyID}>
+                    <td>
+                      <p className="font-semibold text-ink">{f.name}</p>
+                      <p className="rk-id mt-0.5">ID #{f.facultyID}</p>
+                    </td>
+                    <td>
+                      <p className="text-[13px] text-ink">{f.department || <span className="text-mutedSlate/70">No department</span>}</p>
+                      <p className="mt-0.5 text-xs text-mutedSlate">{f.title || '—'}</p>
+                    </td>
+                    <td>
+                      {f.user ? (
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <Link2 className="shrink-0 text-success" size={14} aria-hidden />
+                            <span className="text-[13px] font-semibold text-ink">{f.user_name || f.user_email || `User #${f.user}`}</span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-mutedSlate">{f.user_email}</p>
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {isSuper ? <span className="rk-badge !bg-brandNavy !text-white !ring-brandNavy">Superadmin</span> : null}
+                            {isAdmin && !isSuper ? <span className="rk-badge rk-badge--info">Admin</span> : null}
+                            {isPanel && !isAdmin ? <span className="rk-badge rk-badge--gold">Panel / Adviser (assignment-based)</span> : null}
+                            {!isPanel && !isAdmin ? <span className="rk-badge rk-badge--danger">Not a Panel / Adviser reviewer account</span> : null}
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-sm text-mutedSlate/70">Not linked</span>
+                      )}
+                    </td>
+                    <td className="text-right">
+                      <div className="inline-flex gap-2">
+                        <button type="button" onClick={() => openEdit(f)} className="rk-btn-secondary rk-btn-sm">
+                          <Pencil size={13} aria-hidden /> Edit / Link
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPendingDelete({ facultyID: f.facultyID, name: f.name })}
+                          disabled={busy}
+                          className="rk-btn-danger-outline rk-btn-sm disabled:opacity-50"
+                        >
+                          <Trash2 size={13} aria-hidden /> Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </DataTable>
+          )}
+        </div>
+      </Panel>
+
       {open && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div role="dialog" aria-modal="true" aria-labelledby="faculty-modal-title" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white shadow-2xl">
-            <div className="sticky top-0 z-10 flex items-center justify-between bg-[#142F63] px-6 py-5">
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-brandNavy/50 p-4 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-labelledby="faculty-modal-title">
+          <div className="rk-scroll max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white shadow-rk-lg">
+            <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-brandBorder bg-brandSurface/60 px-5 py-4 sm:px-6">
               <div>
-                <h2 id="faculty-modal-title" className="text-lg font-bold text-white">{form.facultyID ? 'Edit Adviser/Panel & Link Account' : 'Add Adviser/Panel Record'}</h2>
-                <p className="mt-1 text-xs text-blue-100">Records are used for adviser/panel selection and assignment.</p>
+                <h2 id="faculty-modal-title" className="font-sans text-base font-bold text-ink">{form.facultyID ? 'Edit Adviser / Panel & link account' : 'Add Adviser / Panel record'}</h2>
+                <p className="mt-0.5 text-xs text-mutedSlate">Records are used for adviser / panel selection and assignment.</p>
               </div>
-              <button type="button" onClick={() => setOpen(false)} disabled={busy} aria-label="Close" className="rounded-lg p-2 text-white hover:bg-white/10"><FiX size={21} /></button>
+              <button type="button" onClick={() => setOpen(false)} disabled={busy} aria-label="Close" className="rounded-lg p-2 text-mutedSlate transition hover:bg-white hover:text-ink disabled:opacity-50">
+                <X size={19} aria-hidden />
+              </button>
             </div>
 
-            <form onSubmit={onSave} className="space-y-5 p-6">
-              {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+            <form onSubmit={onSave} className="space-y-5 p-5 sm:p-6">
+              {error && <Notice tone="error" title="Could not save this record." message={error} />}
 
               <div>
-                <label htmlFor="f-name" className="mb-2 block text-sm font-semibold text-slate-700">Name *</label>
-                <input id="f-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required className={inputClass} placeholder="Full name as shown in forms" />
+                <label htmlFor="f-name" className="rk-label">Name <span className="text-danger" aria-hidden="true">*</span></label>
+                <input id="f-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required className="rk-input" placeholder="Full name as shown in forms" />
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="f-title" className="mb-2 block text-sm font-semibold text-slate-700">Title</label>
-                  <input id="f-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={inputClass} placeholder="e.g. Professor" />
+                  <label htmlFor="f-title" className="rk-label">Title</label>
+                  <input id="f-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="rk-input" placeholder="e.g. Professor" />
                 </div>
                 <div>
-                  <label htmlFor="f-dept" className="mb-2 block text-sm font-semibold text-slate-700">Department</label>
-                  <select id="f-dept" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className={inputClass}>
+                  <label htmlFor="f-dept" className="rk-label">Department</label>
+                  <select id="f-dept" value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} className="rk-input">
                     <option value="">Select department</option>
                     {departmentOptions.map((item) => (
                       <option key={item.value} value={item.value}>{item.label}</option>
@@ -254,8 +259,8 @@ export default function AdminFacultyPage() {
               </div>
 
               <div>
-                <label htmlFor="f-user" className="mb-2 block text-sm font-semibold text-slate-700">Linked login account (Panel / Adviser)</label>
-                <select id="f-user" value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} className={inputClass}>
+                <label htmlFor="f-user" className="rk-label">Linked login account (Panel / Adviser)</label>
+                <select id="f-user" value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} className="rk-input">
                   <option value="">— Not linked —</option>
                   {users.map((u: any) => {
                     const id = String(u.userID);
@@ -274,17 +279,17 @@ export default function AdminFacultyPage() {
                   })}
                 </select>
                 {form.user && linkedUser && !(linkedUser.is_faculty || linkedUser.is_staff || linkedUser.is_superuser) && (
-                  <p className="mt-2 text-xs font-medium text-amber-700">This user is not a Panel / Adviser account. Change the role to <b>Panel / Adviser</b> in Accounts &amp; Privileged Access so assignment-based adviser/panelist/chair access works.</p>
+                  <p className="rk-hint font-medium text-[#7c4a08]">This user is not a Panel / Adviser account. Change the role to <strong>Panel / Adviser</strong> in Accounts &amp; Privileged Access so assignment-based adviser / panelist / chair access works.</p>
                 )}
                 {form.user && linkedUser && (linkedUser.is_faculty || linkedUser.is_staff || linkedUser.is_superuser) && (
-                  <p className="mt-2 text-xs font-medium text-emerald-700">This account can receive assignments. Normal adviser/panelist/chair workflows should use a <b>Panel / Adviser</b> account.</p>
+                  <p className="rk-hint font-medium text-[#0c5c3f]">This account can receive assignments. Normal adviser / panelist / chair workflows should use a <strong>Panel / Adviser</strong> account.</p>
                 )}
               </div>
 
-              <div className="flex justify-end gap-3 border-t border-slate-100 pt-5">
-                <button type="button" onClick={() => setOpen(false)} disabled={busy} className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
-                <button type="submit" disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-[#D9AC48] px-6 py-3 text-sm font-bold text-[#142F63] hover:bg-amber-300 disabled:opacity-60">
-                  <FiSave size={17} /> {busy ? 'Saving…' : 'Save'}
+              <div className="flex flex-wrap justify-end gap-2 border-t border-brandBorder pt-5">
+                <button type="button" onClick={() => setOpen(false)} disabled={busy} className="rk-btn-secondary disabled:opacity-50">Cancel</button>
+                <button type="submit" disabled={busy} className="rk-btn-amber disabled:opacity-60">
+                  {busy ? <><Spinner sm /> Saving…</> : <><Save size={16} aria-hidden /> Save record</>}
                 </button>
               </div>
             </form>
@@ -292,14 +297,21 @@ export default function AdminFacultyPage() {
         </div>
       )}
 
-      {busy && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 backdrop-blur-sm">
-          <div className="flex flex-col items-center gap-4 rounded-2xl bg-white px-10 py-8 shadow-xl">
-            <Spinner />
-            <p className="text-sm font-bold text-[#142F63]">Processing…</p>
-          </div>
-        </div>
-      )}
-    </div>
+      <ConfirmationModal
+        open={Boolean(pendingDelete)}
+        title="Delete this adviser / panel record?"
+        message={(
+          <>
+            <strong className="text-ink">{pendingDelete?.name}</strong> will be removed from adviser and panel
+            selection. This does not delete the linked login account.
+          </>
+        )}
+        confirmLabel="Yes, delete record"
+        danger
+        busy={deleting}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => void onDelete()}
+      />
+    </DashboardShell>
   );
 }

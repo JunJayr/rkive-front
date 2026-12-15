@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { FiBell, FiCheck } from 'react-icons/fi';
+import { Bell, Check, RefreshCw } from 'lucide-react';
 
 import { ActionSpinner, EmptyState, Notice } from '@/components/common/Feedback';
 import {
@@ -30,66 +30,64 @@ export default function NotificationsList({ limit = 8 }: { limit?: number }) {
   };
 
   return (
-    <section aria-label="Notifications" className="rk-card p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-base font-bold text-brandNavy">
-          <FiBell /> Notifications
+    <section aria-label="Notifications" className="rk-card">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brandBorder px-5 py-4 sm:px-6">
+        <h3 className="flex items-center gap-2 font-sans text-[15px] font-bold text-ink">
+          <Bell size={16} className="text-brandNavy" aria-hidden /> Notifications
           {unread > 0 ? (
-            <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-700">{unread} unread</span>
+            <span className="rounded-md bg-danger/10 px-1.5 py-0.5 text-[11px] font-bold text-[#9c2b2b]">{unread} unread</span>
           ) : null}
         </h3>
-        <button type="button" onClick={() => void refetch()} className="text-xs font-bold text-[#142F63] hover:underline">
-          Refresh
+        <button type="button" onClick={() => void refetch()} className="rk-link inline-flex items-center gap-1.5 !text-xs">
+          <RefreshCw size={12} aria-hidden /> Refresh
         </button>
       </div>
 
-      {isLoading ? (
-        <div className="mt-4"><ActionSpinner label="Loading notifications" /></div>
-      ) : isError ? (
-        <div className="mt-4">
+      <div className="px-5 py-4 sm:px-6">
+        {isLoading ? (
+          <ActionSpinner label="Loading notifications" />
+        ) : isError ? (
           <Notice tone="error" title="Notifications could not be loaded." message={workflowErrorText(error)} onRetry={() => void refetch()} />
-        </div>
-      ) : visible.length === 0 ? (
-        <div className="mt-4">
+        ) : visible.length === 0 ? (
           <EmptyState title="No notifications" description="Registration decisions, panel invitations, endorsements, recommendations, Dean decisions, and schedule changes will appear here." />
-        </div>
-      ) : (
-        <ul className="mt-4 space-y-2">
-          {visible.map((notification) => (
-            <li
-              key={notification.notification_id}
-              className={`flex items-start justify-between gap-3 rounded-xl border p-3 ${notification.is_read ? 'border-slate-100 bg-brandSurface' : 'border-blue-100 bg-blue-50/60'}`}
-            >
-              <button
-                type="button"
-                onClick={() => void open(notification.notification_id, notification.link, notification.is_read)}
-                className="min-w-0 flex-1 text-left"
+        ) : (
+          <ul className="divide-y divide-brandBorder/70">
+            {visible.map((notification) => (
+              <li
+                key={notification.notification_id}
+                className={`relative flex items-start justify-between gap-3 py-3.5 pl-3 ${!notification.is_read ? 'before:absolute before:left-0 before:top-3.5 before:h-[calc(100%-1.75rem)] before:w-[3px] before:rounded-full before:bg-brandGold' : ''}`}
               >
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold text-ink">{notification.title}</span>
-                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500 ring-1 ring-slate-200">
-                    {notification.category.replace(/_/g, ' ')}
-                  </span>
-                  {!notification.is_read ? <span className="text-[11px] font-bold text-blue-700">New</span> : null}
-                </span>
-                {notification.message ? <span className="mt-1 block text-xs leading-5 text-mutedSlate">{notification.message}</span> : null}
-                <span className="mt-1 block text-[11px] text-slate-400">{formatDateTime(notification.created_at)}</span>
-              </button>
-              {!notification.is_read && (
                 <button
                   type="button"
-                  disabled={marking}
-                  onClick={() => void open(notification.notification_id, '', false)}
-                  aria-label={`Mark “${notification.title}” as read`}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  onClick={() => void open(notification.notification_id, notification.link, notification.is_read)}
+                  className="min-w-0 flex-1 text-left"
                 >
-                  <FiCheck size={13} /> Read
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-ink">{notification.title}</span>
+                    <span className="rounded-md bg-brandSurface px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-mutedSlate ring-1 ring-brandBorder">
+                      {notification.category.replace(/_/g, ' ')}
+                    </span>
+                    {!notification.is_read ? <span className="text-[11px] font-bold text-brandNavy">New</span> : null}
+                  </span>
+                  {notification.message ? <span className="mt-1 block text-xs leading-5 text-mutedSlate">{notification.message}</span> : null}
+                  <span className="mt-1 block text-[11px] text-mutedSlate/70">{formatDateTime(notification.created_at)}</span>
                 </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+                {!notification.is_read && (
+                  <button
+                    type="button"
+                    disabled={marking}
+                    onClick={() => void open(notification.notification_id, '', false)}
+                    aria-label={`Mark “${notification.title}” as read`}
+                    className="rk-btn-secondary rk-btn-sm shrink-0 gap-1.5 disabled:opacity-50"
+                  >
+                    <Check size={13} aria-hidden /> Read
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }

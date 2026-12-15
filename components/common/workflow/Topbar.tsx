@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Bell, ChevronDown, LayoutDashboard, LogOut, Search } from 'lucide-react';
@@ -15,8 +15,9 @@ import {
 import { logout as setLogout } from '@/redux/features/authSlice';
 
 /**
- * Shared dashboard topbar (visual reference): repository search, notification
- * bell with live unread count, and the signed-in user's profile menu.
+ * Shared dashboard topbar: repository search, notification bell with live
+ * unread count, and the signed-in user's profile menu. Sticky on desktop;
+ * on mobile the sidebar's fixed brand bar provides navigation instead.
  * Every control is functional: search navigates to /user/search?q=…, the
  * bell links to the role's notifications section, and the menu links to the
  * role dashboard or signs out.
@@ -36,6 +37,23 @@ export default function Topbar({
   const [query, setQuery] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    const onClick = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onClick);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onClick);
+    };
+  }, [menuOpen]);
 
   const unread = notifications.filter((n) => !n.is_read).length;
   const fullName = `${user?.first_name ?? ''} ${user?.last_name ?? ''}`.trim() || user?.email || 'RKIVE user';
@@ -69,23 +87,23 @@ export default function Topbar({
   };
 
   return (
-    <div className="mb-5 flex items-center gap-2 sm:gap-3">
+    <div className="z-30 mb-6 flex items-center gap-2 sm:gap-3 md:sticky md:top-0 md:-mx-2 md:bg-brandSurface/90 md:px-2 md:py-3 md:backdrop-blur">
       <form onSubmit={submitSearch} className="relative hidden min-w-0 flex-1 sm:block sm:max-w-md" role="search">
-        <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mutedSlate" aria-hidden="true" />
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search in RKIVE…"
+          placeholder="Search the research repository…"
           aria-label="Search the research repository"
-          className="w-full rounded-full border border-brandBorder bg-white py-2.5 pl-10 pr-4 text-sm text-ink shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15"
+          className="rk-input !rounded-lg !pl-9 shadow-rk"
         />
       </form>
 
       <Link
         href="/user/search"
         aria-label="Search the research repository"
-        className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-brandBorder bg-white text-brandNavy shadow-sm transition hover:bg-brandNavy-50 sm:hidden"
+        className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-brandBorder bg-white text-brandNavy shadow-rk transition hover:bg-brandNavy-50 sm:hidden"
       >
         <Search size={18} />
       </Link>
@@ -94,56 +112,53 @@ export default function Topbar({
         <Link
           href={notificationsHref}
           aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}
-          className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-brandBorder bg-white text-brandNavy shadow-sm transition hover:bg-brandNavy-50"
+          className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg border border-brandBorder bg-white text-brandNavy shadow-rk transition hover:bg-brandNavy-50"
         >
           <Bell size={18} />
           {unread > 0 ? (
-            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
+            <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
               {unread > 9 ? '9+' : unread}
             </span>
           ) : null}
         </Link>
 
-        <div className="relative">
+        <div className="relative" ref={menuRef}>
           <button
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
             aria-expanded={menuOpen}
             aria-haspopup="menu"
-            className="inline-flex items-center gap-2 rounded-full border border-brandBorder bg-white py-1.5 pl-1.5 pr-2.5 shadow-sm transition hover:bg-brandNavy-50 sm:pr-3"
+            className="inline-flex items-center gap-2 rounded-lg border border-brandBorder bg-white py-1.5 pl-1.5 pr-2.5 shadow-rk transition hover:bg-brandNavy-50 sm:pr-3"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brandNavy text-xs font-bold text-white" aria-hidden="true">
+            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-brandNavy text-[11px] font-bold text-white" aria-hidden="true">
               {initials}
             </span>
-            <span className="hidden max-w-32 truncate text-sm font-semibold text-ink md:block">{fullName}</span>
-            <ChevronDown size={15} className="text-slate-400" aria-hidden="true" />
+            <span className="hidden max-w-36 truncate text-sm font-semibold text-ink md:block">{fullName}</span>
+            <ChevronDown size={15} className="text-mutedSlate" aria-hidden="true" />
           </button>
 
           {menuOpen && (
-            <>
-              <button type="button" aria-label="Close profile menu" className="fixed inset-0 z-30 cursor-default" onClick={() => setMenuOpen(false)} />
-              <div role="menu" className="absolute right-0 z-40 mt-2 w-60 overflow-hidden rounded-2xl border border-brandBorder bg-white shadow-xl">
-                <div className="border-b border-brandBorder px-4 py-3">
-                  <p className="truncate text-sm font-bold text-ink">{fullName}</p>
-                  {user?.email ? <p className="truncate text-xs text-mutedSlate">{user.email}</p> : null}
-                </div>
-                <Link href={dashboardHref} role="menuitem" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-brandSurface">
-                  <LayoutDashboard size={16} className="text-brandNavy" /> My dashboard
-                </Link>
-                <Link href={notificationsHref} role="menuitem" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-brandSurface">
-                  <Bell size={16} className="text-brandNavy" /> Notifications{unread ? ` (${unread} unread)` : ''}
-                </Link>
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={loggingOut}
-                  onClick={() => void handleLogout()}
-                  className="flex w-full items-center gap-2.5 border-t border-brandBorder px-4 py-2.5 text-left text-sm font-semibold text-danger transition hover:bg-rose-50 disabled:opacity-50"
-                >
-                  <LogOut size={16} /> {loggingOut ? 'Signing out…' : 'Sign out'}
-                </button>
+            <div role="menu" className="absolute right-0 z-40 mt-2 w-60 overflow-hidden rounded-xl border border-brandBorder bg-white shadow-rk-lg">
+              <div className="border-b border-brandBorder px-4 py-3">
+                <p className="truncate text-sm font-bold text-ink">{fullName}</p>
+                {user?.email ? <p className="truncate text-xs text-mutedSlate">{user.email}</p> : null}
               </div>
-            </>
+              <Link href={dashboardHref} role="menuitem" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-brandSurface">
+                <LayoutDashboard size={16} className="text-brandNavy" /> My dashboard
+              </Link>
+              <Link href={notificationsHref} role="menuitem" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-brandSurface">
+                <Bell size={16} className="text-brandNavy" /> Notifications{unread ? ` (${unread} unread)` : ''}
+              </Link>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={loggingOut}
+                onClick={() => void handleLogout()}
+                className="flex w-full items-center gap-2.5 border-t border-brandBorder px-4 py-2.5 text-left text-sm font-semibold text-danger transition hover:bg-rose-50 disabled:opacity-50"
+              >
+                <LogOut size={16} /> {loggingOut ? 'Signing out…' : 'Sign out'}
+              </button>
+            </div>
           )}
         </div>
       </div>

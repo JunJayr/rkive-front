@@ -2,10 +2,13 @@
 
 import { useState, type FormEvent } from 'react';
 import { toast } from 'react-toastify';
-import { FiSave, FiSettings, FiFileText } from 'react-icons/fi';
+import { FileText, Save, Settings as SettingsIcon } from 'lucide-react';
 
 import Sidebar from '@/components/common/admin/Sidebar';
-import Footer from '@/components/common/Footer';
+import { EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
+import DashboardHeader from '@/components/common/workflow/DashboardHeader';
+import DashboardShell from '@/components/common/workflow/DashboardShell';
+import Panel from '@/components/common/workflow/Panel';
 import Spinner from '@/components/common/Spinner';
 import {
   useGetSystemSettingsQuery,
@@ -58,104 +61,132 @@ export default function AdminSettingsPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F4F6FA] text-slate-800">
-      <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <main className="flex-1 px-5 pb-12 pt-24 sm:px-8 md:pt-10 lg:px-10">
-          <div className="mx-auto w-full max-w-5xl">
-            <header className="mb-8">
-              <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-amber-600">RKIVE / Research Administration</p>
-              <h1 className="text-3xl font-extrabold tracking-tight text-[#142F63]">Settings &amp; Official Templates</h1>
-              <p className="mt-3 max-w-3xl text-sm text-slate-500">Manage shared form numbers, revision codes and the official Word templates used for defense applications.</p>
-            </header>
+    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin" maxWidth="max-w-5xl">
+      <DashboardHeader
+        eyebrow="Research administration"
+        title="Settings & Official Templates"
+        subtitle="Manage shared form numbers, revision codes and the official Word templates used for defense applications."
+      />
 
-            {error && <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+      {error && (
+        <div className="mb-6">
+          <Notice tone="error" title="Action needed" message={error} />
+        </div>
+      )}
 
-            {isLoading && (
-              <div className="mb-6 flex min-h-40 items-center justify-center rounded-3xl border border-slate-200 bg-white"><Spinner /></div>
-            )}
+      {isLoading ? (
+        <div className="mb-6 space-y-3" role="status" aria-label="Loading settings">
+          <div className="rk-skeleton h-48 w-full" />
+          <div className="rk-skeleton h-48 w-full" />
+        </div>
+      ) : null}
 
-            <section className="mb-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="flex items-center gap-2 text-lg font-bold text-[#142F63]"><FiSettings /> Shared settings</h2>
-              <p className="mt-1 text-xs text-slate-500">Values are available to the whole RKIVE workflow.</p>
-              <form onSubmit={saveSettings} className="mt-4 grid gap-4 sm:grid-cols-2">
-                {Object.entries(currentSettings).map(([key, value]) => (
-                  <label key={key} className="block">
-                    <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">{key.replace(/_/g, ' ')}</span>
-                    <input
-                      value={value}
-                      onChange={(e) => setSettingsDraft({ ...currentSettings, [key]: e.target.value })}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#142F63]"
-                    />
-                  </label>
-                ))}
-                {!Object.keys(currentSettings).length && <p className="text-sm text-slate-500">No shared settings have been configured yet.</p>}
-                <div className="sm:col-span-2">
-                  <label className="block">
-                    <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Add or update a setting</span>
-                    <div className="flex flex-wrap gap-2">
-                      <input id="new-setting-key" placeholder="setting_key" className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                      <input id="new-setting-value" placeholder="value" className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-                      <button type="button" onClick={() => {
-                        const keyInput = document.getElementById('new-setting-key') as HTMLInputElement | null;
-                        const valueInput = document.getElementById('new-setting-value') as HTMLInputElement | null;
-                        const key = keyInput?.value.trim();
-                        if (!key) return;
-                        setSettingsDraft({ ...currentSettings, [key]: valueInput?.value || '' });
-                        if (keyInput) keyInput.value = '';
-                        if (valueInput) valueInput.value = '';
-                      }} className="rounded-xl border border-[#142F63] px-4 py-2 text-xs font-bold text-[#142F63]">Add</button>
-                    </div>
-                  </label>
+      <Panel
+        title={
+          <span className="flex items-center gap-2">
+            <SettingsIcon size={16} className="text-brandNavy" aria-hidden /> Shared settings
+          </span>
+        }
+        description="Values are available to the whole RKIVE workflow."
+        className="mb-6"
+      >
+        <form onSubmit={saveSettings} className="grid gap-4 sm:grid-cols-2">
+          {Object.entries(currentSettings).map(([key, value]) => (
+            <div key={key}>
+              <label htmlFor={`setting-${key}`} className="rk-label capitalize">{key.replace(/_/g, ' ')}</label>
+              <input
+                id={`setting-${key}`}
+                value={value}
+                onChange={(e) => setSettingsDraft({ ...currentSettings, [key]: e.target.value })}
+                className="rk-input"
+              />
+            </div>
+          ))}
+          {!Object.keys(currentSettings).length && (
+            <p className="text-sm text-mutedSlate sm:col-span-2">No shared settings have been configured yet.</p>
+          )}
+          <div className="sm:col-span-2">
+            <span className="rk-label" id="new-setting-label">Add or update a setting</span>
+            <div className="flex flex-wrap gap-2" role="group" aria-labelledby="new-setting-label">
+              <input id="new-setting-key" placeholder="setting_key" aria-label="New setting key" className="rk-input min-w-40 flex-1" />
+              <input id="new-setting-value" placeholder="value" aria-label="New setting value" className="rk-input min-w-40 flex-1" />
+              <button type="button" onClick={() => {
+                const keyInput = document.getElementById('new-setting-key') as HTMLInputElement | null;
+                const valueInput = document.getElementById('new-setting-value') as HTMLInputElement | null;
+                const key = keyInput?.value.trim();
+                if (!key) return;
+                setSettingsDraft({ ...currentSettings, [key]: valueInput?.value || '' });
+                if (keyInput) keyInput.value = '';
+                if (valueInput) valueInput.value = '';
+              }} className="rk-btn-secondary">Add</button>
+            </div>
+          </div>
+          <div className="sm:col-span-2">
+            <button type="submit" disabled={savingSettings} className="rk-btn-primary disabled:opacity-50">
+              {savingSettings ? <Spinner sm /> : <><Save size={16} aria-hidden /> Save settings</>}
+            </button>
+          </div>
+        </form>
+      </Panel>
+
+      <Panel
+        title={
+          <span className="flex items-center gap-2">
+            <FileText size={16} className="text-brandNavy" aria-hidden /> Official document templates
+          </span>
+        }
+        description="Revision metadata and the DOCX file used to generate official defense forms."
+      >
+        <div className="space-y-4">
+          {(templates || []).map((template) => {
+            const draft = templateDrafts[template.code] || {
+              revision: template.revision,
+              form_number: template.form_number,
+              effective_date: template.effective_date || '',
+              file: null,
+            };
+            return (
+              <div key={template.code} className="rounded-xl border border-brandBorder p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-sans text-sm font-bold text-ink">{template.name}</h3>
+                    <p className="mt-0.5 text-xs text-mutedSlate">
+                      <span className="rk-id">{template.code}</span> · currently {template.form_number || '—'} rev {template.revision || '—'}
+                    </p>
+                  </div>
+                  <StatusBadge status={template.is_active ? 'active' : 'inactive'} />
                 </div>
-                <div className="sm:col-span-2">
-                  <button type="submit" disabled={savingSettings} className="inline-flex items-center gap-2 rounded-xl bg-[#142F63] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50">
-                    <FiSave size={16} /> {savingSettings ? 'Saving…' : 'Save settings'}
+                <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label htmlFor={`tpl-form-${template.code}`} className="rk-label">Form number</label>
+                    <input id={`tpl-form-${template.code}`} value={draft.form_number} onChange={(e) => setTemplateDrafts((prev) => ({ ...prev, [template.code]: { ...draft, form_number: e.target.value } }))} placeholder="Form number" className="rk-input" />
+                  </div>
+                  <div>
+                    <label htmlFor={`tpl-rev-${template.code}`} className="rk-label">Revision</label>
+                    <input id={`tpl-rev-${template.code}`} value={draft.revision} onChange={(e) => setTemplateDrafts((prev) => ({ ...prev, [template.code]: { ...draft, revision: e.target.value } }))} placeholder="Revision" className="rk-input" />
+                  </div>
+                  <div>
+                    <label htmlFor={`tpl-date-${template.code}`} className="rk-label">Effective date</label>
+                    <input id={`tpl-date-${template.code}`} type="date" value={draft.effective_date} onChange={(e) => setTemplateDrafts((prev) => ({ ...prev, [template.code]: { ...draft, effective_date: e.target.value } }))} className="rk-input" />
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <div className="min-w-56 flex-1">
+                    <label htmlFor={`tpl-file-${template.code}`} className="rk-label">Template file (.docx)</label>
+                    <input id={`tpl-file-${template.code}`} type="file" accept=".docx" onChange={(e) => setTemplateDrafts((prev) => ({ ...prev, [template.code]: { ...draft, file: e.target.files?.[0] ?? null } }))} className="rk-file-input" />
+                  </div>
+                  <button type="button" onClick={() => void saveTemplate(template.code)} disabled={savingTemplate} className="rk-btn-primary rk-btn-sm self-end disabled:opacity-50">
+                    {savingTemplate ? 'Saving…' : 'Save template'}
                   </button>
                 </div>
-              </form>
-            </section>
-
-            <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="flex items-center gap-2 text-lg font-bold text-[#142F63]"><FiFileText /> Official document templates</h2>
-              <div className="mt-4 space-y-4">
-                {(templates || []).map((template) => {
-                  const draft = templateDrafts[template.code] || {
-                    revision: template.revision,
-                    form_number: template.form_number,
-                    effective_date: template.effective_date || '',
-                    file: null,
-                  };
-                  return (
-                    <div key={template.code} className="rounded-2xl border border-slate-200 p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <h3 className="text-sm font-bold text-slate-800">{template.name}</h3>
-                          <p className="text-xs text-slate-500">{template.code} · currently {template.form_number || '—'} rev {template.revision || '—'}</p>
-                        </div>
-                        <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${template.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
-                          {template.is_active ? 'active' : 'inactive'}
-                        </span>
-                      </div>
-                      <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                        <input value={draft.form_number} onChange={(e) => setTemplateDrafts((prev) => ({ ...prev, [template.code]: { ...draft, form_number: e.target.value } }))} placeholder="Form number" className="rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-                        <input value={draft.revision} onChange={(e) => setTemplateDrafts((prev) => ({ ...prev, [template.code]: { ...draft, revision: e.target.value } }))} placeholder="Revision" className="rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-                        <input type="date" value={draft.effective_date} onChange={(e) => setTemplateDrafts((prev) => ({ ...prev, [template.code]: { ...draft, effective_date: e.target.value } }))} className="rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-                      </div>
-                      <div className="mt-3 flex flex-wrap items-center gap-3">
-                        <input type="file" accept=".docx" onChange={(e) => setTemplateDrafts((prev) => ({ ...prev, [template.code]: { ...draft, file: e.target.files?.[0] ?? null } }))} className="text-xs text-slate-600" />
-                        <button type="button" onClick={() => void saveTemplate(template.code)} disabled={savingTemplate} className="rounded-lg bg-[#142F63] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">Save template</button>
-                      </div>
-                    </div>
-                  );
-                })}
-                {!templates?.length && <p className="text-sm text-slate-500">No official templates have been configured.</p>}
               </div>
-            </section>
-          </div>
-        </main>
-        <Footer />
-      </div>
-    </div>
+            );
+          })}
+          {!templates?.length && !isLoading && (
+            <EmptyState title="No official templates configured" description="Official document templates will appear here once they are configured." />
+          )}
+        </div>
+      </Panel>
+    </DashboardShell>
   );
 }

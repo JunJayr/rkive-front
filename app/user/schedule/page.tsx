@@ -2,15 +2,15 @@
 
 import { useMemo } from 'react';
 import Link from 'next/link';
-import { FiArrowLeft } from 'react-icons/fi';
+import { ArrowLeft } from 'lucide-react';
 
-import Footer from '@/components/common/Footer';
 import Sidebar from '@/components/common/Sidebar';
 import { ActionSpinner, Notice } from '@/components/common/Feedback';
 import ScheduleCalendar from '@/components/common/workflow/ScheduleCalendar';
+import DashboardHeader from '@/components/common/workflow/DashboardHeader';
+import DashboardShell from '@/components/common/workflow/DashboardShell';
 import { workflowErrorText } from '@/components/common/workflow/errors';
 import Layout from '@/components/utils/Layout';
-import Topbar from '@/components/common/workflow/Topbar';
 import {
   useGetApplicationsQuery,
   type DefenseSchedule,
@@ -31,35 +31,23 @@ export default function StudentSchedulePage() {
 
   return (
     <Layout>
-      <div className="flex min-h-screen bg-[#F4F6FA]">
-        <Sidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <main className="flex-1 px-5 pb-12 pt-24 sm:px-8 md:pt-10 lg:px-12">
-            <div className="mx-auto w-full max-w-5xl space-y-6">
-              <Topbar notificationsHref="/user#notifications" dashboardHref="/user" />
-              <header>
-                <Link href="/user/defense-application" className="mb-3 inline-flex items-center gap-1 text-xs font-semibold text-[#142F63] hover:underline">
-                  <FiArrowLeft size={14} /> Defense applications
-                </Link>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-600">RKIVE / Schedule</p>
-                <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#142F63]">Defense Schedule Calendar</h1>
-                <p className="mt-2 max-w-2xl text-sm leading-7 text-slate-500">
-                  Proposed and confirmed defense schedules for your research group.
-                </p>
-              </header>
-
-              {isLoading ? (
-                <ActionSpinner label="Loading schedules" />
-              ) : isError ? (
-                <Notice tone="error" title="Schedules could not be loaded." message={workflowErrorText(error)} onRetry={() => void refetch()} />
-              ) : (
-                <ScheduleCalendar schedules={schedules} title="Your defense schedules" />
-              )}
-            </div>
-          </main>
-          <Footer />
-        </div>
-      </div>
+      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user#notifications" dashboardHref="/user" maxWidth="max-w-5xl">
+        <Link href="/user/defense-application" className="rk-link mb-4 inline-flex items-center gap-1.5 !text-xs">
+          <ArrowLeft size={13} aria-hidden /> Defense applications
+        </Link>
+        <DashboardHeader
+          eyebrow="Schedule"
+          title="Defense Schedule Calendar"
+          subtitle="Proposed and confirmed defense schedules for your research group."
+        />
+        {isLoading ? (
+          <ActionSpinner label="Loading schedules" />
+        ) : isError ? (
+          <Notice tone="error" title="Schedules could not be loaded." message={workflowErrorText(error)} onRetry={() => void refetch()} />
+        ) : (
+          <ScheduleCalendar schedules={schedules} title="Your defense schedules" />
+        )}
+      </DashboardShell>
     </Layout>
   );
 }

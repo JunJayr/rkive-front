@@ -12,10 +12,11 @@ import {
   type RegistrationDecision,
 } from '@/redux/features/authApiSlice';
 import { formatDateTime, workflowErrorText, workflowInputClass } from './errors';
+import StageStepper, { type StageStep } from './StageStepper';
 
 type NoticeState = { tone: 'success' | 'error'; text: string } | null;
 
-const labelClass = 'mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500';
+const labelClass = 'rk-label';
 
 export const NOMINATION_STAGE_LABELS: Array<{ status: string; label: string }> = [
   { status: 'submitted', label: '1 · Student submitted' },
@@ -27,30 +28,37 @@ export const NOMINATION_STAGE_LABELS: Array<{ status: string; label: string }> =
 export function NominationStageTracker({ nomination }: { nomination: PanelNomination }) {
   const order = ['draft', 'submitted', 'pending', 'adviser_approved', 'panel_invited', 'approved'];
   const currentRank = order.indexOf(nomination.status);
+  const declined = nomination.panel_invitations?.some((i) => i.response === 'declined');
+  const steps: StageStep[] = NOMINATION_STAGE_LABELS.map((stage) => {
+    const rank = order.indexOf(stage.status);
+    const state: StageStep['state'] = nomination.status === 'approved' || currentRank > rank
+      ? 'done'
+      : currentRank === rank
+        ? 'current'
+        : 'upcoming';
+    return {
+      key: stage.status,
+      label: stage.label,
+      state,
+      statusLabel:
+        stage.status === 'panel_invited' && declined
+          ? 'Replacement required'
+          : state === 'done'
+            ? 'Complete'
+            : state === 'current'
+              ? 'In progress'
+              : undefined,
+    };
+  });
   return (
-    <ol className="grid gap-2 sm:grid-cols-4" aria-label="Panel nomination progress">
-      {NOMINATION_STAGE_LABELS.map((stage, index) => {
-        const rank = order.indexOf(stage.status);
-        const done = currentRank > rank || nomination.status === stage.status;
-        const declined = nomination.panel_invitations?.some((i) => i.response === 'declined');
-        return (
-          <li
-            key={stage.status}
-            className={`rounded-xl border px-3 py-2.5 text-xs font-semibold ${
-              nomination.status === stage.status
-                ? 'border-blue-200 bg-blue-50 text-blue-900'
-                : done
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                  : 'border-slate-200 bg-slate-50 text-slate-500'
-            }`}
-          >
-            {stage.label}
-            {stage.status === 'panel_invited' && declined ? ' — a panelist declined; replacement required' : ''}
-            {index < 3 ? <span className="sr-only"> then</span> : null}
-          </li>
-        );
-      })}
-    </ol>
+    <div className="rounded-xl border border-brandBorder bg-white px-4 py-3.5">
+      <StageStepper steps={steps} ariaLabel="Panel nomination progress" />
+      {declined && (
+        <p className="mt-2 text-center text-[11px] font-semibold text-[#9c2b2b]">
+          A panelist declined — a replacement is required before final approval.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -61,12 +69,12 @@ function InvitationList({ nomination }: { nomination: PanelNomination }) {
   return (
     <ul className="space-y-1.5">
       {nomination.panel_invitations.map((member) => (
-        <li key={member.assignment_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-xs ring-1 ring-slate-100">
-          <span className="text-slate-700">
-            <span className="font-semibold">{member.name || 'Unknown panelist'}</span>
-            <span className="text-slate-400"> · {member.position_label}</span>
-            {member.response_reason ? <span className="block text-rose-700">Reason: {member.response_reason}</span> : null}
-            {member.responded_at ? <span className="block text-slate-400">{formatDateTime(member.responded_at)}</span> : null}
+        <li key={member.assignment_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-xs ring-1 ring-brandBorder">
+          <span className="text-mutedSlate">
+            <span className="font-semibold text-ink">{member.name || 'Unknown panelist'}</span>
+            <span className="text-mutedSlate/70"> · {member.position_label}</span>
+            {member.response_reason ? <span className="block text-[#9c2b2b]">Reason: {member.response_reason}</span> : null}
+            {member.responded_at ? <span className="block text-mutedSlate/70">{formatDateTime(member.responded_at)}</span> : null}
           </span>
           <StatusBadge status={member.response} />
         </li>
@@ -84,9 +92,9 @@ function ReviewControls({
 }) {
   return (
     <div className="flex flex-wrap gap-2">
-      <button type="button" disabled={busy} onClick={() => onDecide('approved')} className="rk-button-primary disabled:opacity-50">Approve</button>
-      <button type="button" disabled={busy} onClick={() => onDecide('revision_required')} className="rk-button-secondary disabled:opacity-50">Request revision</button>
-      <button type="button" disabled={busy} onClick={() => onDecide('rejected')} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50">Reject</button>
+      <button type="button" disabled={busy} onClick={() => onDecide('approved')} className="rk-btn-success rk-btn-sm disabled:opacity-50">Approve</button>
+      <button type="button" disabled={busy} onClick={() => onDecide('revision_required')} className="rk-btn-amber rk-btn-sm disabled:opacity-50">Request revision</button>
+      <button type="button" disabled={busy} onClick={() => onDecide('rejected')} className="rk-btn-danger-outline rk-btn-sm disabled:opacity-50">Reject</button>
     </div>
   );
 }
@@ -120,7 +128,7 @@ export function AdviserNominationReviews() {
   return (
     <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Adviser nomination reviews">
       <div>
-        <h3 className="flex items-center gap-2 text-base font-bold text-brandNavy"><FiUserCheckIcon /> Nominations awaiting Adviser review</h3>
+        <h3 className="flex items-center gap-2 font-sans text-base font-bold text-ink"><FiUserCheckIcon aria-hidden /> Nominations awaiting Adviser review</h3>
         <p className="mt-1 text-xs leading-5 text-mutedSlate">
           Step 2 of the nomination sequence. Approving sends panel invitations (step 3); the
           Department Head gives final approval (step 4) after panelists respond.
@@ -131,7 +139,7 @@ export function AdviserNominationReviews() {
       ) : (
         <ul className="space-y-3">
           {pending.map((nomination) => (
-            <li key={nomination.nomination_id} className="rounded-2xl border border-slate-200 bg-brandSurface p-4">
+            <li key={nomination.nomination_id} className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="text-sm font-bold text-ink">{nomination.research_title || 'Untitled research'}</p>
@@ -143,7 +151,7 @@ export function AdviserNominationReviews() {
               </div>
               <div className="mt-3"><NominationStageTracker nomination={nomination} /></div>
               {!!nomination.faculty_roster?.length && (
-                <p className="mt-2 text-xs text-slate-600">
+                <p className="mt-2 text-xs text-mutedSlate">
                   Nominated roster: {nomination.faculty_roster.map((m) => `${m.name} (${m.label || m.role})`).join('; ')}
                 </p>
               )}
@@ -201,7 +209,7 @@ export function DepartmentHeadNominationReviews() {
   return (
     <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Department Head nomination reviews">
       <div>
-        <h3 className="flex items-center gap-2 text-base font-bold text-brandNavy"><FiUsers /> Panel nominations — Department Head final approval</h3>
+        <h3 className="flex items-center gap-2 font-sans text-base font-bold text-ink"><FiUsers aria-hidden /> Panel nominations — Department Head final approval</h3>
         <p className="mt-1 text-xs leading-5 text-mutedSlate">
           Final step: after Adviser approval and panel invitations. Final approval is only accepted
           by the backend once every invited panelist has accepted and no invitation was declined.
@@ -212,7 +220,7 @@ export function DepartmentHeadNominationReviews() {
       ) : (
         <ul className="space-y-3">
           {actionable.map((nomination) => (
-            <li key={nomination.nomination_id} className="rounded-2xl border border-slate-200 bg-brandSurface p-4">
+            <li key={nomination.nomination_id} className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="text-sm font-bold text-ink">{nomination.research_title || 'Untitled research'}</p>
@@ -225,7 +233,7 @@ export function DepartmentHeadNominationReviews() {
               </div>
               <div className="mt-3"><NominationStageTracker nomination={nomination} /></div>
               <div className="mt-3">
-                <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">Panel invitation responses</p>
+                <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-mutedSlate">Panel invitation responses</p>
                 <InvitationList nomination={nomination} />
               </div>
               <label htmlFor={`dh-nomination-${nomination.nomination_id}`} className={`${labelClass} mt-3`}>Comments (required to reject / request revision)</label>
@@ -244,9 +252,9 @@ export function DepartmentHeadNominationReviews() {
       )}
 
       {!!decided.length && (
-        <div className="border-t border-slate-100 pt-3">
+        <div className="border-t border-brandBorder pt-3">
           <p className="mb-2 text-xs font-bold uppercase tracking-wide text-mutedSlate">Recent Department Head decisions</p>
-          <ul className="space-y-1.5 text-xs text-slate-600">
+          <ul className="space-y-1.5 text-xs text-mutedSlate">
             {decided.slice(0, 6).map((n) => (
               <li key={n.nomination_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-brandSurface px-3 py-2">
                 <span>{n.research_title || 'Untitled'} · #{n.nomination_id}{n.department_head_approved_at ? ` · ${formatDateTime(n.department_head_approved_at)}` : ''}{n.decision_reason ? ` — ${n.decision_reason}` : ''}</span>

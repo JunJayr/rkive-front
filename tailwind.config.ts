@@ -88,6 +88,11 @@ export default {
         serif: ["var(--font-heading)", "Georgia", "Cambria", "serif"],
         mono: ["var(--font-geist-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
       },
+      boxShadow: {
+        rk: "0 1px 2px rgba(23, 43, 77, 0.05)",
+        "rk-md": "0 6px 20px -6px rgba(23, 43, 77, 0.14)",
+        "rk-lg": "0 16px 40px -12px rgba(23, 43, 77, 0.22)",
+      },
     },
   },
   plugins: [require("tailwindcss-animate")],

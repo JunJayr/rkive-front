@@ -1,21 +1,21 @@
 'use client';
 
 import { useEffect, useState, type ChangeEvent } from 'react';
-import {
-  FiAlertCircle,
-  FiCheck,
-  FiCheckCircle,
-  FiClipboard,
-  FiEdit3,
-  FiFileText,
-  FiX,
-} from 'react-icons/fi';
-
 import Link from 'next/link';
+import {
+  AlertTriangle,
+  BadgeCheck,
+  CalendarDays,
+  Check,
+  ClipboardCheck,
+  Mail,
+  PencilLine,
+  X,
+} from 'lucide-react';
 
 import PanelSidebar from '@/components/common/panel/Sidebar';
-import Footer from '@/components/common/Footer';
 import { AcademicReviewTools } from '@/components/common/academic/AcademicWorkflowTools';
+import { Notice, StatusBadge } from '@/components/common/Feedback';
 import NotificationsList from '@/components/common/workflow/NotificationsList';
 import { AdviserNominationReviews } from '@/components/common/workflow/NominationReviews';
 import {
@@ -25,8 +25,9 @@ import {
 import ScheduleCalendar from '@/components/common/workflow/ScheduleCalendar';
 import ConfirmationModal from '@/components/common/workflow/ConfirmationModal';
 import StatCard from '@/components/common/workflow/StatCard';
-import Topbar from '@/components/common/workflow/Topbar';
-import { BadgeCheck, CalendarClock, ClipboardCheck, Mail } from 'lucide-react';
+import DashboardHeader from '@/components/common/workflow/DashboardHeader';
+import DashboardShell from '@/components/common/workflow/DashboardShell';
+import Panel from '@/components/common/workflow/Panel';
 import { workflowErrorText } from '@/components/common/workflow/errors';
 import {
   useGetUserProfileQuery,
@@ -45,14 +46,6 @@ function errorText(error: unknown): string {
   return workflowErrorText(error);
 }
 
-function statusBadge(status?: string) {
-  const s = (status || 'pending').toLowerCase();
-  if (s === 'approved' || s === 'accepted' || s === 'confirmed') return 'bg-emerald-50 text-emerald-700 ring-emerald-200';
-  if (s === 'rejected' || s === 'declined') return 'bg-red-50 text-red-700 ring-red-200';
-  if (s === 'revision_required' || s === 'pending' || s === 'proposed') return 'bg-amber-50 text-amber-800 ring-amber-200';
-  return 'bg-slate-100 text-slate-700 ring-slate-200';
-}
-
 function InvitationCard({
   invitation,
   busy,
@@ -64,38 +57,38 @@ function InvitationCard({
 }) {
   const [reason, setReason] = useState('');
   return (
-    <li className="p-5 sm:p-6">
+    <li className="px-5 py-5 sm:px-6">
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset ${statusBadge(invitation.response)}`}>invitation pending</span>
-            <span className="text-xs font-medium text-slate-500">{invitation.position_label}</span>
-            <span className="text-xs font-medium text-slate-500">{invitation.application.department}</span>
+            <StatusBadge status="pending" label="Invitation pending" />
+            <span className="text-xs font-medium text-mutedSlate">{invitation.position_label}</span>
+            <span className="text-xs font-medium text-mutedSlate">{invitation.application.department}</span>
           </div>
-          <h3 className="mt-2 text-sm font-bold text-slate-900 sm:text-base">{invitation.application.research_title || 'Untitled research'}</h3>
-          <p className="mt-1 text-sm text-slate-600">Lead researcher: {invitation.application.lead_researcher || '—'}</p>
-          <p className="mt-1 text-xs text-slate-500">
-            {invitation.application.stage.replace('_', ' ')} · attempt {invitation.application.attempt} · {invitation.application.status}
+          <h3 className="mt-2 font-sans text-[15px] font-bold text-ink">{invitation.application.research_title || 'Untitled research'}</h3>
+          <p className="mt-1 text-sm text-mutedSlate">Lead researcher: {invitation.application.lead_researcher || '—'}</p>
+          <p className="mt-1 text-xs text-mutedSlate">
+            {invitation.application.stage.replace('_', ' ')} · attempt {invitation.application.attempt} · {invitation.application.status.replace(/_/g, ' ')}
           </p>
         </div>
         <div className="w-full shrink-0 xl:w-96">
-          <label htmlFor={`invite-reason-${invitation.assignment_id}`} className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
-            Reason (required to decline)
+          <label htmlFor={`invite-reason-${invitation.assignment_id}`} className="rk-label">
+            Reason <span className="font-normal text-mutedSlate">(required to decline)</span>
           </label>
           <textarea
             id={`invite-reason-${invitation.assignment_id}`}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             rows={2}
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#142F63] focus:ring-2 focus:ring-[#142F63]/15"
-            placeholder="Explain why you cannot serve on this panel..."
+            className="rk-textarea"
+            placeholder="Explain why you cannot serve on this panel…"
           />
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" disabled={busy} onClick={() => onRespond(invitation, true, '')} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60">
-              <FiCheck size={14} /> Accept
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            <button type="button" disabled={busy} onClick={() => onRespond(invitation, true, '')} className="rk-btn-success rk-btn-sm disabled:opacity-60">
+              <Check size={14} aria-hidden /> Accept invitation
             </button>
-            <button type="button" disabled={busy || !reason.trim()} onClick={() => onRespond(invitation, false, reason)} className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-60">
-              <FiX size={14} /> Decline
+            <button type="button" disabled={busy || !reason.trim()} onClick={() => onRespond(invitation, false, reason)} className="rk-btn-danger-outline rk-btn-sm disabled:opacity-60">
+              <X size={14} aria-hidden /> Decline
             </button>
           </div>
         </div>
@@ -146,37 +139,35 @@ function DecisionCard({
   };
 
   return (
-    <li className="p-5 sm:p-6">
+    <li className="px-5 py-5 sm:px-6">
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset ${statusBadge(application.status)}`}>
-              {application.status.replace('_', ' ')}
-            </span>
-            <span className="text-xs font-medium text-slate-500">{application.stage_label}</span>
-            <span className="text-xs font-medium text-slate-500">attempt {application.attempt}</span>
+            <StatusBadge status={application.status} />
+            <span className="text-xs font-medium text-mutedSlate">{application.stage_label}</span>
+            <span className="text-xs font-medium text-mutedSlate">attempt {application.attempt}</span>
           </div>
-          <h3 className="mt-2 text-sm font-bold text-slate-900 sm:text-base">{application.research_title || 'Untitled research'}</h3>
-          <p className="mt-1 text-sm text-slate-600">Lead researcher: {application.lead_researcher || '—'}</p>
+          <h3 className="mt-2 font-sans text-[15px] font-bold text-ink">{application.research_title || 'Untitled research'}</h3>
+          <p className="mt-1 text-sm text-mutedSlate">Lead researcher: {application.lead_researcher || '—'}</p>
           {!!application.decision_reason && (
-            <p className="mt-2 text-xs font-semibold text-rose-700">Decision reason: {application.decision_reason}</p>
+            <p className="mt-2 text-xs font-semibold text-[#9c2b2b]">Decision reason: {application.decision_reason}</p>
           )}
           {myApproval && (
-            <p className="mt-2 text-xs text-slate-600">
-              Your decision: <span className="font-bold">{myApproval.status.replace('_', ' ')}</span>
+            <p className="mt-2 text-xs text-mutedSlate">
+              Your decision: <span className="font-bold text-ink">{myApproval.status.replace('_', ' ')}</span>
               {myApproval.has_signature ? ' · signature attached' : ' · no signature attached'}
               {myApproval.reason ? ` · ${myApproval.reason}` : ''}
             </p>
           )}
           {!!application.approvals?.filter((a) => a.attempt === application.attempt && a.status !== 'pending').length && (
-            <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50 p-3">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Panel review history (this attempt)</p>
-              <ul className="mt-1.5 space-y-1 text-xs text-slate-600">
+            <div className="mt-3 rounded-lg border border-brandBorder bg-brandSurface/60 px-3.5 py-3">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-mutedSlate">Panel review history (this attempt)</p>
+              <ul className="mt-1.5 space-y-1 text-xs text-mutedSlate">
                 {application.approvals
                   .filter((a) => a.attempt === application.attempt && a.status !== 'pending')
                   .map((a) => (
                     <li key={a.approval_id}>
-                      <span className="font-semibold text-slate-800">{a.panelist}</span> — {a.status.replace('_', ' ')}
+                      <span className="font-semibold text-ink">{a.panelist}</span> — {a.status.replace('_', ' ')}
                       {a.decided_at ? ` · ${new Date(a.decided_at).toLocaleString()}` : ''}
                       {a.has_signature ? ' · signature attached' : ''}
                       {a.reason ? ` · ${a.reason}` : ''}
@@ -188,45 +179,57 @@ function DecisionCard({
           )}
         </div>
         <div className="w-full shrink-0 space-y-3 xl:w-96">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <p className="mb-2 flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] font-semibold leading-4 text-amber-900">
-              <FiAlertCircle className="mt-0.5 shrink-0" size={12} />
+          <div className="rounded-xl border border-brandBorder bg-brandSurface/60 p-3.5">
+            <p className="mb-2.5 flex items-start gap-1.5 rounded-lg border border-warning/40 bg-warning/10 px-2.5 py-2 text-[11px] font-semibold leading-4 text-[#7c4a08]">
+              <AlertTriangle className="mt-0.5 shrink-0" size={12} aria-hidden />
               Before you approve: your e-signature will be attached to the official defense form for this application.
             </p>
-            <label htmlFor={`signature-${application.application_id}`} className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
-              Your signature {myApproval?.has_signature ? '(attached)' : '(required to approve)'}
+            <label htmlFor={`signature-${application.application_id}`} className="rk-label">
+              Your signature <span className="font-normal text-mutedSlate">{myApproval?.has_signature ? '(attached)' : '(required to approve)'}</span>
             </label>
-            <input id={`signature-${application.application_id}`} type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={chooseFile} disabled={busy || decided} className="w-full text-xs text-slate-600" />
+            <input id={`signature-${application.application_id}`} type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={chooseFile} disabled={busy || decided} className="rk-file-input" />
             {preview && (
-              <div className="mt-2 rounded-lg border border-slate-200 bg-white p-2">
-                <p className="mb-1 text-[10px] font-semibold uppercase text-slate-500">Signature preview</p>
+              <div className="mt-2 rounded-lg border border-brandBorder bg-white p-2">
+                <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-mutedSlate">Signature preview</p>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={preview} alt="Selected signature preview" className="h-16 max-w-full object-contain" />
               </div>
             )}
             {file && !decided && (
-              <button type="button" disabled={busy} onClick={() => onAttach(application, file)} className="mt-2 rounded-lg border border-[#142F63] px-3 py-1.5 text-xs font-bold text-[#142F63] hover:bg-blue-50 disabled:opacity-50">
+              <button type="button" disabled={busy} onClick={() => onAttach(application, file)} className="rk-btn-secondary rk-btn-sm mt-2.5 disabled:opacity-50">
                 Attach signature
               </button>
             )}
           </div>
           {!decided ? (
             <>
-              <textarea
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                rows={2}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#142F63] focus:ring-2 focus:ring-[#142F63]/15"
-                placeholder="Reason (required for reject / revision)"
-              />
-              <textarea
-                value={comments}
-                onChange={(event) => setComments(event.target.value)}
-                rows={2}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#142F63] focus:ring-2 focus:ring-[#142F63]/15"
-                placeholder="Optional comments"
-              />
-              {localError && <p className="text-xs font-semibold text-rose-700" role="alert">{localError}</p>}
+              <div>
+                <label htmlFor={`decision-reason-${application.application_id}`} className="rk-label">
+                  Reason <span className="font-normal text-mutedSlate">(required for reject / revision)</span>
+                </label>
+                <textarea
+                  id={`decision-reason-${application.application_id}`}
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  rows={2}
+                  className="rk-textarea"
+                  placeholder="Reason for rejection or revision request…"
+                />
+              </div>
+              <div>
+                <label htmlFor={`decision-comments-${application.application_id}`} className="rk-label">
+                  Comments <span className="font-normal text-mutedSlate">(optional)</span>
+                </label>
+                <textarea
+                  id={`decision-comments-${application.application_id}`}
+                  value={comments}
+                  onChange={(event) => setComments(event.target.value)}
+                  rows={2}
+                  className="rk-textarea"
+                  placeholder="Additional remarks for the research group…"
+                />
+              </div>
+              {localError && <p className="text-xs font-semibold text-danger" role="alert">{localError}</p>}
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -239,20 +242,20 @@ function DecisionCard({
                     setLocalError(null);
                     setConfirmApproveOpen(true);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
+                  className="rk-btn-success rk-btn-sm disabled:opacity-60"
                 >
-                  <FiCheck size={14} /> Approve with signature
+                  <Check size={14} aria-hidden /> Approve with signature
                 </button>
-                <button type="button" disabled={busy || !reason.trim()} onClick={() => onDecide(application, 'revision', reason, comments, null)} className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-2 text-xs font-bold text-white hover:bg-amber-600 disabled:opacity-60">
-                  <FiEdit3 size={14} /> Request revision
+                <button type="button" disabled={busy || !reason.trim()} onClick={() => onDecide(application, 'revision', reason, comments, null)} className="rk-btn-amber rk-btn-sm disabled:opacity-60">
+                  <PencilLine size={14} aria-hidden /> Request revision
                 </button>
-                <button type="button" disabled={busy || !reason.trim()} onClick={() => onDecide(application, 'reject', reason, comments, null)} className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-60">
-                  <FiX size={14} /> Reject
+                <button type="button" disabled={busy || !reason.trim()} onClick={() => onDecide(application, 'reject', reason, comments, null)} className="rk-btn-danger rk-btn-sm disabled:opacity-60">
+                  <X size={14} aria-hidden /> Reject
                 </button>
               </div>
             </>
           ) : (
-            <p className="text-xs text-slate-500">Your decision for this attempt is final. Prior decisions are preserved in the application history.</p>
+            <p className="text-xs leading-5 text-mutedSlate">Your decision for this attempt is final. Prior decisions are preserved in the application history.</p>
           )}
         </div>
       </div>
@@ -349,129 +352,143 @@ export default function PanelDashboardPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F4F6FA]">
-      <PanelSidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <main className="flex-1 px-5 pb-16 pt-24 sm:px-8 md:pt-10">
-          <div className="mx-auto w-full max-w-6xl">
-            <Topbar notificationsHref="/panel#notifications" dashboardHref="/panel" />
+    <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel#notifications" dashboardHref="/panel" maxWidth="max-w-6xl">
+      <DashboardHeader
+        eyebrow="Panel / Adviser workspace"
+        title="Adviser, Panelist & Committee Review"
+        subtitle="Accept or decline panel invitations, attach your signature before approving a defense application, and review confirmed schedules."
+      />
 
-            <div className="mb-8">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-600">RKIVE / Panel / Adviser Workspace</p>
-              <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#142F63]">Adviser, Panelist &amp; Committee Review</h1>
-              <p className="mt-2 max-w-3xl text-sm text-slate-500">
-                Accept or decline panel invitations, attach your signature before approving a defense application, and review confirmed schedules.
-              </p>
-            </div>
+      <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Panel workload at a glance">
+        <StatCard label="Pending invitations" value={invitations.length} icon={Mail} tone="gold" detail="Accept or decline below" href="#invitations" />
+        <StatCard label="Awaiting your review" value={decisionApps.length} icon={ClipboardCheck} tone="navy" detail="Adviser-endorsed applications" href="#reviews" />
+        <StatCard label="Upcoming schedules" value={schedules.length} icon={CalendarDays} tone="navy" detail="Assigned defenses" href="/panel/schedule" />
+        <StatCard
+          label="Panel registration"
+          value={panelRegistration ? <span className="capitalize">{panelRegistration.status.replace(/_/g, ' ')}</span> : 'Not submitted'}
+          icon={BadgeCheck}
+          tone={registrationApproved ? 'success' : 'warning'}
+          detail={registrationApproved ? 'Eligible to participate' : 'Approval required to participate'}
+          href="/panel/registration"
+        />
+      </section>
 
-            <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Panel workload at a glance">
-              <StatCard label="Pending invitations" value={invitations.length} icon={Mail} tone="gold" detail="Accept or decline below" href="#invitations" />
-              <StatCard label="Awaiting your review" value={decisionApps.length} icon={ClipboardCheck} tone="navy" detail="Adviser-endorsed applications" href="#reviews" />
-              <StatCard label="Upcoming schedules" value={schedules.length} icon={CalendarClock} tone="navy" detail="Assigned defenses" href="/panel/schedule" />
-              <StatCard
-                label="Panel registration"
-                value={panelRegistration ? panelRegistration.status.replace(/_/g, ' ') : 'Not submitted'}
-                icon={BadgeCheck}
-                tone={registrationApproved ? 'success' : 'warning'}
-                detail={registrationApproved ? 'Eligible to participate' : 'Approval required to participate'}
-                href="/panel/registration"
+      {notice && (
+        <div className="mb-6">
+          <Notice
+            tone={notice.type === 'ok' ? 'success' : 'error'}
+            title={notice.type === 'ok' ? 'Done' : 'Action needed'}
+            message={notice.text}
+          />
+        </div>
+      )}
+
+      {!registrationApproved && (
+        <div className="mb-6">
+          <Notice
+            tone="warning"
+            title="Panel registration incomplete"
+            message={
+              <>
+                Panel registration {panelRegistration ? `is ${panelRegistration.status.replace('_', ' ')}` : 'has not been submitted yet'}.
+                Department Head approval is required before you can accept panel assignments or record defense approvals.{' '}
+                <Link href="/panel/registration" className="font-bold text-brandNavy underline underline-offset-2">
+                  Open panel registration
+                </Link>
+              </>
+            }
+          />
+        </div>
+      )}
+
+      <Panel
+        id="invitations"
+        title={
+          <span className="flex items-center gap-2">
+            <Mail size={16} className="text-brandNavy" aria-hidden /> Panel invitations
+          </span>
+        }
+        actions={<span className="rounded-md bg-brandSurface px-2 py-0.5 text-xs font-semibold text-mutedSlate ring-1 ring-brandBorder">{invitations.length} pending</span>}
+        padded={false}
+        className="mb-6"
+      >
+        {invitations.length === 0 ? (
+          <p className="px-5 py-10 text-center text-sm text-mutedSlate sm:px-6">
+            No pending panel invitations. New invitations from Department Heads will appear here.
+          </p>
+        ) : (
+          <ul className="divide-y divide-brandBorder/70">
+            {invitations.map((invitation) => (
+              <InvitationCard
+                key={invitation.assignment_id}
+                invitation={invitation}
+                busy={responding && busyId === `invite-${invitation.assignment_id}`}
+                onRespond={(item, accept, reason) => void onRespond(item, accept, reason)}
               />
-            </section>
+            ))}
+          </ul>
+        )}
+      </Panel>
 
-            {notice && (
-              <div className={`mb-6 flex items-start gap-2 rounded-2xl border px-4 py-3 text-sm ${notice.type === 'ok' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-700'}`}>
-                {notice.type === 'ok' ? <FiCheckCircle className="mt-0.5 shrink-0" /> : <FiAlertCircle className="mt-0.5 shrink-0" />}
-                {notice.text}
-              </div>
-            )}
+      <Panel
+        id="reviews"
+        title={
+          <span className="flex items-center gap-2">
+            <ClipboardCheck size={16} className="text-brandNavy" aria-hidden /> Applications awaiting your decision
+          </span>
+        }
+        actions={<span className="rounded-md bg-brandSurface px-2 py-0.5 text-xs font-semibold text-mutedSlate ring-1 ring-brandBorder">{decisionApps.length} waiting</span>}
+        padded={false}
+        className="mb-6"
+      >
+        {decisionApps.length === 0 ? (
+          <p className="px-5 py-10 text-center text-sm text-mutedSlate sm:px-6">
+            No Adviser-endorsed applications are currently awaiting your panel review.
+          </p>
+        ) : (
+          <ul className="divide-y divide-brandBorder/70">
+            {decisionApps.map((application) => (
+              <DecisionCard
+                key={application.application_id}
+                application={application}
+                facultyId={facultyId}
+                busy={Boolean(busyId?.startsWith(`signature-${application.application_id}`) || busyId?.startsWith(`decision-${application.application_id}`))}
+                onAttach={(app, file) => void onAttach(app, file)}
+                onDecide={(app, decision, reason, note, signature) => void onDecide(app, decision, reason, note, signature)}
+              />
+            ))}
+          </ul>
+        )}
+      </Panel>
 
-            {!registrationApproved && (
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
-                <span>
-                  Panel registration {panelRegistration ? `is ${panelRegistration.status.replace('_', ' ')}` : 'has not been submitted yet'}.
-                  Department Head approval is required before you can accept panel assignments or record defense approvals.
-                </span>
-                <Link href="/panel/registration" className="font-bold text-[#142F63] hover:underline">Open panel registration</Link>
-              </div>
-            )}
+      <section id="registration" className="mb-6">
+        <PanelRegistrationCard />
+      </section>
 
-            <section id="registration" className="mb-6">
-              <PanelRegistrationCard />
-            </section>
+      <section id="student-registrations" className="mb-6">
+        <StudentRegistrationReviewQueue />
+      </section>
 
-            <section id="student-registrations" className="mb-6">
-              <StudentRegistrationReviewQueue />
-            </section>
+      <section id="nomination-reviews" className="mb-6">
+        <AdviserNominationReviews />
+      </section>
 
-            <section id="nomination-reviews" className="mb-6">
-              <AdviserNominationReviews />
-            </section>
+      <section id="schedule" className="mb-6">
+        <ScheduleCalendar schedules={schedules} title="My defense schedule" emptyText="No defense schedules assigned to you yet." />
+      </section>
 
-            <section id="invitations" className="mb-6 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-              <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-                <h2 className="flex items-center gap-2 text-base font-bold text-[#142F63]"><FiFileText /> Panel Invitations</h2>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{invitations.length}</span>
-              </div>
-              {invitations.length === 0 ? (
-                <p className="px-6 py-8 text-center text-sm text-slate-500">No pending panel invitations.</p>
-              ) : (
-                <ul className="divide-y divide-slate-100">
-                  {invitations.map((invitation) => (
-                    <InvitationCard
-                      key={invitation.assignment_id}
-                      invitation={invitation}
-                      busy={responding && busyId === `invite-${invitation.assignment_id}`}
-                      onRespond={(item, accept, reason) => void onRespond(item, accept, reason)}
-                    />
-                  ))}
-                </ul>
-              )}
-            </section>
+      <Panel
+        id="academic-tools"
+        title="Academic review tools"
+        description="Endorse defenses, score with the published CITC rubric, and verify revisions. Server-side rules limit each action to the assigned reviewer."
+        className="mb-6"
+      >
+        <AcademicReviewTools applications={applications} facultyId={facultyId} />
+      </Panel>
 
-            <section id="reviews" className="mb-6 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-              <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-                <h2 className="flex items-center gap-2 text-base font-bold text-[#142F63]"><FiCheckCircle /> Applications Awaiting Your Decision</h2>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{decisionApps.length}</span>
-              </div>
-              {decisionApps.length === 0 ? (
-                <p className="px-6 py-8 text-center text-sm text-slate-500">No Adviser-endorsed applications are currently awaiting your panel review.</p>
-              ) : (
-                <ul className="divide-y divide-slate-100">
-                  {decisionApps.map((application) => (
-                    <DecisionCard
-                      key={application.application_id}
-                      application={application}
-                      facultyId={facultyId}
-                      busy={Boolean(busyId?.startsWith(`signature-${application.application_id}`) || busyId?.startsWith(`decision-${application.application_id}`))}
-                      onAttach={(app, file) => void onAttach(app, file)}
-                      onDecide={(app, decision, reason, note, signature) => void onDecide(app, decision, reason, note, signature)}
-                    />
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <section id="schedule" className="mb-6">
-              <ScheduleCalendar schedules={schedules} title="My Defense Schedule" emptyText="No defense schedules assigned to you yet." />
-            </section>
-
-            <section id="notifications" className="mb-6">
-              <NotificationsList limit={6} />
-            </section>
-
-            <section id="academic-tools" className="mb-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="flex items-center gap-2 text-base font-bold text-[#142F63]"><FiClipboard /> Academic Review Tools</h2>
-              <p className="mt-1 text-xs text-slate-500">
-                Endorse defenses, score with the published CITC rubric, and verify revisions. Server-side rules limit each action to the assigned reviewer.
-              </p>
-              <div className="mt-5">
-                <AcademicReviewTools applications={applications} facultyId={facultyId} />
-              </div>
-            </section>
-          </div>
-        </main>
-        <Footer />
-      </div>
-    </div>
+      <section id="notifications">
+        <NotificationsList limit={6} />
+      </section>
+    </DashboardShell>
   );
 }

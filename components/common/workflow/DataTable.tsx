@@ -3,9 +3,8 @@
 import type { ReactNode } from 'react';
 
 /**
- * Reference-style data table shell: horizontally scrollable on small
- * screens (components must have a min-width handled by `min-w` on the table),
- * consistent header/row styling via the shared .rk-table classes.
+ * Data table shell: horizontally scrollable on small screens, consistent
+ * header/row styling via the shared .rk-table classes.
  */
 export default function DataTable({
   headers,
@@ -19,7 +18,7 @@ export default function DataTable({
   caption?: string;
 }) {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-brandBorder bg-white shadow-sm">
+    <div className="rk-scroll overflow-x-auto rounded-xl border border-brandBorder bg-white shadow-rk">
       <table className="rk-table min-w-[640px]" aria-label={caption}>
         <thead>
           <tr>

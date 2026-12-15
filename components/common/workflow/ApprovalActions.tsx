@@ -15,7 +15,7 @@ import ConfirmationModal from './ConfirmationModal';
 
 type NoticeState = { tone: 'success' | 'error'; text: string } | null;
 
-const labelClass = 'mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500';
+const labelClass = 'rk-label';
 
 /** True when every non-adviser panel member approved this attempt. */
 export function panelReviewComplete(application: WorkflowApplication): boolean {
@@ -50,7 +50,7 @@ export function DhRecommendCard({ application }: { application: WorkflowApplicat
 
   return (
     <section className="rk-card space-y-3 p-5" aria-label="Department Head recommendation">
-      <h4 className="flex items-center gap-2 text-sm font-bold text-brandNavy"><FiShield /> Department Head recommendation</h4>
+      <h4 className="flex items-center gap-2 font-sans text-sm font-bold text-ink"><FiShield aria-hidden /> Department Head recommendation</h4>
       {!ready ? (
         <p className="text-xs leading-5 text-mutedSlate">
           Recommendation unlocks after the Adviser endorses the application and every assigned panel
@@ -148,7 +148,7 @@ export function DeanFinalApproveCard({
   if (application.status !== 'recommended') {
     return (
       <section className="rk-card space-y-2 p-5" aria-label="Dean final approval">
-        <h4 className="flex items-center gap-2 text-sm font-bold text-brandNavy"><FiCheckCircle /> Dean final approval</h4>
+        <h4 className="flex items-center gap-2 font-sans text-sm font-bold text-ink"><FiCheckCircle aria-hidden /> Dean final approval</h4>
         <p className="text-xs leading-5 text-mutedSlate">
           No Dean action is available for this application yet. Final approval requires the
           Department Head recommendation first. Current status: {(application.status || 'draft').replace(/_/g, ' ')}.
@@ -160,8 +160,8 @@ export function DeanFinalApproveCard({
 
   return (
     <section className="rk-card space-y-3 p-5" aria-label="Dean final approval">
-      <h4 className="flex items-center gap-2 text-sm font-bold text-brandNavy"><FiCheckCircle /> Dean final approval</h4>
-      <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">
+      <h4 className="flex items-center gap-2 font-sans text-sm font-bold text-ink"><FiCheckCircle aria-hidden /> Dean final approval</h4>
+      <p className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs leading-5 text-[#7c4a08]">
         <FiAlertCircle className="mt-0.5 shrink-0" size={14} />
         <span>
           This is the final approval step. If you upload your signature and approve, your
@@ -189,10 +189,10 @@ export function DeanFinalApproveCard({
           accept="image/png,image/jpeg,image/gif,image/webp"
           onChange={chooseSignature}
           disabled={saving}
-          className="w-full text-sm text-slate-600"
+          className="rk-file-input"
         />
         {preview && (
-          <div className="mt-2 rounded-lg border border-slate-200 bg-white p-2">
+          <div className="mt-2 rounded-lg border border-brandBorder bg-white p-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={preview} alt="Selected Dean signature preview" className="max-h-20 object-contain" />
           </div>

@@ -5,7 +5,6 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'r
 import { toast } from 'react-toastify';
 import {
   FiArrowLeft,
-  FiAlertCircle,
   FiCalendar,
   FiCheckCircle,
   FiClock,
@@ -34,9 +33,11 @@ import {
 } from '@/redux/features/authApiSlice';
 
 import ApprovalProgress from '@/components/common/workflow/ApprovalProgress';
+import { Notice, StatusBadge } from '@/components/common/Feedback';
+import DashboardHeader from '@/components/common/workflow/DashboardHeader';
+import DashboardShell from '@/components/common/workflow/DashboardShell';
 import { useDepartmentOptions } from '@/hooks';
 import Spinner from '@/components/common/Spinner';
-import Footer from '@/components/common/Footer';
 import Sidebar from '@/components/common/Sidebar';
 import Layout from '@/components/utils/Layout';
 
@@ -48,9 +49,8 @@ const STAGE_TITLES: Record<DefenseStage, string> = {
   final: 'Application for Final Defense',
 };
 
-const inputClass =
-  'w-full min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-[#142F63] focus:ring-2 focus:ring-[#142F63]/15 disabled:bg-slate-50';
-const labelClass = 'mb-2 block text-sm font-semibold text-slate-700';
+const inputClass = 'rk-input';
+const labelClass = 'rk-label';
 
 interface FormState {
   department: string;
@@ -109,20 +109,6 @@ function errorText(error: unknown): string {
   if (typeof data.error === 'string') return data.error;
   if (Array.isArray(data.reasons)) return (data.reasons as string[]).join(' ');
   return 'Unable to complete the request.';
-}
-
-function statusBadge(status?: string): string {
-  switch (status) {
-    case 'approved': return 'bg-emerald-100 text-emerald-800';
-    case 'adviser_endorsed':
-    case 'panel_review':
-    case 'recommended': return 'bg-blue-100 text-blue-800';
-    case 'submitted':
-    case 'pending': return 'bg-blue-100 text-blue-800';
-    case 'rejected': return 'bg-rose-100 text-rose-800';
-    case 'revision_required': return 'bg-amber-100 text-amber-800';
-    default: return 'bg-slate-100 text-slate-700';
-  }
 }
 
 export default function DefenseApplicationForm({ stage }: { stage: DefenseStage }) {
@@ -376,72 +362,70 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
 
   return (
     <Layout>
-      <div className="flex min-h-screen bg-[#F4F6FA]">
-        <Sidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <main className="flex-1 px-5 pb-12 pt-24 sm:px-8 md:pt-10 lg:px-12">
-            <div className="mx-auto w-full max-w-5xl">
-              <header className="mb-8">
-                <div className="mb-3 flex items-center justify-between gap-3">
-                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-600">RKIVE / Academic Workflow</p>
-                  <Link href="/user/defense-application" className="inline-flex items-center gap-1 text-xs font-semibold text-[#142F63] hover:underline">
-                    <FiArrowLeft size={14} /> All applications
-                  </Link>
-                </div>
-                <h1 className="text-3xl font-extrabold tracking-tight text-[#142F63] sm:text-4xl">{STAGE_TITLES[stage]}</h1>
-                <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-500">
-                  Complete the research details, review your assigned panel, and submit once every panelist has accepted.
-                </p>
-              </header>
+      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user#notifications" dashboardHref="/user" maxWidth="max-w-5xl">
+        <div className="mb-4 flex items-center justify-end">
+          <Link href="/user/defense-application" className="rk-link inline-flex items-center gap-1.5 !text-xs">
+            <FiArrowLeft size={13} aria-hidden /> All applications
+          </Link>
+        </div>
+        <DashboardHeader
+          eyebrow="Academic workflow"
+          title={STAGE_TITLES[stage]}
+          subtitle="Complete the research details, review your assigned panel, and submit once every panelist has accepted."
+        />
 
-              {(statusLoading || appsLoading) && (
-                <div className="mb-6 flex min-h-32 items-center justify-center rounded-3xl border border-slate-200 bg-white"><Spinner /></div>
-              )}
+        {(statusLoading || appsLoading) && (
+          <div className="mb-6 space-y-3" role="status" aria-label="Loading defense application">
+            <div className="rk-skeleton h-40 w-full" />
+            <div className="rk-skeleton h-64 w-full" />
+          </div>
+        )}
 
-              {notice && (
-                <div className={`mb-6 flex items-start gap-2 rounded-2xl border px-4 py-3 text-sm ${notice.type === 'ok' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-700'}`}>
-                  {notice.type === 'ok' ? <FiCheckCircle className="mt-0.5 shrink-0" /> : <FiAlertCircle className="mt-0.5 shrink-0" />}
-                  <span>{notice.text}</span>
-                </div>
-              )}
+        {notice && (
+          <div className="mb-6">
+            <Notice
+              tone={notice.type === 'ok' ? 'success' : 'error'}
+              title={notice.type === 'ok' ? 'Saved' : 'Action needed'}
+              message={notice.text}
+            />
+          </div>
+        )}
 
               {application && (
-                <section className="mb-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <section className="rk-card mb-6 p-5 sm:p-6">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <h2 className="text-base font-bold text-[#142F63]">Workflow status</h2>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <h2 className="font-sans text-base font-bold text-ink">Workflow status</h2>
+                      <p className="mt-1 text-xs text-mutedSlate">
                         Attempt {application.attempt} · {application.stage_label} · {application.department || 'No department'}
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className={`rounded-full px-3 py-1 text-xs font-bold ${statusBadge(application.status)}`}>
-                        {(application.status || 'draft').replace('_', ' ')}
-                      </span>
-                      <button type="button" onClick={() => void refresh()} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">
-                        <FiRefreshCw size={13} /> Refresh status
+                      <StatusBadge status={application.status} />
+                      <button type="button" onClick={() => void refresh()} className="rk-btn-secondary rk-btn-sm">
+                        <FiRefreshCw size={13} aria-hidden /> Refresh status
                       </button>
                     </div>
                   </div>
 
                   {gate && !gate.satisfied && (
-                    <div className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-800">
+                    <div className="mt-4 rounded-xl bg-warning/10 px-4 py-3 text-xs font-semibold text-[#7c4a08]">
                       <p>{gate.message}</p>
                       {gate.missing.includes('panel_nomination') && (
-                        <Link href="/user/panel-nomination" className="mt-2 inline-flex items-center gap-1 font-bold text-[#142F63] hover:underline">
-                          Open Panel Nomination <FiArrowLeft size={12} className="rotate-180" />
+                        <Link href="/user/panel-nomination" className="rk-link mt-2 inline-flex items-center gap-1 !text-xs">
+                          Open Panel Nomination <FiArrowLeft size={12} className="rotate-180" aria-hidden />
                         </Link>
                       )}
                     </div>
                   )}
                   {!!application.decision_reason && !['recommended', 'approved'].includes(application.status) && (
-                    <p className="mt-4 rounded-xl bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+                    <p className="mt-4 rounded-xl bg-danger/10 px-4 py-3 text-xs font-semibold text-[#9c2b2b]">
                       Decision: {application.decision_reason}
                     </p>
                   )}
 
                   {application.status === 'recommended' && (
-                    <p className="mt-4 rounded-xl bg-blue-50 px-4 py-3 text-xs font-semibold text-blue-900">
+                    <p className="mt-4 rounded-xl border border-brandNavy-100 bg-brandNavy-50 px-4 py-3 text-xs font-semibold text-brandNavy">
                       Recommended by the Department Head. This defense is not finally approved until the Dean approves it.
                     </p>
                   )}
@@ -451,34 +435,24 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                   </div>
 
                   <div className="mt-5 grid gap-4 md:grid-cols-2">
-                    <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
-                      <h3 className="flex items-center gap-2 text-sm font-bold text-slate-800"><FiUsers size={16} className="text-[#142F63]" /> Assigned panel</h3>
+                    <div className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
+                      <h3 className="flex items-center gap-2 font-sans text-sm font-bold text-ink"><FiUsers size={16} className="text-brandNavy" aria-hidden /> Assigned panel</h3>
                       {application.panel.length === 0 ? (
-                        <p className="mt-2 text-xs text-slate-500">No panelists assigned yet. The Department Head assigns panelists for your department.</p>
+                        <p className="mt-2 text-xs text-mutedSlate">No panelists assigned yet. The Department Head assigns panelists for your department.</p>
                       ) : (
                         <ul className="mt-3 space-y-2">
                           {application.panel.map((member) => {
                             const approval = approvalsByFaculty.get(member.faculty_id);
                             const approvalStatus = approval?.status ?? 'pending';
                             return (
-                              <li key={member.assignment_id} className="rounded-lg bg-white px-3 py-2 text-xs">
+                              <li key={member.assignment_id} className="rounded-lg bg-white px-3 py-2 text-xs ring-1 ring-brandBorder">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <span className="font-semibold text-slate-700">
-                                    {member.name} <span className="font-normal text-slate-400">· {member.position_label}</span>
+                                  <span className="font-semibold text-ink">
+                                    {member.name} <span className="font-normal text-mutedSlate/70">· {member.position_label}</span>
                                   </span>
                                   <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className={`rounded-full px-2 py-0.5 font-bold ${
-                                      member.response === 'accepted' ? 'bg-emerald-100 text-emerald-700'
-                                        : member.response === 'declined' ? 'bg-rose-100 text-rose-700'
-                                          : 'bg-amber-100 text-amber-700'
-                                    }`}>{member.response}</span>
-                                    <span className={`rounded-full px-2 py-0.5 font-bold ${
-                                      approvalStatus === 'approved' ? 'bg-emerald-100 text-emerald-700'
-                                        : approvalStatus === 'rejected' || approvalStatus === 'revision_required' ? 'bg-rose-100 text-rose-700'
-                                          : 'bg-slate-100 text-slate-600'
-                                    }`}>
-                                      {approvalStatus === 'revision_required' ? 'revision' : approvalStatus}
-                                    </span>
+                                    <StatusBadge status={member.response} />
+                                    <StatusBadge status={approvalStatus} label={approvalStatus === 'revision_required' ? 'revision' : approvalStatus} />
                                   </div>
                                 </div>
                               </li>
@@ -487,9 +461,9 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                         </ul>
                       )}
                     </div>
-                    <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
-                      <h3 className="flex items-center gap-2 text-sm font-bold text-slate-800"><FiCheckCircle size={16} className="text-[#142F63]" /> Panel confirmation · {application.stage_label}</h3>
-                      <p className="mt-2 text-xs text-slate-600">
+                    <div className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
+                      <h3 className="flex items-center gap-2 font-sans text-sm font-bold text-ink"><FiCheckCircle size={16} className="text-brandNavy" aria-hidden /> Panel confirmation · {application.stage_label}</h3>
+                      <p className="mt-2 text-xs text-mutedSlate">
                         {confirmedCount} of {assignedCount || 0} assigned member(s) confirmed this stage.
                         {allConfirmed
                           ? ' Every member, including the adviser, accepted the invitation.'
@@ -497,53 +471,53 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                       </p>
                       <div className="mt-3 space-y-1 text-xs">
                         {!!pendingConfirmations.length && (
-                          <p className="text-amber-700">Pending confirmation: {pendingConfirmations.join(', ')}</p>
+                          <p className="text-[#7c4a08]">Pending confirmation: {pendingConfirmations.join(', ')}</p>
                         )}
                         {!!declinedConfirmations.length && (
-                          <p className="text-rose-700">Declined: {declinedConfirmations.join(', ')}</p>
+                          <p className="text-[#9c2b2b]">Declined: {declinedConfirmations.join(', ')}</p>
                         )}
                         {!!confirmations?.approved.length && (
-                          <p className="text-emerald-700">Approved: {confirmations.approved.join(', ')}</p>
+                          <p className="text-[#0c5c3f]">Approved: {confirmations.approved.join(', ')}</p>
                         )}
                         {!!confirmations?.rejected.length && (
-                          <p className="text-rose-700">Needs revision / rejected: {confirmations.rejected.join(', ')}</p>
+                          <p className="text-[#9c2b2b]">Needs revision / rejected: {confirmations.rejected.join(', ')}</p>
                         )}
-                        {application.panel_locked && <p className="font-semibold text-slate-600">Panel is locked for this attempt.</p>}
+                        {application.panel_locked && <p className="font-semibold text-mutedSlate">Panel is locked for this attempt.</p>}
                       </div>
                       {application.schedule && (
-                        <p className="mt-3 border-t border-slate-200 pt-3 text-xs text-slate-600">
-                          <FiClock className="mr-1 inline" />
+                        <p className="mt-3 border-t border-brandBorder pt-3 text-xs text-mutedSlate">
+                          <FiClock className="mr-1 inline" aria-hidden />
                           {application.schedule.date} · {application.schedule.start_time}–{application.schedule.end_time} · {application.schedule.venue_or_link}
-                          <span className="ml-1 font-semibold">({application.schedule.status})</span>
+                          <span className="ml-1.5"><StatusBadge status={application.schedule.status} withDot={false} /></span>
                         </p>
                       )}
                     </div>
                   </div>
 
                   {!!application.faculty_roster?.length && (
-                    <div className="mt-4 rounded-2xl border border-blue-100 bg-blue-50/50 p-4">
+                    <div className="mt-4 rounded-xl border border-brandNavy-100 bg-brandNavy-50/50 p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="flex items-center gap-2 text-sm font-bold text-[#142F63]">
-                          <FiUsers size={16} /> Approved panel roster (read-only)
+                        <h3 className="flex items-center gap-2 font-sans text-sm font-bold text-ink">
+                          <FiUsers size={16} className="text-brandNavy" aria-hidden /> Approved panel roster (read-only)
                         </h3>
                         {!!application.nomination_id && (
                           <Link
                             href={`/user/panel-nomination?nomination_id=${application.nomination_id}`}
-                            className="text-xs font-bold text-[#142F63] hover:underline"
+                            className="rk-link !text-xs"
                           >
                             View nomination #{application.nomination_id}
                           </Link>
                         )}
                       </div>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-mutedSlate">
                         Snapshot copied from the approved Panel Nomination. It is frozen for this submission.
                       </p>
                       <ul className="mt-3 grid gap-2 sm:grid-cols-2">
                         {application.faculty_roster.map((member, index) => (
-                          <li key={`${member.role}-${member.faculty_id}-${index}`} className="rounded-lg bg-white px-3 py-2 text-xs">
-                            <span className="font-semibold text-slate-700">{member.name}</span>
-                            <span className="text-slate-400"> · {member.label || member.role}</span>
-                            {!!member.title && <span className="text-slate-400"> · {member.title}</span>}
+                          <li key={`${member.role}-${member.faculty_id}-${index}`} className="rounded-lg bg-white px-3 py-2 text-xs ring-1 ring-brandBorder">
+                            <span className="font-semibold text-ink">{member.name}</span>
+                            <span className="text-mutedSlate/70"> · {member.label || member.role}</span>
+                            {!!member.title && <span className="text-mutedSlate/70"> · {member.title}</span>}
                           </li>
                         ))}
                       </ul>
@@ -552,34 +526,34 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                 </section>
               )}
 
-              <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-                <div className="flex items-center gap-4 border-b border-slate-100 bg-[#142F63] px-6 py-6 sm:px-8">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10 text-amber-300"><FiFileText size={24} /></div>
+              <div className="rk-card overflow-hidden">
+                <div className="flex items-center gap-4 border-b border-brandBorder bg-brandSurface/50 px-5 py-5 sm:px-6">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brandNavy-50 text-brandNavy"><FiFileText size={22} aria-hidden /></div>
                   <div>
-                    <h2 className="text-lg font-bold text-white">{preview ? 'Application Preview' : 'Defense Details'}</h2>
-                    <p className="mt-1 text-xs text-blue-100/80">{preview ? 'Review your generated document.' : 'Fields marked with * are required.'}</p>
+                    <h2 className="font-sans text-lg font-bold text-ink">{preview ? 'Application Preview' : 'Defense Details'}</h2>
+                    <p className="mt-0.5 text-xs text-mutedSlate">{preview ? 'Review your generated document.' : 'Fields marked with * are required.'}</p>
                   </div>
                 </div>
 
                 {preview ? (
                   <div className="p-5 sm:p-8">
                     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                      <h3 className="font-bold text-slate-800">Generated Application</h3>
-                      <button type="button" onClick={() => setPreviewUrl(null)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-                        <FiX size={16} /> Close Preview
+                      <h3 className="font-sans font-bold text-ink">Generated Application</h3>
+                      <button type="button" onClick={() => setPreviewUrl(null)} className="rk-btn-secondary rk-btn-sm">
+                        <FiX size={14} aria-hidden /> Close preview
                       </button>
                     </div>
-                    <iframe src={preview} title={`${stage} defense application preview`} className="h-[650px] w-full rounded-xl border border-slate-200 bg-slate-50" />
+                    <iframe src={preview} title={`${stage} defense application preview`} className="h-[650px] w-full rounded-xl border border-brandBorder bg-brandSurface" />
                     <div className="mt-6 flex flex-wrap justify-end gap-3">
-                      <button type="button" onClick={() => setPreviewUrl(null)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-                        <FiArrowLeft size={16} /> Back to Form
+                      <button type="button" onClick={() => setPreviewUrl(null)} className="rk-btn-secondary">
+                        <FiArrowLeft size={16} aria-hidden /> Back to form
                       </button>
                       {signedFormReady ? (
-                        <button type="button" onClick={() => void handleSignedForm()} disabled={!applicationId} className="inline-flex items-center gap-2 rounded-xl bg-[#142F63] px-6 py-3 text-sm font-bold text-white hover:bg-[#1D407B] disabled:opacity-50">
-                          <FiDownload size={17} /> Download Signed Form
+                        <button type="button" onClick={() => void handleSignedForm()} disabled={!applicationId} className="rk-btn-primary disabled:opacity-50">
+                          <FiDownload size={16} aria-hidden /> Download signed form
                         </button>
                       ) : (
-                        <p className="max-w-sm text-right text-xs font-semibold text-amber-700">
+                        <p className="max-w-sm text-right text-xs font-semibold text-[#7c4a08]">
                           {application?.signed_form_reason || 'The official signed form becomes downloadable only after every panelist approves and signs.'}
                         </p>
                       )}
@@ -588,7 +562,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                 ) : (
                   <form onSubmit={handleGenerate} className="space-y-10 p-5 sm:p-8">
                     <section className="space-y-5">
-                      <div className="flex items-center gap-3 border-b border-slate-100 pb-4"><FiFileText size={20} className="text-[#142F63]" /><h3 className="text-lg font-bold text-slate-800">Research Information</h3></div>
+                      <div className="flex items-center gap-3 border-b border-brandBorder pb-4"><FiFileText size={20} className="text-brandNavy" /><h3 className="font-sans text-lg font-bold text-ink">Research Information</h3></div>
                       <div>
                         <label htmlFor="department" className={labelClass}>Department *</label>
                         <select id="department" name="department" value={form.department} onChange={changeField} required disabled={!editable || busy} className={inputClass}>
@@ -605,7 +579,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                     </section>
 
                     <section className="space-y-5">
-                      <div className="flex items-center gap-3 border-b border-slate-100 pb-4"><FiUsers size={20} className="text-[#142F63]" /><h3 className="text-lg font-bold text-slate-800">Research Team</h3></div>
+                      <div className="flex items-center gap-3 border-b border-brandBorder pb-4"><FiUsers size={20} className="text-brandNavy" /><h3 className="font-sans text-lg font-bold text-ink">Research Team</h3></div>
                       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                         <div>
                           <label htmlFor="lead_researcher" className={labelClass}>Lead Researcher *</label>
@@ -618,24 +592,24 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                       </div>
                       <div>
                         <div className="mb-3 flex items-center justify-between">
-                          <h4 className="text-sm font-bold text-slate-700">Research Proponents</h4>
-                          <button type="button" onClick={addProponent} disabled={!editable || busy} className="inline-flex items-center gap-1.5 rounded-lg border border-[#142F63] px-3 py-1.5 text-xs font-bold text-[#142F63] hover:bg-blue-50 disabled:opacity-50">
-                            <FiPlus size={14} /> Add Proponent
+                          <h4 className="font-sans text-sm font-bold text-ink">Research Proponents</h4>
+                          <button type="button" onClick={addProponent} disabled={!editable || busy} className="rk-btn-secondary rk-btn-sm disabled:opacity-50">
+                            <FiPlus size={13} aria-hidden /> Add proponent
                           </button>
                         </div>
-                        <p className="mb-3 text-xs text-slate-500">Three rows are provided by default. Add more when your research group has additional proponents.</p>
+                        <p className="mb-3 text-xs text-mutedSlate">Three rows are provided by default. Add more when your research group has additional proponents.</p>
                         <div className="grid grid-cols-1 gap-3">
                           {proponents.map((row, index) => (
-                            <div key={row.id} className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-xs font-bold text-[#142F63]">{index + 1}</div>
+                            <div key={row.id} className="flex items-start gap-3 rounded-xl border border-brandBorder bg-brandSurface/60 p-3">
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brandNavy-50 text-xs font-bold text-brandNavy">{index + 1}</div>
                               <div className="min-w-0 flex-1">
-                                <label htmlFor={`proponent-name-${row.id}`} className="mb-1 block text-xs font-semibold text-slate-500">Full name</label>
+                                <label htmlFor={`proponent-name-${row.id}`} className="rk-label">Full name</label>
                                 <input id={`proponent-name-${row.id}`} value={row.name} onChange={(e) => changeProponent(row.id, 'name', e.target.value)} disabled={!editable || busy} className={inputClass} placeholder="Full name" />
-                                <label htmlFor={`proponent-email-${row.id}`} className="mb-1 mt-2 block text-xs font-semibold text-slate-500">Email (optional)</label>
+                                <label htmlFor={`proponent-email-${row.id}`} className="rk-label mt-2">Email (optional)</label>
                                 <input id={`proponent-email-${row.id}`} value={row.email} onChange={(e) => changeProponent(row.id, 'email', e.target.value)} disabled={!editable || busy} className={inputClass} placeholder="name@example.com" />
                               </div>
                               {proponents.length > 3 && (
-                                <button type="button" onClick={() => removeProponent(row.id)} aria-label={`Remove proponent ${index + 1}`} className="rounded-lg p-2 text-rose-600 hover:bg-rose-50" disabled={!editable || busy}>
+                                <button type="button" onClick={() => removeProponent(row.id)} aria-label={`Remove proponent ${index + 1}`} className="rounded-lg p-2 text-danger hover:bg-danger/10" disabled={!editable || busy}>
                                   <FiTrash2 size={16} />
                                 </button>
                               )}
@@ -646,7 +620,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                     </section>
 
                     <section className="space-y-5">
-                      <div className="flex items-center gap-3 border-b border-slate-100 pb-4"><FiCalendar size={20} className="text-[#142F63]" /><h3 className="text-lg font-bold text-slate-800">Defense Schedule</h3></div>
+                      <div className="flex items-center gap-3 border-b border-brandBorder pb-4"><FiCalendar size={20} className="text-brandNavy" /><h3 className="font-sans text-lg font-bold text-ink">Defense Schedule</h3></div>
                       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                         <div>
                           <label htmlFor="datetime_defense" className={labelClass}>Defense Date &amp; Time *</label>
@@ -660,8 +634,8 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                     </section>
 
                     <section className="space-y-5">
-                      <div className="flex items-center gap-3 border-b border-slate-100 pb-4"><FiUsers size={20} className="text-[#142F63]" /><h3 className="text-lg font-bold text-slate-800">Approved Panel Roster</h3></div>
-                      <p className="text-sm leading-6 text-slate-500">
+                      <div className="flex items-center gap-3 border-b border-brandBorder pb-4"><FiUsers size={20} className="text-brandNavy" /><h3 className="font-sans text-lg font-bold text-ink">Approved Panel Roster</h3></div>
+                      <p className="text-sm leading-6 text-mutedSlate">
                         These members and roles come from your approved Panel Nomination. Defense forms are
                         read-only and use the same people in the same order; panel invitations and acceptance
                         are managed separately.
@@ -669,17 +643,17 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                       {!!application?.faculty_roster?.length ? (
                         <ul className="grid grid-cols-1 gap-3">
                           {application.faculty_roster.map((member, index) => (
-                            <li key={`${member.role}-${member.faculty_id}-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-4 py-3 text-xs">
-                              <span className="font-bold text-slate-700">{member.name}</span>
-                              <span className="text-slate-500">{member.label || member.role}{member.title ? ` · ${member.title}` : ''}</span>
+                            <li key={`${member.role}-${member.faculty_id}-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brandBorder bg-brandSurface/60 px-4 py-3 text-xs">
+                              <span className="font-bold text-ink">{member.name}</span>
+                              <span className="text-mutedSlate">{member.label || member.role}{member.title ? ` · ${member.title}` : ''}</span>
                             </li>
                           ))}
                         </ul>
                       ) : (
-                        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-xs text-slate-500">
+                        <div className="rounded-xl border border-dashed border-brandBorder bg-brandSurface px-4 py-5 text-xs text-mutedSlate">
                           No approved roster is attached to this application yet.
                           {!!application?.nomination_id && (
-                            <Link href={`/user/panel-nomination?nomination_id=${application.nomination_id}`} className="ml-1 font-bold text-[#142F63] hover:underline">
+                            <Link href={`/user/panel-nomination?nomination_id=${application.nomination_id}`} className="rk-link ml-1 !text-xs">
                               Open the nomination
                             </Link>
                           )}
@@ -688,43 +662,43 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                     </section>
 
                     <section className="space-y-5">
-                      <div className="border-b border-slate-100 pb-4"><h3 className="text-lg font-bold text-slate-800">Documentation</h3></div>
+                      <div className="border-b border-brandBorder pb-4"><h3 className="font-sans text-lg font-bold text-ink">Documentation</h3></div>
                       <div>
                         <label htmlFor="documenter" className={labelClass}>Documenter *</label>
                         <input id="documenter" name="documenter" value={form.documenter} onChange={changeField} required disabled={!editable || busy} className={inputClass} placeholder="Enter documenter's full name" />
                       </div>
                     </section>
 
-                    <div className="space-y-4 border-t border-slate-100 pt-7">
+                    <div className="space-y-4 border-t border-brandBorder pt-7">
                       {!!application?.submit_blockers?.length && (
-                        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                          <p className="text-sm font-bold text-amber-900">Submission is locked until these items are resolved:</p>
-                          <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-amber-800">
+                        <div className="rounded-xl border border-warning/40 bg-warning/10 p-4">
+                          <p className="text-sm font-bold text-[#7c4a08]">Submission is locked until these items are resolved:</p>
+                          <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[#7c4a08]">
                             {application.submit_blockers.map((reason) => <li key={reason}>{reason}</li>)}
                           </ul>
                         </div>
                       )}
                       <div className="flex flex-wrap justify-end gap-3">
                         {needsRevision && (
-                          <button type="button" onClick={() => void handleRevision()} disabled={busy} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-6 text-sm font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-50">
-                            <FiRefreshCw size={17} /> Start Revision
+                          <button type="button" onClick={() => void handleRevision()} disabled={busy} className="rk-btn-amber disabled:opacity-50">
+                            <FiRefreshCw size={16} aria-hidden /> Start revision
                           </button>
                         )}
                         {application && signedFormReady && (
-                          <button type="button" onClick={() => void handleSignedForm()} disabled={!applicationId} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-                            <FiDownload size={17} /> Official Form (signed)
+                          <button type="button" onClick={() => void handleSignedForm()} disabled={!applicationId} className="rk-btn-secondary">
+                            <FiDownload size={16} aria-hidden /> Official form (signed)
                           </button>
                         )}
                         {application && !signedFormReady && (
-                          <p className="max-w-sm text-xs font-semibold text-amber-700">
+                          <p className="max-w-sm text-xs font-semibold text-[#7c4a08]">
                             {application.signed_form_reason || 'The official signed form unlocks after every panelist approves.'}
                           </p>
                         )}
-                        <button type="submit" disabled={!editable || busy || !stageState?.available} className="inline-flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 bg-white px-6 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
-                          {generating ? <Spinner sm /> : <><FiFileText size={18} /> Preview Form</>}
+                        <button type="submit" disabled={!editable || busy || !stageState?.available} className="rk-btn-secondary disabled:opacity-50">
+                          {generating ? <Spinner sm /> : <><FiFileText size={16} aria-hidden /> Preview form</>}
                         </button>
-                        <button type="button" onClick={() => void handleSubmit()} disabled={!canSubmit || busy} className="inline-flex min-h-12 items-center gap-3 rounded-xl bg-[#D9AC48] px-8 text-sm font-bold text-[#142F63] hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50">
-                          {submitting ? <Spinner sm /> : <><FiCheckCircle size={18} /> Submit Application</>}
+                        <button type="button" onClick={() => void handleSubmit()} disabled={!canSubmit || busy} className="rk-btn-amber px-6 disabled:cursor-not-allowed disabled:opacity-50">
+                          {submitting ? <Spinner sm /> : <><FiCheckCircle size={16} aria-hidden /> Submit application</>}
                         </button>
                       </div>
                     </div>
@@ -732,14 +706,10 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                 )}
               </div>
 
-              <p className="mt-6 text-center text-xs text-slate-400">
+              <p className="mt-6 text-center text-xs text-mutedSlate/70">
                 Defense applications follow the approved Panel Nomination → Concept → Proposal → Final → Manuscript sequence.
               </p>
-            </div>
-          </main>
-          <Footer />
-        </div>
-      </div>
+      </DashboardShell>
     </Layout>
   );
 }

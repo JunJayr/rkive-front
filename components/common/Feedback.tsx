@@ -14,19 +14,19 @@ type Tone = 'info' | 'success' | 'warning' | 'error';
 
 const toneStyles: Record<Tone, { wrap: string; icon: ReactNode }> = {
   info: {
-    wrap: 'border-brandNavy/20 bg-brandNavy-50 text-brandNavy',
+    wrap: 'border-brandNavy-100 bg-brandNavy-50 text-brandNavy',
     icon: <FiAlertCircle size={18} aria-hidden="true" />,
   },
   success: {
-    wrap: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    wrap: 'border-success/25 bg-success/10 text-[#0c5c3f]',
     icon: <FiCheckCircle size={18} aria-hidden="true" />,
   },
   warning: {
-    wrap: 'border-brandGold/50 bg-brandGold/10 text-amber-900',
+    wrap: 'border-warning/40 bg-warning/10 text-[#7c4a08]',
     icon: <FiAlertCircle size={18} aria-hidden="true" />,
   },
   error: {
-    wrap: 'border-rose-200 bg-rose-50 text-rose-800',
+    wrap: 'border-danger/25 bg-danger/10 text-[#9c2b2b]',
     icon: <FiAlertCircle size={18} aria-hidden="true" />,
   },
 };
@@ -51,16 +51,16 @@ export function RouteSkeleton({
     <div role="status" aria-label={label} className="mx-auto w-full max-w-7xl px-5 py-10 sm:px-8">
       <div className="rk-skeleton h-4 w-40" />
       <div className="rk-skeleton mt-4 h-10 w-2/3 max-w-xl" />
-      <div className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {Array.from({ length: cards }).map((_, index) => (
-          <div key={index} className="rk-card space-y-4 p-6">
-            <div className="rk-skeleton h-11 w-11 rounded-xl" />
+          <div key={index} className="rk-card space-y-4 p-5">
+            <div className="rk-skeleton h-9 w-9 rounded-lg" />
             <div className="rk-skeleton h-8 w-24" />
             <div className="rk-skeleton h-4 w-full" />
           </div>
         ))}
       </div>
-      <div className="rk-card mt-8 space-y-4 p-6">
+      <div className="rk-card mt-6 space-y-4 p-5">
         <div className="rk-skeleton h-5 w-48" />
         <div className="rk-skeleton h-12 w-full" />
         <div className="rk-skeleton h-12 w-full" />
@@ -102,7 +102,7 @@ export function Notice({
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex shrink-0 items-center gap-2 self-start rounded-lg border border-current/20 bg-white/50 px-3 py-2 text-xs font-bold transition hover:bg-white/80"
+          className="inline-flex shrink-0 items-center gap-2 self-start rounded-lg border border-current/20 bg-white/60 px-3 py-2 text-xs font-bold transition hover:bg-white/90"
         >
           <FiRefreshCw size={14} aria-hidden="true" />
           {retryLabel}
@@ -122,40 +122,92 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-300 bg-brandSurface px-6 py-10 text-center">
-      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-brandNavy shadow-sm">
-        <FiInbox size={20} aria-hidden="true" />
+    <div className="flex min-h-44 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-brandBorder bg-brandSurface px-6 py-10 text-center">
+      <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-white text-brandNavy shadow-sm ring-1 ring-brandBorder">
+        <FiInbox size={19} aria-hidden="true" />
       </span>
       <div>
         <p className="text-sm font-bold text-ink">{title}</p>
-        {description ? <p className="mt-1 text-xs text-mutedSlate">{description}</p> : null}
+        {description ? <p className="mt-1 text-xs leading-5 text-mutedSlate">{description}</p> : null}
       </div>
       {action}
     </div>
   );
 }
 
-export function StatusBadge({ status }: { status?: string | null }) {
-  const value = (status || '').toLowerCase();
-  const styles: Record<string, string> = {
-    approved: 'bg-emerald-100 text-emerald-800',
-    active: 'bg-emerald-100 text-emerald-800',
-    success: 'bg-emerald-100 text-emerald-800',
-    valid: 'bg-emerald-100 text-emerald-800',
-    submitted: 'bg-blue-100 text-blue-800',
-    pending: 'bg-blue-100 text-blue-800',
-    proposed: 'bg-blue-100 text-blue-800',
-    draft: 'bg-slate-100 text-slate-600',
-    inactive: 'bg-slate-100 text-slate-600',
-    rejected: 'bg-rose-100 text-rose-800',
-    failed: 'bg-rose-100 text-rose-800',
-    invalid: 'bg-rose-100 text-rose-800',
-    revision_required: 'bg-amber-100 text-amber-800',
-    confirmed: 'bg-emerald-100 text-emerald-800',
-  };
+type BadgeTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'gold';
+
+const STATUS_TONES: Record<string, BadgeTone> = {
+  approved: 'success',
+  accepted: 'success',
+  confirmed: 'success',
+  active: 'success',
+  valid: 'success',
+  success: 'success',
+  completed: 'success',
+  signed: 'success',
+
+  submitted: 'info',
+  pending: 'info',
+  proposed: 'info',
+  adviser_endorsed: 'info',
+  adviser_approved: 'info',
+  panel_review: 'info',
+  panel_invited: 'info',
+  enrolled: 'info',
+  invited: 'info',
+
+  recommended: 'gold',
+
+  revision_required: 'warning',
+  returned: 'warning',
+  awaiting: 'warning',
+
+  rejected: 'danger',
+  declined: 'danger',
+  failed: 'danger',
+  invalid: 'danger',
+  error: 'danger',
+
+  draft: 'neutral',
+  inactive: 'neutral',
+  locked: 'neutral',
+  not_started: 'neutral',
+  unknown: 'neutral',
+};
+
+export function statusTone(status?: string | null): BadgeTone {
+  return STATUS_TONES[(status || '').toLowerCase()] || 'neutral';
+}
+
+export function humanizeStatus(status?: string | null): string {
+  return (status || 'unknown').replace(/_/g, ' ');
+}
+
+/**
+ * Single status indicator for the whole application. Tone is semantic
+ * (success / info / warning / danger / neutral / gold); the label text is
+ * always rendered so status is never conveyed by colour alone.
+ */
+export function StatusBadge({
+  status,
+  label,
+  withDot = true,
+}: {
+  status?: string | null;
+  label?: string;
+  withDot?: boolean;
+}) {
+  const tone = statusTone(status);
   return (
-    <span className={`rk-badge ${styles[value] || styles.draft}`}>
-      {(value || 'unknown').replace(/_/g, ' ')}
+    <span className={`rk-badge rk-badge--${tone}`}>
+      {withDot ? (
+        <span
+          aria-hidden="true"
+          className="h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-70"
+        />
+      ) : null}
+      {label ?? humanizeStatus(status)}
     </span>
   );
 }

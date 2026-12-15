@@ -4,19 +4,18 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  FiSearch,
-  FiSliders,
-  FiX,
-  FiBookOpen,
-  FiArrowRight,
-  FiBookmark,
-  FiFileText,
-  FiAlertCircle,
-} from 'react-icons/fi';
+  ArrowRight,
+  Bookmark,
+  FileText,
+  Search,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 
 import Sidebar from '@/components/common/Sidebar';
-import Footer from '@/components/common/Footer';
-import Spinner from '@/components/common/Spinner';
+import { EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
+import DashboardHeader from '@/components/common/workflow/DashboardHeader';
+import DashboardShell from '@/components/common/workflow/DashboardShell';
 import Layout from '@/components/utils/Layout';
 import { useSearchManuscriptsQuery } from '@/redux/features/authApiSlice';
 
@@ -80,7 +79,7 @@ function BrowseResearchContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const { data, isLoading, isFetching, isError } = useSearchManuscriptsQuery({ q: query, ...filters } as any);
+  const { data, isLoading, isFetching, isError, refetch } = useSearchManuscriptsQuery({ q: query, ...filters } as any);
   const { results: manuscripts, count } = useMemo(() => normalize(data), [data]);
 
   const push = (nextQ: string, nextFilters = filters) => {
@@ -118,183 +117,172 @@ function BrowseResearchContent() {
 
   return (
     <Layout>
-      <div className="flex min-h-screen bg-[#F4F6FA] text-slate-800">
-        <Sidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <main className="flex-1 px-4 pb-14 pt-20 sm:px-6 md:pt-8 lg:px-10">
-            <div className="mx-auto w-full max-w-6xl">
-              <header className="rounded-[26px] bg-[#142F63] px-5 py-7 shadow-[0_20px_50px_-24px_rgba(16,63,120,0.55)] sm:px-8">
-                <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-                  <div className="max-w-2xl">
-                    <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#D9AC48]">Repository</p>
-                    <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">Browse Research</h1>
-                    <p className="mt-2 text-sm leading-6 text-blue-100/85">
-                      Find approved manuscripts by title, author, keyword, program, and more.
-                    </p>
-                  </div>
-                  <Link href="/user/bookmarks" className="inline-flex items-center gap-2 self-start rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-inset ring-white/15 hover:bg-white/15">
-                    <FiBookmark size={16} /> My Collection
-                  </Link>
-                </div>
+      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user#notifications" dashboardHref="/user" maxWidth="max-w-6xl">
+        <DashboardHeader
+          eyebrow="Repository"
+          title="Browse Research"
+          subtitle="Find approved manuscripts by title, author, keyword, program, and more."
+        >
+          <Link href="/user/bookmarks" className="rk-btn-secondary">
+            <Bookmark size={16} aria-hidden /> My Collection
+          </Link>
+        </DashboardHeader>
 
-                <form onSubmit={onSearch} className="mt-6 flex flex-col gap-2 rounded-2xl bg-white p-2 shadow-lg sm:flex-row sm:items-center">
-                  <div className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2">
-                    <FiSearch size={20} className="shrink-0 text-slate-400" />
-                    <input
-                      type="search"
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      placeholder="Search by title, topic, or keyword…"
-                      aria-label="Search manuscripts"
-                      className="min-w-0 flex-1 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400 sm:text-[15px]"
-                    />
-                    {searchTerm && (
-                      <button type="button" aria-label="Clear search text" onClick={() => setSearchTerm('')} className="rounded-md p-1 text-slate-400 hover:text-slate-700">
-                        <FiX size={17} />
-                      </button>
-                    )}
-                  </div>
-                  <button type="submit" disabled={busy} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#D9AC48] px-6 text-sm font-bold text-[#142F63] transition hover:bg-amber-300 disabled:opacity-60">
-                    {busy ? <Spinner sm /> : <>Search <FiArrowRight size={16} /></>}
-                  </button>
-                </form>
-              </header>
+        <form onSubmit={onSearch} className="rk-card mb-6 flex flex-col gap-2 p-2 sm:flex-row sm:items-center" role="search">
+          <div className="relative min-w-0 flex-1">
+            <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mutedSlate" aria-hidden />
+            <input
+              type="search"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search by title, topic, or keyword…"
+              aria-label="Search manuscripts"
+              className="rk-input !border-0 !shadow-none focus:!ring-0 !pl-9"
+            />
+            {searchTerm && (
+              <button type="button" aria-label="Clear search text" onClick={() => setSearchTerm('')} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-mutedSlate transition hover:text-ink">
+                <X size={16} aria-hidden />
+              </button>
+            )}
+          </div>
+          <button type="submit" disabled={busy} className="rk-btn-primary shrink-0 disabled:opacity-60">
+            {busy ? 'Searching…' : <><ArrowRight size={16} aria-hidden /> Search</>}
+          </button>
+        </form>
 
-              <div className="mt-6 grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
-                <aside className="h-fit rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm lg:sticky lg:top-6">
-                  <div className="flex items-center justify-between">
-                    <button type="button" onClick={() => setShowFilters((v) => !v)} className="inline-flex items-center gap-2 text-sm font-bold text-slate-800 lg:cursor-default">
-                      <FiSliders size={16} className="text-[#142F63]" /> Filters
-                      {activeFilterCount > 0 && <span className="rounded-full bg-[#142F63] px-2 py-0.5 text-[10px] font-bold text-white">{activeFilterCount}</span>}
-                    </button>
-                    {(activeFilterCount > 0 || query) && (
-                      <button type="button" onClick={clearAll} className="text-xs font-semibold text-slate-500 hover:text-[#142F63]">Clear all</button>
-                    )}
-                  </div>
-
-                  <div className={`${showFilters ? 'mt-4 block' : 'mt-4 hidden lg:block'} space-y-3`}>
-                    <div>
-                      <label htmlFor="f-sort" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">Sort</label>
-                      <select id="f-sort" value={filters.sort} onChange={(e) => updateFilter('sort', e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#142F63] focus:ring-2 focus:ring-[#142F63]/10">
-                        {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                      </select>
-                    </div>
-                    {([
-                      ['author', 'Author', 'Author name'],
-                      ['department', 'Department', 'Department'],
-                      ['program', 'Program', 'Program'],
-                      ['year', 'Year', 'e.g. 2026'],
-                      ['keyword', 'Keyword', 'Keyword'],
-                      ['category', 'Category', 'Category'],
-                    ] as const).map(([key, label, placeholder]) => (
-                      <div key={key}>
-                        <label htmlFor={`f-${key}`} className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-500">{label}</label>
-                        <input id={`f-${key}`} value={(filters as any)[key]} onChange={(e) => updateFilter(key as any, e.target.value)} placeholder={placeholder} inputMode={key === 'year' ? 'numeric' : undefined} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none transition focus:border-[#142F63] focus:ring-2 focus:ring-[#142F63]/10" />
-                      </div>
-                    ))}
-                  </div>
-                </aside>
-
-                <section className="min-w-0">
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h2 className="text-base font-bold text-slate-800">
-                        {query ? `Results for “${query}”` : 'Approved research'}
-                      </h2>
-                      <p className="mt-0.5 text-sm text-slate-500">
-                        {busy ? 'Loading…' : `${count ?? manuscripts.length} manuscript${(count ?? manuscripts.length) === 1 ? '' : 's'} found`}
-                      </p>
-                    </div>
-                  </div>
-
-                  {busy && (
-                    <div className="flex min-h-[280px] flex-col items-center justify-center rounded-2xl border border-slate-200/80 bg-white">
-                      <Spinner />
-                      <p className="mt-4 text-sm text-slate-500">Searching the repository…</p>
-                    </div>
-                  )}
-
-                  {isError && !busy && (
-                    <div className="flex flex-col items-center rounded-2xl border border-red-100 bg-white px-6 py-14 text-center">
-                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-500"><FiAlertCircle size={26} /></div>
-                      <h3 className="mt-4 font-bold text-slate-800">Unable to load research</h3>
-                      <p className="mt-1.5 max-w-md text-sm text-slate-500">Check your connection or session, then try again.</p>
-                    </div>
-                  )}
-
-                  {!busy && !isError && manuscripts.length === 0 && (
-                    <div className="flex flex-col items-center rounded-2xl border border-slate-200/80 bg-white px-6 py-16 text-center">
-                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-[#142F63]"><FiBookOpen size={26} /></div>
-                      <h3 className="mt-4 font-bold text-slate-800">No manuscripts found</h3>
-                      <p className="mt-1.5 max-w-md text-sm text-slate-500">
-                        {query || activeFilterCount ? 'Try different keywords or clear some filters.' : 'No manuscripts have been approved for publication yet.'}
-                      </p>
-                      {(query || activeFilterCount > 0) && (
-                        <button type="button" onClick={clearAll} className="mt-5 rounded-xl bg-[#142F63] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1D407B]">Clear search &amp; filters</button>
-                      )}
-                    </div>
-                  )}
-
-                  {!busy && !isError && manuscripts.length > 0 && (
-                    <ul className="space-y-3">
-                      {manuscripts.map((m, i) => {
-                        const id = m.manuscriptID ?? (m as any).id ?? i;
-                        const authors = (m.authors ?? []).join(', ');
-                        const meta = [m.department, m.program, m.year_completed].filter(Boolean).join(' · ');
-                        return (
-                          <li key={id} className="group rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:border-blue-200/80 hover:shadow-md">
-                            <div className="flex gap-4">
-                              <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-50 to-slate-50 text-[#142F63] ring-1 ring-inset ring-slate-100 sm:flex">
-                                <FiFileText size={22} />
-                              </div>
-                              <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-                                  <h3 className="min-w-0 flex-1 text-[17px] font-bold leading-snug text-slate-800">
-                                    <Link href={`/user/repository/${id}`} className="transition group-hover:text-[#142F63] hover:underline">
-                                      {m.title || 'Untitled Manuscript'}
-                                    </Link>
-                                  </h3>
-                                  {m.year_completed && (
-                                    <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{m.year_completed}</span>
-                                  )}
-                                </div>
-                                {authors && <p className="mt-1.5 text-sm text-slate-600"><span className="text-slate-400">By </span>{authors}</p>}
-                                {meta && <p className="mt-1 text-xs font-medium text-slate-400">{meta}</p>}
-                                {m.description && <p className="mt-3 line-clamp-2 text-sm leading-6 text-slate-500">{m.description}</p>}
-                                {(m.keywords?.length ?? 0) > 0 && (
-                                  <div className="mt-3 flex flex-wrap gap-1.5">
-                                    {(m.keywords ?? []).slice(0, 5).map((kw) => (
-                                      <span key={kw} className="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-100">{kw}</span>
-                                    ))}
-                                  </div>
-                                )}
-                                <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                                  <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-600">Approved research</span>
-                                  <Link href={`/user/repository/${id}`} className="inline-flex items-center gap-1.5 text-sm font-bold text-[#142F63] hover:underline">
-                                    View details <FiArrowRight size={15} />
-                                  </Link>
-                                </div>
-                              </div>
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </section>
-              </div>
+        <div className="grid items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+          <aside className="rk-card p-4 lg:sticky lg:top-24" aria-label="Search filters">
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setShowFilters((v) => !v)}
+                aria-expanded={showFilters}
+                className="inline-flex items-center gap-2 font-sans text-sm font-bold text-ink lg:pointer-events-none"
+              >
+                <SlidersHorizontal size={15} className="text-brandNavy" aria-hidden /> Filters
+                {activeFilterCount > 0 && (
+                  <span className="rounded-md bg-brandNavy px-1.5 py-0.5 text-[10px] font-bold text-white">{activeFilterCount}</span>
+                )}
+              </button>
+              {(activeFilterCount > 0 || query) && (
+                <button type="button" onClick={clearAll} className="rk-link !text-xs">Clear all</button>
+              )}
             </div>
-          </main>
-          <Footer />
+
+            <div className={`${showFilters ? 'mt-4 block' : 'mt-4 hidden lg:block'} space-y-3.5`}>
+              <div>
+                <label htmlFor="f-sort" className="rk-label">Sort</label>
+                <select id="f-sort" value={filters.sort} onChange={(e) => updateFilter('sort', e.target.value)} className="rk-input">
+                  {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              </div>
+              {([
+                ['author', 'Author', 'Author name'],
+                ['department', 'Department', 'Department'],
+                ['program', 'Program', 'Program'],
+                ['year', 'Year', 'e.g. 2026'],
+                ['keyword', 'Keyword', 'Keyword'],
+                ['category', 'Category', 'Category'],
+              ] as const).map(([key, label, placeholder]) => (
+                <div key={key}>
+                  <label htmlFor={`f-${key}`} className="rk-label">{label}</label>
+                  <input id={`f-${key}`} value={(filters as any)[key]} onChange={(e) => updateFilter(key as any, e.target.value)} placeholder={placeholder} inputMode={key === 'year' ? 'numeric' : undefined} className="rk-input" />
+                </div>
+              ))}
+            </div>
+          </aside>
+
+          <section className="min-w-0" aria-label="Search results">
+            <div className="mb-4">
+              <h2 className="font-sans text-[15px] font-bold text-ink">
+                {query ? `Results for “${query}”` : 'Approved research'}
+              </h2>
+              <p className="mt-0.5 text-xs text-mutedSlate" aria-live="polite">
+                {busy ? 'Searching the repository…' : `${count ?? manuscripts.length} manuscript${(count ?? manuscripts.length) === 1 ? '' : 's'} found`}
+              </p>
+            </div>
+
+            {busy ? (
+              <div className="space-y-3" role="status" aria-label="Loading results">
+                <div className="rk-skeleton h-32 w-full" />
+                <div className="rk-skeleton h-32 w-full" />
+                <div className="rk-skeleton h-32 w-2/3" />
+              </div>
+            ) : isError ? (
+              <Notice
+                tone="error"
+                title="Unable to load research."
+                message="Check your connection or session, then try again."
+                onRetry={() => void refetch()}
+              />
+            ) : manuscripts.length === 0 ? (
+              <EmptyState
+                title="No manuscripts found"
+                description={query || activeFilterCount ? 'Try different keywords or clear some filters.' : 'No manuscripts have been approved for publication yet.'}
+                action={(query || activeFilterCount > 0) ? (
+                  <button type="button" onClick={clearAll} className="rk-btn-secondary rk-btn-sm">Clear search &amp; filters</button>
+                ) : undefined}
+              />
+            ) : (
+              <ul className="space-y-3">
+                {manuscripts.map((m, i) => {
+                  const id = m.manuscriptID ?? (m as any).id ?? i;
+                  const authors = (m.authors ?? []).join(', ');
+                  const meta = [m.department, m.program, m.year_completed].filter(Boolean).join(' · ');
+                  return (
+                    <li key={id} className="rk-card group p-4 transition hover:border-brandNavy-200 hover:shadow-rk-md sm:p-5">
+                      <div className="flex gap-4">
+                        <div className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brandNavy-50 text-brandNavy sm:flex" aria-hidden="true">
+                          <FileText size={20} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+                            <h3 className="min-w-0 flex-1 font-sans text-[15px] font-bold leading-snug text-ink">
+                              <Link href={`/user/repository/${id}`} className="transition group-hover:text-brandNavy hover:underline">
+                                {m.title || 'Untitled Manuscript'}
+                              </Link>
+                            </h3>
+                            {m.year_completed && (
+                              <span className="shrink-0 rounded-md bg-brandSurface px-2 py-0.5 text-xs font-semibold tabular-nums text-mutedSlate ring-1 ring-brandBorder">{m.year_completed}</span>
+                            )}
+                          </div>
+                          {authors && <p className="mt-1 text-sm text-mutedSlate"><span className="text-mutedSlate/70">By </span><span className="text-ink/80">{authors}</span></p>}
+                          {meta && <p className="mt-0.5 text-xs font-medium text-mutedSlate">{meta}</p>}
+                          {m.description && <p className="mt-2.5 line-clamp-2 text-sm leading-6 text-mutedSlate">{m.description}</p>}
+                          {(m.keywords?.length ?? 0) > 0 && (
+                            <div className="mt-3 flex flex-wrap gap-1.5">
+                              {(m.keywords ?? []).slice(0, 5).map((kw) => (
+                                <span key={kw} className="rounded-md bg-brandSurface px-2 py-0.5 text-[11px] font-semibold text-mutedSlate ring-1 ring-brandBorder">{kw}</span>
+                              ))}
+                            </div>
+                          )}
+                          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-brandBorder/70 pt-3">
+                            <StatusBadge status="approved" label="Approved research" />
+                            <Link href={`/user/repository/${id}`} className="rk-link inline-flex items-center gap-1.5 !text-xs">
+                              View details <ArrowRight size={13} aria-hidden />
+                            </Link>
+                          </div>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
         </div>
-      </div>
+      </DashboardShell>
     </Layout>
   );
 }
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[#F4F6FA]"><Spinner /></div>}>
+    <Suspense fallback={(
+      <div className="flex min-h-screen items-center justify-center bg-brandSurface" role="status" aria-label="Loading research search">
+        <div className="rk-skeleton h-10 w-64" />
+      </div>
+    )}>
       <BrowseResearchContent />
     </Suspense>
   );

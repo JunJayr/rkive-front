@@ -47,7 +47,7 @@ function messageOf(error: unknown): string {
 function ToolCard({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
   return (
     <section className="rk-card p-5">
-      <h4 className="flex items-center gap-2 text-sm font-bold text-brandNavy">{icon}{title}</h4>
+      <h4 className="flex items-center gap-2 font-sans text-sm font-bold text-ink">{icon}{title}</h4>
       <div className="mt-3 space-y-3">{children}</div>
     </section>
   );
@@ -79,12 +79,12 @@ export function AcademicReviewTools({
 
   return (
     <div className="space-y-5">
-      <label className="block text-xs font-semibold text-mutedSlate">
+      <label className="rk-label">
         Application
         <select
           value={selected?.application_id ?? ''}
           onChange={(event) => setSelectedId(Number(event.target.value))}
-          className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-ink outline-none transition focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15"
+          className="rk-input mt-1"
         >
           {applications.map((app) => (
             <option key={app.application_id} value={app.application_id}>
@@ -130,7 +130,7 @@ function MentorshipResponseCard() {
       ) : (
         <ul className="space-y-3">
           {requests.map((request) => (
-            <li key={request.request_id} className="rounded-xl border border-slate-100 bg-brandSurface p-3">
+            <li key={request.request_id} className="rounded-xl border border-brandBorder bg-brandSurface/60 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-ink">{request.research_title || 'Untitled research'}</p>
                 <StatusBadge status={request.status} />
@@ -138,10 +138,10 @@ function MentorshipResponseCard() {
               <p className="mt-1 text-xs text-mutedSlate">From {request.requester}{request.message ? ` · ${request.message}` : ''}</p>
               {request.status === 'pending' ? (
                 <div className="mt-2 space-y-2">
-                  <input aria-label={`Response note for ${request.research_title}`} value={notes[request.request_id] ?? ''} onChange={(event) => setNotes((prev) => ({ ...prev, [request.request_id]: event.target.value }))} placeholder="Optional note" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none transition focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15" />
+                  <input aria-label={`Response note for ${request.research_title}`} value={notes[request.request_id] ?? ''} onChange={(event) => setNotes((prev) => ({ ...prev, [request.request_id]: event.target.value }))} placeholder="Optional note" className="rk-input" />
                   <div className="flex gap-2">
-                    <button type="button" onClick={() => void decide(request.request_id, 'accept')} disabled={saving} className="rk-button-primary disabled:opacity-50">Accept</button>
-                    <button type="button" onClick={() => void decide(request.request_id, 'decline')} disabled={saving} className="rk-button-secondary disabled:opacity-50">Decline</button>
+                    <button type="button" onClick={() => void decide(request.request_id, 'accept')} disabled={saving} className="rk-btn-primary disabled:opacity-50">Accept</button>
+                    <button type="button" onClick={() => void decide(request.request_id, 'decline')} disabled={saving} className="rk-btn-secondary disabled:opacity-50">Decline</button>
                   </div>
                 </div>
               ) : null}
@@ -186,7 +186,7 @@ function EndorsementCard({ applicationID }: { applicationID: number }) {
         {data ? <StatusBadge status={data.endorsed ? 'approved' : 'pending'} /> : null}
       </div>
       {data?.endorsed ? (
-        <p className="text-xs text-emerald-700">
+        <p className="text-xs text-[#0c5c3f]">
           Endorsed by {data.adviser || data.reviewer || 'the adviser'}{data.decided_at ? ` on ${data.decided_at}` : ''}.
         </p>
       ) : null}
@@ -196,14 +196,14 @@ function EndorsementCard({ applicationID }: { applicationID: number }) {
         onChange={(event) => setComments(event.target.value)}
         placeholder="Optional endorsement comments (required reason when returning/withdrawing)"
         rows={2}
-        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15"
+        className="rk-input"
       />
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => void submit(true)} disabled={saving} className="rk-button-primary">
+        <button type="button" onClick={() => void submit(true)} disabled={saving} className="rk-btn-primary">
           {saving ? <ActionSpinner label="Saving" /> : 'Endorse'}
         </button>
         {data?.endorsed ? (
-          <button type="button" onClick={() => void submit(false)} disabled={saving} className="rk-button-secondary">
+          <button type="button" onClick={() => void submit(false)} disabled={saving} className="rk-btn-secondary">
             Withdraw
           </button>
         ) : null}
@@ -259,7 +259,7 @@ function RubricScoringCard({ applicationID }: { applicationID: number }) {
             <select
               value={rubric?.rubric_id ?? ''}
               onChange={(event) => { setRubricId(Number(event.target.value)); setValues({}); }}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15"
+              className="rk-input mt-1"
             >
               {rubrics.map((item) => (
                 <option key={item.rubric_id} value={item.rubric_id}>{item.name} · v{item.version}</option>
@@ -275,11 +275,11 @@ function RubricScoringCard({ applicationID }: { applicationID: number }) {
                 max={Number(criterion.max_score)}
                 value={values[criterion.criterion_id] ?? ''}
                 onChange={(event) => setValues((prev) => ({ ...prev, [criterion.criterion_id]: event.target.value }))}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none transition focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15 sm:w-28"
+                className="rk-input sm:w-28"
               />
             </label>
           ))}
-          <button type="button" onClick={() => void save()} disabled={saving} className="rk-button-primary">
+          <button type="button" onClick={() => void save()} disabled={saving} className="rk-btn-primary">
             {saving ? <ActionSpinner label="Saving" /> : <><FiSave size={15} /> Save scores</>}
           </button>
           {scores.length ? (
@@ -318,14 +318,14 @@ function RevisionVerificationCard({ applicationID }: { applicationID: number }) 
       ) : (
         <ul className="space-y-3">
           {items.map((item) => (
-            <li key={item.item_id} className="rounded-xl border border-slate-100 bg-brandSurface p-3">
+            <li key={item.item_id} className="rounded-xl border border-brandBorder bg-brandSurface/60 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-ink">{item.requirement}</p>
                 <StatusBadge status={item.panel_verified ? 'approved' : item.student_addressed ? 'submitted' : 'pending'} />
               </div>
               <p className="mt-1 text-xs text-mutedSlate">Student: {item.student_note || (item.student_addressed ? 'Addressed' : 'Not yet addressed')}</p>
               {item.panel_verified ? (
-                <p className="mt-1 text-xs text-emerald-700">Verified: {item.panel_note || 'Confirmed'}</p>
+                <p className="mt-1 text-xs text-[#0c5c3f]">Verified: {item.panel_note || 'Confirmed'}</p>
               ) : (
                 <div className="mt-2 space-y-2">
                   <input
@@ -333,14 +333,14 @@ function RevisionVerificationCard({ applicationID }: { applicationID: number }) 
                     value={notes[item.item_id] ?? ''}
                     onChange={(event) => setNotes((prev) => ({ ...prev, [item.item_id]: event.target.value }))}
                     placeholder="Verification note"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none transition focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15"
+                    className="rk-input"
                     disabled={!item.student_addressed}
                   />
                   <button
                     type="button"
                     onClick={() => void verify(item.item_id)}
                     disabled={saving || !item.student_addressed}
-                    className="rk-button-primary disabled:opacity-50"
+                    className="rk-btn-primary disabled:opacity-50"
                   >
                     Verify revision
                   </button>
@@ -380,7 +380,7 @@ function NominationPanelStatusCard() {
       ) : (
         <div className="space-y-4">
           {nominations.map((nomination) => (
-            <div key={nomination.nomination_id} className="rounded-xl border border-slate-100 bg-brandSurface p-3">
+            <div key={nomination.nomination_id} className="rounded-xl border border-brandBorder bg-brandSurface/60 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-ink">{nomination.research_title || 'Untitled research'}</p>
                 <StatusBadge status={nomination.status} />
@@ -389,22 +389,19 @@ function NominationPanelStatusCard() {
               {!!nomination.panel_invitations?.length ? (
                 <ul className="mt-3 space-y-2">
                   {nomination.panel_invitations.map((member) => (
-                    <li key={member.assignment_id} className="rounded-lg bg-white px-3 py-2 text-xs">
+                    <li key={member.assignment_id} className="rounded-lg bg-white px-3 py-2 text-xs ring-1 ring-brandBorder">
                       <span className="flex items-center justify-between gap-2">
-                        <span className="text-slate-700">{member.name} <span className="text-slate-400">- {member.position_label}</span></span>
-                        <span className={`rounded-full px-2 py-0.5 font-bold ${
-                          member.response === 'accepted' ? 'bg-emerald-100 text-emerald-700'
-                            : member.response === 'declined' ? 'bg-rose-100 text-rose-700'
-                              : 'bg-amber-100 text-amber-700'
-                        }`}>
-                          {member.response === 'accepted' ? 'Accepted' : member.response === 'declined' ? 'Declined' : 'Pending'}
-                        </span>
+                        <span className="text-mutedSlate"><span className="font-semibold text-ink">{member.name}</span> <span className="text-mutedSlate/70">- {member.position_label}</span></span>
+                        <StatusBadge
+                          status={member.response}
+                          label={member.response === 'accepted' ? 'Accepted' : member.response === 'declined' ? 'Declined' : 'Pending'}
+                        />
                       </span>
                       {member.response_reason ? (
-                        <span className="mt-1 block font-semibold text-rose-700">Decline reason: {member.response_reason}</span>
+                        <span className="mt-1 block font-semibold text-[#9c2b2b]">Decline reason: {member.response_reason}</span>
                       ) : null}
                       {member.responded_at ? (
-                        <span className="mt-0.5 block text-slate-400">Responded {member.responded_at}</span>
+                        <span className="mt-0.5 block text-mutedSlate/70">Responded {member.responded_at}</span>
                       ) : null}
                     </li>
                   ))}
@@ -448,17 +445,17 @@ function MentorshipCard() {
     <ToolCard title="Mentorship requests" icon={<FiUsers />}>
       <label className="block text-xs font-semibold text-mutedSlate">
         Panel / Adviser
-        <select value={facultyId} onChange={(event) => setFacultyId(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15">
+        <select value={facultyId} onChange={(event) => setFacultyId(event.target.value)} className="rk-input mt-1">
           <option value="">Select a reviewer</option>
           {faculty.map((member) => <option key={member.facultyID} value={member.facultyID}>{member.name}{member.department ? ` — ${member.department}` : ''}</option>)}
         </select>
       </label>
-      <input aria-label="Research title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Research title" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none transition focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15" />
-      <textarea aria-label="Message" value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Introduce your group and your research" rows={3} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none transition focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15" />
-      <button type="button" onClick={() => void submit()} disabled={creating || !facultyId} className="rk-button-primary disabled:opacity-50">
+      <input aria-label="Research title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Research title" className="rk-input" />
+      <textarea aria-label="Message" value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Introduce your group and your research" rows={3} className="rk-input" />
+      <button type="button" onClick={() => void submit()} disabled={creating || !facultyId} className="rk-btn-primary disabled:opacity-50">
         {creating ? <ActionSpinner label="Sending" /> : 'Request mentorship'}
       </button>
-      <div className="border-t border-slate-100 pt-3">
+      <div className="border-t border-brandBorder pt-3">
         <p className="mb-2 text-xs font-bold uppercase tracking-wide text-mutedSlate">Your requests</p>
         {isLoading ? <ActionSpinner label="Loading requests" /> : requests.length === 0 ? (
           <p className="text-xs text-mutedSlate">No requests yet.</p>
@@ -506,7 +503,7 @@ function StudentRevisionCard() {
     <ToolCard title="Revision items" icon={<FiClipboard />}>
       <label className="block text-xs font-semibold text-mutedSlate">
         Application
-        <select value={selected?.application_id ?? ''} onChange={(event) => setSelectedId(Number(event.target.value))} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15">
+        <select value={selected?.application_id ?? ''} onChange={(event) => setSelectedId(Number(event.target.value))} className="rk-input mt-1">
           {applications.map((app) => <option key={app.application_id} value={app.application_id}>{app.research_title || 'Untitled'} · {app.stage_label}</option>)}
         </select>
       </label>
@@ -515,17 +512,17 @@ function StudentRevisionCard() {
       ) : (
         <ul className="space-y-3">
           {items.map((item) => (
-            <li key={item.item_id} className="rounded-xl border border-slate-100 bg-brandSurface p-3">
+            <li key={item.item_id} className="rounded-xl border border-brandBorder bg-brandSurface/60 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-ink">{item.requirement}</p>
                 <StatusBadge status={item.panel_verified ? 'approved' : item.student_addressed ? 'submitted' : 'pending'} />
               </div>
               {item.panel_verified ? (
-                <p className="mt-1 text-xs text-emerald-700">Verified by panel: {item.panel_note || 'Confirmed'}</p>
+                <p className="mt-1 text-xs text-[#0c5c3f]">Verified by panel: {item.panel_note || 'Confirmed'}</p>
               ) : (
                 <div className="mt-2 space-y-2">
-                  <input aria-label={`Response for ${item.requirement}`} value={notes[item.item_id] ?? ''} onChange={(event) => setNotes((prev) => ({ ...prev, [item.item_id]: event.target.value }))} placeholder="How you addressed this" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none transition focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15" />
-                  <button type="button" onClick={() => void markAddressed(item.item_id)} disabled={saving || item.student_addressed} className="rk-button-primary disabled:opacity-50">
+                  <input aria-label={`Response for ${item.requirement}`} value={notes[item.item_id] ?? ''} onChange={(event) => setNotes((prev) => ({ ...prev, [item.item_id]: event.target.value }))} placeholder="How you addressed this" className="rk-input" />
+                  <button type="button" onClick={() => void markAddressed(item.item_id)} disabled={saving || item.student_addressed} className="rk-btn-primary disabled:opacity-50">
                     {item.student_addressed ? 'Addressed' : 'Mark addressed'}
                   </button>
                 </div>
@@ -570,11 +567,11 @@ export function DepartmentClearanceCard({ applicationID }: { applicationID: numb
         {data ? <StatusBadge status="approved" /> : null}
       </div>
       {data ? (
-        <p className="text-xs text-emerald-700">Granted {data.granted_at ? `on ${data.granted_at}` : ''} · Grade: {data.final_grade}</p>
+        <p className="text-xs text-[#0c5c3f]">Granted {data.granted_at ? `on ${data.granted_at}` : ''} · Grade: {data.final_grade}</p>
       ) : null}
-      <input aria-label="Final grade" value={grade} onChange={(event) => setGrade(event.target.value)} placeholder="Final grade (e.g. Passed)" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none transition focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15" />
-      <textarea aria-label="Clearance notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Clearance notes" rows={2} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none transition focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15" />
-      <button type="button" onClick={() => void submit()} disabled={saving || !grade} className="rk-button-primary disabled:opacity-50">
+      <input aria-label="Final grade" value={grade} onChange={(event) => setGrade(event.target.value)} placeholder="Final grade (e.g. Passed)" className="rk-input" />
+      <textarea aria-label="Clearance notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Clearance notes" rows={2} className="rk-input" />
+      <button type="button" onClick={() => void submit()} disabled={saving || !grade} className="rk-btn-primary disabled:opacity-50">
         {saving ? <ActionSpinner label="Saving" /> : 'Grant clearance'}
       </button>
       {notice ? <Notice tone={notice.tone} title="Clearance" message={notice.text} /> : null}
@@ -606,19 +603,19 @@ export function RubricManagementCard() {
 
   return (
     <ToolCard title="CITC scoring rubrics" icon={<FiList />}>
-      <input aria-label="Rubric name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Rubric name" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none transition focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15" />
+      <input aria-label="Rubric name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Rubric name" className="rk-input" />
       <div className="grid gap-3 sm:grid-cols-2">
-        <input aria-label="Version" value={form.version} onChange={(event) => setForm({ ...form, version: event.target.value })} placeholder="Version (e.g. 1.0)" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none transition focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15" />
-        <input aria-label="Description" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Description" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none transition focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15" />
+        <input aria-label="Version" value={form.version} onChange={(event) => setForm({ ...form, version: event.target.value })} placeholder="Version (e.g. 1.0)" className="rk-input" />
+        <input aria-label="Description" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Description" className="rk-input" />
       </div>
       <label className="block text-xs font-semibold text-mutedSlate">
         Criteria (one per line: name, max score)
-        <textarea aria-label="Rubric criteria" value={form.criteria} onChange={(event) => setForm({ ...form, criteria: event.target.value })} rows={4} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none transition focus:border-brandNavy focus:ring-2 focus:ring-brandNavy/15" />
+        <textarea aria-label="Rubric criteria" value={form.criteria} onChange={(event) => setForm({ ...form, criteria: event.target.value })} rows={4} className="mt-1 rk-input" />
       </label>
-      <button type="button" onClick={() => void submit()} disabled={saving || !form.name} className="rk-button-primary disabled:opacity-50">
+      <button type="button" onClick={() => void submit()} disabled={saving || !form.name} className="rk-btn-primary disabled:opacity-50">
         {saving ? <ActionSpinner label="Publishing" /> : 'Publish rubric'}
       </button>
-      <div className="border-t border-slate-100 pt-3">
+      <div className="border-t border-brandBorder pt-3">
         <p className="mb-2 text-xs font-bold uppercase tracking-wide text-mutedSlate">Published rubrics</p>
         {isLoading ? <ActionSpinner label="Loading rubrics" /> : rubrics.length === 0 ? (
           <p className="text-xs text-mutedSlate">No rubrics published yet.</p>
