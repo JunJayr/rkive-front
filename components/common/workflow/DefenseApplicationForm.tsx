@@ -32,6 +32,7 @@ import {
   type Proponent,
 } from '@/redux/features/authApiSlice';
 
+import { ApplicationRevisionItemsCard } from '@/components/common/academic/AcademicWorkflowTools';
 import ApprovalProgress from '@/components/common/workflow/ApprovalProgress';
 import { Notice, StatusBadge } from '@/components/common/Feedback';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
@@ -705,6 +706,12 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                   </form>
                 )}
               </div>
+
+              {applicationId ? (
+                <div className="mt-6">
+                  <ApplicationRevisionItemsCard applicationID={applicationId} />
+                </div>
+              ) : null}
 
               <p className="mt-6 text-center text-xs text-mutedSlate/70">
                 Defense applications follow the approved Panel Nomination → Concept → Proposal → Final → Manuscript sequence.

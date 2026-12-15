@@ -35,12 +35,22 @@ export default function RequireAuth({ children, allow }: RequireAuthProps) {
     // consolidated Admins.
     const stored = auth.accountType;
     if (
-      stored === 'student' || stored === 'panel' || stored === 'department_head'
+      stored === 'panel' || stored === 'department_head'
       || stored === 'dean' || stored === 'admin'
     ) {
-      // Trust stored academic roles over stale generic flags; a stored
-      // 'student' from a pre-login default still requires authentication.
-      if (stored !== 'student' || auth.isStudent || isAuthenticated) return stored;
+      // Trust stored academic/admin roles over stale generic flags.
+      return stored;
+    }
+    if (stored === 'student') {
+      // 'student' is also the pre-login/default stored value, so it must
+      // not override explicit role flags (e.g. a Panel account persisted
+      // with accountType 'student'). Fall through to flag resolution
+      // when any other role flag is set; a stored 'student' from a
+      // pre-login default still requires authentication.
+      const hasOtherRoleFlag = auth.isDepartmentHead || auth.isHeadDept
+        || auth.isDean || auth.isPanel || auth.isFaculty
+        || auth.isStaff || auth.isSuperuser;
+      if (!hasOtherRoleFlag && (auth.isStudent || isAuthenticated)) return 'student';
     }
     if (auth.isDepartmentHead || auth.isHeadDept) return 'department_head';
     if (auth.isDean) return 'dean';

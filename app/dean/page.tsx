@@ -8,7 +8,6 @@ import DeanSidebar from '@/components/common/dean/Sidebar';
 import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import ApprovalProgress from '@/components/common/workflow/ApprovalProgress';
 import { DeanFinalApproveCard } from '@/components/common/workflow/ApprovalActions';
-import NotificationsList from '@/components/common/workflow/NotificationsList';
 import ScheduleCalendar from '@/components/common/workflow/ScheduleCalendar';
 import StatCard from '@/components/common/workflow/StatCard';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
@@ -273,10 +272,6 @@ export default function DeanDashboardPage() {
           title="Defense schedules"
           emptyText="No defense schedules are attached to applications in this list."
         />
-      </section>
-
-      <section id="notifications" className="mt-8">
-        <NotificationsList limit={6} />
       </section>
 
       <p className="mt-6 max-w-3xl text-xs leading-5 text-mutedSlate">

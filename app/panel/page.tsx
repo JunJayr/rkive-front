@@ -16,7 +16,6 @@ import {
 import PanelSidebar from '@/components/common/panel/Sidebar';
 import { AcademicReviewTools } from '@/components/common/academic/AcademicWorkflowTools';
 import { Notice, StatusBadge } from '@/components/common/Feedback';
-import NotificationsList from '@/components/common/workflow/NotificationsList';
 import { AdviserNominationReviews } from '@/components/common/workflow/NominationReviews';
 import {
   PanelRegistrationCard,
@@ -521,10 +520,6 @@ export default function PanelDashboardPage() {
       >
         <AcademicReviewTools applications={applications} facultyId={facultyId} />
       </Panel>
-
-      <section id="notifications">
-        <NotificationsList limit={6} />
-      </section>
     </DashboardShell>
   );
 }

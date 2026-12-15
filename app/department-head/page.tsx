@@ -22,13 +22,13 @@ import {
   PanelRegistrationReviewQueue,
   StudentRegistrationReviewQueue,
 } from '@/components/common/workflow/Registrations';
+import { FacultySelector } from '@/components/common/workflow/FacultySelector';
 import ScheduleCalendar from '@/components/common/workflow/ScheduleCalendar';
 import DataTable from '@/components/common/workflow/DataTable';
 import StatCard from '@/components/common/workflow/StatCard';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 import Panel from '@/components/common/workflow/Panel';
-import NotificationsList from '@/components/common/workflow/NotificationsList';
 import { workflowErrorText } from '@/components/common/workflow/errors';
 
 export default function DepartmentHeadPage() {
@@ -274,10 +274,14 @@ export default function DepartmentHeadPage() {
                   <div className="flex flex-wrap items-end gap-3">
                     <div className="min-w-52 flex-1">
                       <label htmlFor="dh-faculty" className="rk-label">Panel / Adviser member</label>
-                      <select id="dh-faculty" value={facultyId} onChange={(e) => setFacultyId(e.target.value)} className="rk-input">
-                        <option value="">Choose member…</option>
-                        {availableFaculty.map((f) => <option key={f.facultyID} value={f.facultyID}>{f.name} — {f.department || 'No dept'}</option>)}
-                      </select>
+                      <FacultySelector
+                        id="dh-faculty"
+                        faculty={availableFaculty}
+                        value={facultyId}
+                        onChange={setFacultyId}
+                        department={selected.department}
+                        placeholder="Choose member…"
+                      />
                     </div>
                     <div>
                       <label htmlFor="dh-position" className="rk-label">Position</label>
@@ -412,10 +416,6 @@ export default function DepartmentHeadPage() {
           <p className="text-sm text-mutedSlate">Select an application first.</p>
         )}
       </Panel>
-
-      <section id="notifications">
-        <NotificationsList limit={6} />
-      </section>
     </DashboardShell>
   );
 }

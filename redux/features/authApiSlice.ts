@@ -5,6 +5,7 @@ interface Faculty {
 	name: string;
 	title?: string | null;
 	department?: string | null;
+	user_department?: string | null;
 	user?: number | string | null;
 	user_email?: string | null;
 	user_name?: string | null;
@@ -37,7 +38,7 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
 
 export function normalizeAccountType(value?: string | null): AccountType {
   const v = (value || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-  if (v === 'faculty' || v === 'panelist' || v === 'adviser' || v === 'panel_adviser') return 'panel';
+  if (v === 'panel' || v === 'faculty' || v === 'panelist' || v === 'adviser' || v === 'panel_adviser') return 'panel';
   if (v === 'user' || v === 'student') return 'student';
   if (v === 'headdept' || v === 'head_department' || v === 'department_head') return 'department_head';
   if (v === 'dean') return 'dean';
@@ -319,20 +320,6 @@ export interface DepartmentalClearanceRecord {
   granted_at?: string | null;
   head?: string | null;
   pending_revisions?: number;
-}
-
-export interface MentorshipRequestRecord {
-  id: number;
-  request_id: number;
-  research_title: string;
-  message: string;
-  status: 'pending' | 'accepted' | 'declined';
-  response_note: string;
-  panelist: string;
-  panelist_id: number;
-  requester: string;
-  created_at?: string | null;
-  responded_at?: string | null;
 }
 
 export type WorkflowStage = 'panel_nomination' | 'concept' | 'proposal' | 'final' | 'manuscript';
@@ -990,31 +977,6 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  }),
 
 	  // --- Academic responsibilities --------------------------------------
-	  getMentorshipRequests: builder.query<MentorshipRequestRecord[], void>({
-		query: () => '/mentorship/requests/',
-		providesTags: ['Academic'],
-	  }),
-	  createMentorshipRequest: builder.mutation<MentorshipRequestRecord, {
-	    faculty_id: number;
-	    research_title?: string;
-	    message?: string;
-	    nomination_id?: number;
-	  }>({
-		query: (body) => ({ url: '/mentorship/requests/', method: 'POST', body }),
-		invalidatesTags: ['Academic'],
-	  }),
-	  respondMentorshipRequest: builder.mutation<MentorshipRequestRecord, {
-	    request_id: number;
-	    decision: 'accept' | 'decline';
-	    note?: string;
-	  }>({
-		query: ({ request_id, ...body }) => ({
-		  url: `/mentorship/requests/${request_id}/respond/`,
-		  method: 'POST',
-		  body,
-		}),
-		invalidatesTags: ['Academic'],
-	  }),
 	  getEndorsement: builder.query<AcademicEndorsement | null, number>({
 		query: (applicationID) => `/academic/applications/${applicationID}/endorsement/`,
 		providesTags: ['Academic', 'Workflow'],
@@ -1472,9 +1434,6 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useLazyGetAccountTemplateQuery,
 	usePreviewAccountImportMutation,
 	useImportAccountsMutation,
-	useGetMentorshipRequestsQuery,
-	useCreateMentorshipRequestMutation,
-	useRespondMentorshipRequestMutation,
 	useGetEndorsementQuery,
 	useSetEndorsementMutation,
 	useGetRubricsQuery,

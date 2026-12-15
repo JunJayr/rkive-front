@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  Bell,
   CalendarDays,
   ClipboardList,
   GraduationCap,
@@ -50,7 +49,6 @@ export default function DepartmentHeadSidebar() {
           items: [
             { name: 'Schedule Calendar', href: '/department-head#schedule-calendar', icon: CalendarDays },
             { name: 'Schedule Management', href: '/department-head#schedules', icon: CalendarDays },
-            { name: 'Notifications', href: '/department-head#notifications', icon: Bell },
           ],
         },
       ]}

@@ -13,6 +13,7 @@ import {
   type PanelNomination,
   type RegistrationDecision,
 } from '@/redux/features/authApiSlice';
+import { FacultySelector } from './FacultySelector';
 import { formatDateTime, workflowErrorText, workflowInputClass } from './errors';
 import StageStepper, { type StageStep } from './StageStepper';
 
@@ -275,19 +276,14 @@ export function DepartmentHeadNominationReviews() {
                       <label htmlFor={`replace-${declined.assignment_id}`} className={labelClass}>
                         Replacement for {declined.name} ({declined.position_label})
                       </label>
-                      <select
+                      <FacultySelector
                         id={`replace-${declined.assignment_id}`}
+                        faculty={faculty.filter((f: any) => !assignedIds.has(f.facultyID))}
                         value={replacements[declined.assignment_id] ?? ''}
-                        onChange={(e) => setReplacements((prev) => ({ ...prev, [declined.assignment_id]: e.target.value }))}
-                        className={workflowInputClass}
-                      >
-                        <option value="">Select replacement panelist…</option>
-                        {faculty
-                          .filter((f: any) => !assignedIds.has(f.facultyID))
-                          .map((f: any) => (
-                            <option key={f.facultyID} value={f.facultyID}>{f.name}{f.department ? ` — ${f.department}` : ''}</option>
-                          ))}
-                      </select>
+                        onChange={(facultyId) => setReplacements((prev) => ({ ...prev, [declined.assignment_id]: facultyId }))}
+                        department={nomination.department}
+                        placeholder="Select replacement panelist…"
+                      />
                     </div>
                     <button
                       type="button"

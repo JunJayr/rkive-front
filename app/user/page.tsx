@@ -16,16 +16,14 @@ import {
 } from 'lucide-react';
 
 import Sidebar from '@/components/common/Sidebar';
-import { StudentAcademicTools } from '@/components/common/academic/AcademicWorkflowTools';
 import { EmptyState, StatusBadge } from '@/components/common/Feedback';
-import NotificationsList from '@/components/common/workflow/NotificationsList';
-import { StudentRegistrationCard } from '@/components/common/workflow/Registrations';
 import StatCard from '@/components/common/workflow/StatCard';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 import Panel from '@/components/common/workflow/Panel';
 import StageStepper, { type StageStep } from '@/components/common/workflow/StageStepper';
 import Layout from '@/components/utils/Layout';
+import { getRegistrationGate } from '@/components/common/workflow/registrationGate';
 import {
   useGetApplicationsQuery,
   useGetStudentRegistrationQuery,
@@ -65,10 +63,9 @@ export default function UserDashboardPage() {
     .flatMap((a) => (a.schedule ? [{ ...a.schedule, _title: a.research_title }] : []))
     .sort((a, b) => `${a.date} ${a.start_time}`.localeCompare(`${b.date} ${b.start_time}`));
   const nextSchedule = schedules[0];
-  const registrationLabel = registration
-    ? registration.status.replace(/_/g, ' ')
-    : 'Not submitted';
-  const registrationApproved = registration?.status === 'approved';
+  const registrationGate = getRegistrationGate(registration);
+  const registrationLabel = registrationGate.label;
+  const registrationApproved = registrationGate.isApproved;
 
   const stepperSteps: StageStep[] = [
     {
@@ -90,7 +87,7 @@ export default function UserDashboardPage() {
         ? 'done'
         : s.status === 'revision_required' || s.status === 'rejected'
           ? 'returned'
-          : !s.available
+          : !s.available || (s.key === 'panel_nomination' && !registrationApproved)
             ? 'locked'
             : 'current') as StageStep['state'],
       statusLabel: s.status ? s.status.replace(/_/g, ' ') : 'Not started',
@@ -100,10 +97,18 @@ export default function UserDashboardPage() {
   // The student's single most useful next action, derived from real API state.
   const nextAction = (() => {
     if (!registrationApproved) {
+      if (registrationGate.state === 'rejected') {
+        return {
+          title: 'Academic registration was rejected',
+          detail: registrationGate.message + (registrationGate.reason ? ` Adviser reason: ${registrationGate.reason}` : ''),
+          href: '/user/academic-registration',
+          cta: 'Review registration',
+        };
+      }
       if (registration?.status === 'submitted') {
         return {
           title: 'Academic registration is under review',
-          detail: 'Your department is reviewing your registration. You will be notified once a decision is recorded.',
+          detail: registrationGate.message,
           href: '/user/academic-registration',
           cta: 'View registration',
         };
@@ -232,19 +237,22 @@ export default function UserDashboardPage() {
                 <StageStepper steps={stepperSteps} ariaLabel="Research workflow progress" />
               </div>
               <ol className="divide-y divide-brandBorder/70">
-                {stages.map((stage, index) => (
+                {stages.map((stage, index) => {
+                  const lockedByRegistration = stage.key === 'panel_nomination' && !registrationApproved;
+                  const stageAvailable = stage.available && !lockedByRegistration;
+                  return (
                   <li key={stage.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brandNavy-50 text-xs font-bold text-brandNavy">
                       {index + 1}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-bold text-ink">{stage.label}</p>
-                      {!stage.available && !!stage.reason && (
-                        <p className="mt-0.5 text-xs text-[#7c4a08]">{stage.reason}</p>
+                      {!stageAvailable && (lockedByRegistration || !!stage.reason) && (
+                        <p className="mt-0.5 text-xs text-[#7c4a08]">{lockedByRegistration ? registrationGate.message : stage.reason}</p>
                       )}
                     </div>
                     <StatusBadge status={stage.status || 'draft'} label={stage.status ? stage.status.replace(/_/g, ' ') : 'not started'} />
-                    {stage.available ? (
+                    {stageAvailable ? (
                       <Link href={workflowHref(stage)} className="rk-link inline-flex items-center gap-1 !text-xs">
                         Open stage <ArrowUpRight size={13} aria-hidden />
                       </Link>
@@ -254,7 +262,8 @@ export default function UserDashboardPage() {
                       </span>
                     )}
                   </li>
-                ))}
+                  );
+                })}
               </ol>
             </>
           )}
@@ -329,10 +338,6 @@ export default function UserDashboardPage() {
                 </ul>
               )}
             </Panel>
-
-            <section id="academic-registration">
-              <StudentRegistrationCard />
-            </section>
           </div>
         </div>
 
@@ -359,17 +364,6 @@ export default function UserDashboardPage() {
               );
             })}
           </ul>
-        </Panel>
-
-        <section id="notifications" className="mb-6">
-          <NotificationsList limit={5} />
-        </section>
-
-        <Panel
-          title="Academic support"
-          description="Request mentorship from a Panel / Adviser and track revision items across your defense applications. Panel verification is recorded separately."
-        >
-          <StudentAcademicTools />
         </Panel>
       </DashboardShell>
     </Layout>

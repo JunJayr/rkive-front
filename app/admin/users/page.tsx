@@ -13,6 +13,7 @@ import {
   FiShield,
   FiTrash2,
   FiUploadCloud,
+  FiX,
 } from 'react-icons/fi';
 
 import Footer from '@/components/common/Footer';
@@ -23,10 +24,15 @@ import {
   StatusBadge,
 } from '@/components/common/Feedback';
 import Sidebar from '@/components/common/admin/Sidebar';
+import {
+  accountDisplayName,
+  accountReviewInfo,
+  resolveAccountRole,
+  ROLE_BADGE_CLASSES,
+} from '@/components/common/admin/accountDirectory';
 import { useDepartmentOptions } from '@/hooks';
 import {
   ACCOUNT_TYPE_LABELS,
-  normalizeAccountType,
   useAddUserMutation,
   useBulkDeleteAccountsMutation,
   useGetUserProfileQuery,
@@ -75,6 +81,8 @@ type AccountUser = {
   role?: AccountType;
   role_label?: string;
   role_needs_review?: boolean;
+  registration_status?: string;
+  registration_legacy_exempt?: boolean;
 };
 
 function errorMessage(error: unknown): string {
@@ -91,23 +99,39 @@ function errorMessage(error: unknown): string {
 }
 
 function resolveRole(user: AccountUser): AccountType {
-  const canonical = normalizeAccountType(user.role || user.account_type);
-  if (canonical !== 'student') return canonical;
-  if (user.is_superuser) return 'admin';
-  if (user.is_dean) return 'dean';
-  if (user.is_staff) return 'admin';
-  if (user.is_department_head || user.is_headdept) return 'department_head';
-  if (user.is_faculty) return 'panel';
-  return 'student';
+  // Canonical resolution lives in accountDirectory.ts (shared/tested).
+  return resolveAccountRole(user);
+}
+
+function RoleBadge({ user }: { user: AccountUser }) {
+  const role = resolveRole(user);
+  return (
+    <span className={`rk-badge ${ROLE_BADGE_CLASSES[role]}`}>
+      {user.role_label || ACCOUNT_TYPE_LABELS[role]}
+    </span>
+  );
+}
+
+function ReviewBadge({ user }: { user: AccountUser }) {
+  const review = accountReviewInfo(user);
+  if (!review.badge) return <span className="text-xs text-mutedSlate">—</span>;
+  return <span className={`rk-badge rk-badge--${review.badge}`}>{review.label}</span>;
 }
 
 export default function AdminUsersPage() {
   const { data: profile } = useGetUserProfileQuery();
 
+  const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [role, setRole] = useState<AccountType | ''>('');
   const [department, setDepartment] = useState('');
   const [status, setStatus] = useState<'active' | 'inactive' | ''>('');
+
+  // Debounce the server-side search so typing does not fire a request per keystroke.
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(searchInput.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   const filters = useMemo(() => ({
     search: search.trim(),
@@ -150,14 +174,26 @@ export default function AdminUsersPage() {
   const [commitImport, { isLoading: importing }] = useImportAccountsMutation();
 
   const [selectedUser, setSelectedUser] = useState<AccountUser | null>(null);
+  const [confirmDeactivate, setConfirmDeactivate] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
   const [accessNotice, setAccessNotice] = useState<NoticeState | null>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
 
+  const currentUserId = profile?.userID !== undefined && profile?.userID !== null
+    ? String(profile.userID)
+    : '';
+  const isSelfAccount = (userID: string | number) => currentUserId !== '' && String(userID) === currentUserId;
+
   const visibleIds = useMemo(
     () => users.map((user) => String(user.userID)),
     [users],
+  );
+  // Select-all never includes the signed-in administrator's own account:
+  // it cannot be bulk-deleted (the backend also refuses it).
+  const selectableIds = useMemo(
+    () => visibleIds.filter((id) => id !== currentUserId),
+    [visibleIds, currentUserId],
   );
 
   const userDepartments = useMemo(
@@ -180,9 +216,9 @@ export default function AdminUsersPage() {
 
   useEffect(() => {
     if (!selectAllRef.current) return;
-    const selectedVisible = visibleIds.filter((id) => selectedIds.includes(id)).length;
-    selectAllRef.current.indeterminate = selectedVisible > 0 && selectedVisible < visibleIds.length;
-  }, [selectedIds, visibleIds]);
+    const selectedVisible = selectableIds.filter((id) => selectedIds.includes(id)).length;
+    selectAllRef.current.indeterminate = selectedVisible > 0 && selectedVisible < selectableIds.length;
+  }, [selectedIds, selectableIds]);
 
   const roleCounts = useMemo(() => {
     const counts: Record<AccountType, number> = {
@@ -195,10 +231,20 @@ export default function AdminUsersPage() {
   const openManage = (user: AccountUser) => {
     setSelectedUser({ ...user });
     setAccessNotice(null);
+    setConfirmDeactivate(false);
   };
 
+  useEffect(() => {
+    if (!selectedUser) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !savingAccess) setSelectedUser(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [selectedUser, savingAccess]);
+
   const toggleSelectAll = (checked: boolean) => {
-    setSelectedIds(checked ? visibleIds : []);
+    setSelectedIds(checked ? selectableIds : []);
   };
 
   const toggleSelect = (userID: string, checked: boolean) => {
@@ -222,16 +268,22 @@ export default function AdminUsersPage() {
 
   const confirmBulkDelete = async () => {
     setPageNotice(null);
+    const accountsById = new Map(users.map((user) => [String(user.userID), user]));
     try {
       const result = await bulkDelete(selectedIds).unwrap();
-      const skippedText = result.counts.skipped
-        ? ` ${result.counts.skipped} skipped.`
-        : '';
+      const skippedDetails = (result.skipped || []).map((entry) => {
+        const account = accountsById.get(String(entry.userID));
+        const label = account ? account.email : 'An account';
+        return `${label}: ${entry.reason}`;
+      });
       setPageNotice({
         tone: result.counts.skipped ? 'warning' : 'success',
-        text: `${result.counts.deleted} account(s) deleted.${skippedText}`,
+        text: `${result.counts.deleted} account(s) deleted.`
+          + (skippedDetails.length ? ` Skipped — ${skippedDetails.join('; ')}` : ''),
       });
-      setSelectedIds([]);
+      // Keep only the accounts the backend skipped still selected.
+      const skippedIds = new Set((result.skipped || []).map((entry) => String(entry.userID)));
+      setSelectedIds((previous) => previous.filter((id) => skippedIds.has(id)));
       setBulkConfirmOpen(false);
       setSelectedUser(null);
       void refetchUsers();
@@ -241,16 +293,38 @@ export default function AdminUsersPage() {
     }
   };
 
+  const toggleActive = async () => {
+    if (!selectedUser || isSelfAccount(selectedUser.userID)) return;
+    const nextActive = !selectedUser.is_active;
+    setAccessNotice(null);
+    try {
+      await updateUser({
+        userID: selectedUser.userID,
+        userData: { is_active: nextActive } as never,
+      }).unwrap();
+      setSelectedUser((current) => (current ? { ...current, is_active: nextActive } : current));
+      setConfirmDeactivate(false);
+      setAccessNotice({
+        tone: 'success',
+        text: nextActive
+          ? `Account activated for ${selectedUser.email}.`
+          : `Account deactivated for ${selectedUser.email}. They can no longer sign in.`,
+      });
+      void refetchUsers();
+    } catch (error) {
+      setAccessNotice({ tone: 'error', text: errorMessage(error) });
+    }
+  };
+
   const exportCsv = () => {
     const headers = [
-      'userID', 'first_name', 'last_name', 'email', 'account_type',
+      'first_name', 'last_name', 'email', 'account_type',
       'department', 'is_active',
     ];
     const escape = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
     const lines = [
       headers.join(','),
       ...users.map((user) => [
-        user.userID,
         user.first_name,
         user.last_name,
         user.email,
@@ -270,6 +344,7 @@ export default function AdminUsersPage() {
   const saveAccess = async () => {
     if (!selectedUser) return;
     const accountType = resolveRole(selectedUser);
+    const isSelf = isSelfAccount(selectedUser.userID);
     const userData: Record<string, unknown> = {
       first_name: selectedUser.first_name,
       last_name: selectedUser.last_name,
@@ -277,8 +352,9 @@ export default function AdminUsersPage() {
       department: selectedUser.department || '',
     };
 
-    // Superuser status is never granted from this screen.
-    {
+    // Superuser status is never granted from this screen. Administrators
+    // also never change their own role/privileges (enforced server-side too).
+    if (!isSelf) {
       Object.assign(userData, {
         account_type: accountType,
         role: accountType,
@@ -416,11 +492,15 @@ export default function AdminUsersPage() {
   };
 
   const resetFilters = () => {
+    setSearchInput('');
     setSearch('');
     setRole('');
     setDepartment('');
     setStatus('');
+    setSelectedIds([]);
   };
+
+  const hasActiveFilters = Boolean(searchInput || search || role || department || status);
 
   const validPreview = importResult?.rows.filter((row) => row.status === 'valid') || [];
   const failedRows = importResult?.rows.filter((row) => row.status !== 'success') || [];
@@ -485,6 +565,7 @@ export default function AdminUsersPage() {
                   <h2 className="rk-section-title">Account directory</h2>
                   <p className="mt-1 text-xs text-mutedSlate">
                     Search accounts, review roles, and manage privileged access from the same table.
+                    Status shows sign-in activation; Review shows role/registration review state.
                   </p>
                 </div>
                 {usersFetching && !usersLoading ? <ActionSpinner label="Refreshing accounts" /> : null}
@@ -497,17 +578,17 @@ export default function AdminUsersPage() {
                     <FiSearch size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-mutedSlate" aria-hidden="true" />
                     <input
                       className="rk-input pl-10"
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
+                      value={searchInput}
+                      onChange={(event) => setSearchInput(event.target.value)}
                       placeholder="Name or email"
-                      aria-label="Search accounts"
+                      aria-label="Search accounts by name or email"
                     />
                   </div>
                 </label>
                 <label className="block">
                   <span className="mb-2 block text-xs font-bold text-mutedSlate">Role</span>
                   <select className="rk-input" value={role} onChange={(event) => setRole(event.target.value as AccountType | '')}>
-                    <option value="">All roles</option>
+                    <option value="">All Roles</option>
                     {ALL_ROLES.map((item) => (
                       <option key={item} value={item}>{ACCOUNT_TYPE_LABELS[item]}</option>
                     ))}
@@ -520,7 +601,7 @@ export default function AdminUsersPage() {
                     value={department}
                     onChange={(event) => setDepartment(event.target.value)}
                   >
-                    <option value="">All departments</option>
+                    <option value="">All Departments</option>
                     {filterDepartmentOptions.map((item) => (
                       <option key={item.value} value={item.value}>{item.label}</option>
                     ))}
@@ -533,9 +614,9 @@ export default function AdminUsersPage() {
                     value={status}
                     onChange={(event) => setStatus(event.target.value as 'active' | 'inactive' | '')}
                   >
-                    <option value="">All statuses</option>
+                    <option value="">All Statuses</option>
                     <option value="active">Active</option>
-                    <option value="inactive">Awaiting activation</option>
+                    <option value="inactive">Inactive</option>
                   </select>
                 </label>
               </div>
@@ -581,7 +662,8 @@ export default function AdminUsersPage() {
                   />
                 </div>
               ) : usersLoading ? (
-                <div className="mt-6 space-y-3">
+                <div className="mt-6 space-y-3" role="status" aria-busy="true" aria-label="Loading accounts">
+                  <p className="sr-only">Loading accounts…</p>
                   {Array.from({ length: 4 }).map((_, index) => (
                     <div key={index} className="rk-skeleton h-14 w-full" />
                   ))}
@@ -589,13 +671,56 @@ export default function AdminUsersPage() {
               ) : users.length === 0 ? (
                 <div className="mt-6">
                   <EmptyState
-                    title="No accounts match these filters."
-                    description="Adjust the filters or create a new account below."
-                    action={<button type="button" className="rk-button-secondary" onClick={resetFilters}>Clear filters</button>}
+                    title={hasActiveFilters ? 'No accounts match these filters.' : 'No accounts yet.'}
+                    description={hasActiveFilters
+                      ? 'No accounts match the current search and filters. Reset the filters to see every account.'
+                      : 'Create the first account below, or import accounts from a CSV file.'}
+                    action={hasActiveFilters
+                      ? <button type="button" className="rk-button-secondary" onClick={resetFilters}>Reset filters</button>
+                      : undefined}
                   />
                 </div>
               ) : (
-                <div className="mt-6 overflow-x-auto">
+                <>
+                {/* Mobile account cards (table below is hidden on small screens) */}
+                <div className="mt-6 space-y-3 md:hidden">
+                  {users.map((user) => (
+                    <div key={user.userID} className="rk-card p-4">
+                      <div className="flex items-start gap-3">
+                        <input
+                          type="checkbox"
+                          className="mt-1 h-4 w-4 shrink-0 accent-brandNavy"
+                          checked={selectedIds.includes(String(user.userID))}
+                          onChange={(event) => toggleSelect(String(user.userID), event.target.checked)}
+                          disabled={isSelfAccount(user.userID)}
+                          aria-label={`Select ${accountDisplayName(user)}`}
+                          title={isSelfAccount(user.userID) ? 'You cannot delete your own account' : undefined}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-semibold text-ink">{accountDisplayName(user)}</p>
+                          <p className="break-all text-xs text-mutedSlate">{user.email}</p>
+                        </div>
+                        <button
+                          type="button"
+                          className="rk-button-secondary shrink-0"
+                          onClick={() => openManage(user)}
+                          aria-label={`Manage ${accountDisplayName(user)}`}
+                        >
+                          Manage
+                        </button>
+                      </div>
+                      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                        <RoleBadge user={user} />
+                        <StatusBadge status={user.is_active ? 'active' : 'inactive'} label={user.is_active ? 'Active' : 'Inactive'} />
+                        <ReviewBadge user={user} />
+                      </div>
+                      <p className="mt-2 text-xs text-mutedSlate">
+                        <span className="font-semibold text-ink">Department:</span> {user.department || '—'}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-6 hidden overflow-x-auto md:block">
                   <table className="rk-table min-w-[900px]">
                     <thead>
                       <tr>
@@ -604,10 +729,11 @@ export default function AdminUsersPage() {
                             ref={selectAllRef}
                             type="checkbox"
                             className="h-4 w-4 accent-brandNavy"
-                            checked={visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id))}
+                            checked={selectableIds.length > 0 && selectableIds.every((id) => selectedIds.includes(id))}
                             onChange={(event) => toggleSelectAll(event.target.checked)}
-                            disabled={!visibleIds.length}
+                            disabled={!selectableIds.length}
                             aria-label="Select all accounts on this page"
+                            title="Selects the accounts shown here, except your own account"
                           />
                         </th>
                         <th>Account</th>
@@ -627,32 +753,26 @@ export default function AdminUsersPage() {
                               className="h-4 w-4 accent-brandNavy"
                               checked={selectedIds.includes(String(user.userID))}
                               onChange={(event) => toggleSelect(String(user.userID), event.target.checked)}
-                              disabled={String(user.userID) === String(profile?.userID)}
-                              aria-label={`Select ${user.email}`}
-                              title={String(user.userID) === String(profile?.userID) ? 'You cannot delete your own account' : undefined}
+                              disabled={isSelfAccount(user.userID)}
+                              aria-label={`Select ${accountDisplayName(user)}`}
+                              title={isSelfAccount(user.userID) ? 'You cannot delete your own account' : undefined}
                             />
                           </td>
                           <td>
-                            <p className="font-semibold">{user.first_name} {user.last_name}</p>
-                            <p className="text-xs text-mutedSlate">{user.email}</p>
-                            <p className="rk-id">ID {user.userID}</p>
+                            <p className="font-semibold text-ink">{accountDisplayName(user)}</p>
+                            <p className="max-w-[240px] break-all text-xs text-mutedSlate" title={user.email}>{user.email}</p>
                           </td>
-                          <td>
-                            <span className="rk-badge bg-brandNavy-50 text-brandNavy">
-                              {user.role_label || ACCOUNT_TYPE_LABELS[resolveRole(user)]}
-                            </span>
-                          </td>
+                          <td><RoleBadge user={user} /></td>
                           <td className="text-sm">{user.department || '—'}</td>
-                          <td><StatusBadge status={user.is_active ? 'active' : 'inactive'} /></td>
-                          <td>
-                            {user.role_needs_review ? (
-                              <span className="rk-badge bg-amber-100 text-amber-800">Needs review</span>
-                            ) : (
-                              <span className="text-xs text-mutedSlate">OK</span>
-                            )}
-                          </td>
+                          <td><StatusBadge status={user.is_active ? 'active' : 'inactive'} label={user.is_active ? 'Active' : 'Inactive'} /></td>
+                          <td><ReviewBadge user={user} /></td>
                           <td className="text-right">
-                            <button type="button" className="rk-button-secondary" onClick={() => openManage(user)}>
+                            <button
+                              type="button"
+                              className="rk-button-secondary"
+                              onClick={() => openManage(user)}
+                              aria-label={`Manage ${accountDisplayName(user)}`}
+                            >
                               Manage
                             </button>
                           </td>
@@ -661,6 +781,7 @@ export default function AdminUsersPage() {
                     </tbody>
                   </table>
                 </div>
+                </>
               )}
             </section>
 
@@ -911,71 +1032,180 @@ export default function AdminUsersPage() {
       </div>
 
       {selectedUser ? (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-4">
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="mb-5 flex items-center gap-2">
-              <FiShield className="text-brandNavy" />
-              <h3 className="text-lg font-bold text-brandNavy">Manage privileged access</h3>
-            </div>
-            <p className="text-sm text-slate-600">
-              {selectedUser.first_name} {selectedUser.last_name} — {selectedUser.email}
-            </p>
-            <label className="mt-4 block">
-              <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-mutedSlate">Department</span>
-              <select
-                className="rk-input"
-                value={selectedUser.department || ''}
-                onChange={(event) => setSelectedUser({ ...selectedUser, department: event.target.value })}
-              >
-                <option value="">Select department</option>
-                {editDepartmentOptions.map((item) => (
-                  <option key={item.value} value={item.value}>{item.label}</option>
-                ))}
-              </select>
-            </label>
-            {(
-              <div className="mt-5 space-y-2">
-                {CREATABLE_ROLES.map((item) => (
-                  <label
-                    key={item}
-                    className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 ${
-                      resolveRole(selectedUser) === item
-                        ? 'border-brandNavy bg-brandNavy-50'
-                        : 'border-slate-200'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="access_role"
-                      checked={resolveRole(selectedUser) === item}
-                      onChange={() => setSelectedUser({
-                        ...selectedUser,
-                        account_type: item,
-                        role: item,
-                        is_staff: item === 'admin',
-                        is_superuser: false,
-                        is_department_head: item === 'department_head',
-                        is_headdept: item === 'department_head',
-                        is_faculty: item === 'panel',
-                        is_student: item === 'student',
-                      })}
-                    />
-                    <span className="text-sm font-semibold">{ACCOUNT_TYPE_LABELS[item]}</span>
-                  </label>
-                ))}
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-4"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !savingAccess) setSelectedUser(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="manage-account-title"
+            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl"
+          >
+            <div className="mb-5 flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <FiShield className="text-brandNavy" aria-hidden="true" />
+                <h3 id="manage-account-title" className="text-lg font-bold text-brandNavy">Manage account</h3>
               </div>
-            )}
-            {!selectedUser.is_active ? (
               <button
                 type="button"
-                className="rk-button-secondary mt-3"
-                onClick={() => void resendActivation()}
-                disabled={sendingActivation}
+                className="rk-button-secondary !px-2.5"
+                onClick={() => setSelectedUser(null)}
+                disabled={savingAccess}
+                aria-label="Close account management"
               >
-                {sendingActivation ? <ActionSpinner label="Sending" /> : <FiMail size={15} aria-hidden="true" />}
-                Resend activation link
+                <FiX size={16} aria-hidden="true" />
               </button>
-            ) : null}
+            </div>
+
+            <section aria-label="Account information" className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
+              <h4 className="mb-3 text-xs font-bold uppercase tracking-wide text-mutedSlate">Account information</h4>
+              <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-xs font-semibold text-mutedSlate">Name</dt>
+                  <dd className="mt-0.5 font-semibold text-ink">{accountDisplayName(selectedUser)}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-semibold text-mutedSlate">Email</dt>
+                  <dd className="mt-0.5 break-all text-ink">{selectedUser.email}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-semibold text-mutedSlate">Role</dt>
+                  <dd className="mt-1"><RoleBadge user={selectedUser} /></dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-semibold text-mutedSlate">Department</dt>
+                  <dd className="mt-0.5 text-ink">{selectedUser.department || '—'}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-semibold text-mutedSlate">Activation status</dt>
+                  <dd className="mt-1">
+                    <StatusBadge status={selectedUser.is_active ? 'active' : 'inactive'} label={selectedUser.is_active ? 'Active' : 'Inactive'} />
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs font-semibold text-mutedSlate">Review</dt>
+                  <dd className="mt-1"><ReviewBadge user={selectedUser} /></dd>
+                </div>
+              </dl>
+              {resolveRole(selectedUser) === 'student' ? (
+                <p className="mt-3 text-xs leading-5 text-mutedSlate">
+                  Academic registration approval is managed in the registration review workflows; this directory only shows its status.
+                </p>
+              ) : null}
+            </section>
+
+            <section aria-label="Account actions" className="mt-6">
+              <h4 className="mb-3 text-xs font-bold uppercase tracking-wide text-mutedSlate">Account actions</h4>
+              {isSelfAccount(selectedUser.userID) ? (
+                <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-800">
+                  This is your own account. You cannot change your own role or deactivate your own account; another administrator must do that.
+                </p>
+              ) : null}
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-mutedSlate">Department</span>
+                <select
+                  className="rk-input"
+                  value={selectedUser.department || ''}
+                  disabled={isSelfAccount(selectedUser.userID)}
+                  onChange={(event) => setSelectedUser({ ...selectedUser, department: event.target.value })}
+                >
+                  <option value="">Select department</option>
+                  {editDepartmentOptions.map((item) => (
+                    <option key={item.value} value={item.value}>{item.label}</option>
+                  ))}
+                </select>
+              </label>
+              <fieldset className="mt-5">
+                <legend className="mb-2 text-xs font-bold uppercase tracking-wide text-mutedSlate">Role</legend>
+                <div className="space-y-2">
+                  {CREATABLE_ROLES.map((item) => (
+                    <label
+                      key={item}
+                      className={`flex items-center gap-3 rounded-xl border px-4 py-3 ${
+                        isSelfAccount(selectedUser.userID) ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                      } ${
+                        resolveRole(selectedUser) === item
+                          ? 'border-brandNavy bg-brandNavy-50'
+                          : 'border-slate-200'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="access_role"
+                        disabled={isSelfAccount(selectedUser.userID)}
+                        checked={resolveRole(selectedUser) === item}
+                        onChange={() => setSelectedUser({
+                          ...selectedUser,
+                          account_type: item,
+                          role: item,
+                          is_staff: item === 'admin',
+                          is_superuser: false,
+                          is_department_head: item === 'department_head',
+                          is_headdept: item === 'department_head',
+                          is_faculty: item === 'panel',
+                          is_student: item === 'student',
+                        })}
+                      />
+                      <span className="text-sm font-semibold">{ACCOUNT_TYPE_LABELS[item]}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                {selectedUser.is_active ? (
+                  confirmDeactivate ? (
+                    <span className="flex flex-wrap items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
+                      Deactivate this account? They will no longer be able to sign in.
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-60"
+                        onClick={() => void toggleActive()}
+                        disabled={savingAccess || isSelfAccount(selectedUser.userID)}
+                      >
+                        Confirm deactivation
+                      </button>
+                      <button type="button" className="rk-button-secondary !px-3 !py-1.5" onClick={() => setConfirmDeactivate(false)}>
+                        Keep active
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="rk-btn-danger-outline"
+                      onClick={() => setConfirmDeactivate(true)}
+                      disabled={isSelfAccount(selectedUser.userID)}
+                      title={isSelfAccount(selectedUser.userID) ? 'You cannot deactivate your own account' : undefined}
+                    >
+                      Deactivate account
+                    </button>
+                  )
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="rk-btn-success"
+                      onClick={() => void toggleActive()}
+                      disabled={savingAccess || isSelfAccount(selectedUser.userID)}
+                    >
+                      Activate account
+                    </button>
+                    <button
+                      type="button"
+                      className="rk-button-secondary"
+                      onClick={() => void resendActivation()}
+                      disabled={sendingActivation}
+                    >
+                      {sendingActivation ? <ActionSpinner label="Sending" /> : <FiMail size={15} aria-hidden="true" />}
+                      Resend activation link
+                    </button>
+                  </>
+                )}
+              </div>
+            </section>
 
             {accessNotice ? (
               <div className="mt-4">
@@ -986,8 +1216,8 @@ export default function AdminUsersPage() {
                 />
               </div>
             ) : null}
-            <div className="mt-6 flex justify-end gap-3">
-              <button type="button" className="rk-button-secondary" onClick={() => setSelectedUser(null)}>
+            <div className="mt-6 flex justify-end gap-3 border-t border-slate-100 pt-5">
+              <button type="button" className="rk-button-secondary" onClick={() => setSelectedUser(null)} disabled={savingAccess}>
                 Cancel
               </button>
               <button
@@ -997,7 +1227,7 @@ export default function AdminUsersPage() {
                 className="inline-flex items-center gap-2 rounded-xl bg-brandNavy px-5 py-2 text-sm font-bold text-white disabled:opacity-60"
               >
                 <FiSave size={16} aria-hidden="true" />
-                {savingAccess ? 'Saving...' : 'Save'}
+                {savingAccess ? 'Saving...' : 'Save changes'}
               </button>
             </div>
           </div>
@@ -1012,8 +1242,16 @@ export default function AdminUsersPage() {
               <h3 className="text-lg font-bold">Delete {selectedIds.length} account(s)?</h3>
             </div>
             <p className="mt-4 text-sm text-slate-600">
-              All selected accounts will lose system access immediately. Your own account is skipped automatically. This cannot be undone.
+              All selected accounts will lose system access immediately. Your own account cannot be selected and is also skipped by the server. This cannot be undone.
             </p>
+            <ul className="mt-3 max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200 px-4 py-3 text-xs text-slate-700" aria-label="Accounts to be deleted">
+              {users.filter((user) => selectedIds.includes(String(user.userID))).map((user) => (
+                <li key={user.userID} className="break-all">
+                  <span className="font-semibold text-ink">{accountDisplayName(user)}</span>
+                  <span className="text-mutedSlate"> — {user.email}</span>
+                </li>
+              ))}
+            </ul>
             <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-800">
               Historical nominations and audit records are preserved. Linked Panel / Adviser roster names remain available for past assignments.
             </p>

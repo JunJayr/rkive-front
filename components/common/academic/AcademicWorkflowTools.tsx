@@ -7,25 +7,18 @@ import {
   FiList,
   FiSave,
   FiShield,
-  FiUsers,
 } from 'react-icons/fi';
 
 import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import {
-  useGetApplicationsQuery,
   useGetClearanceQuery,
   useGetEndorsementQuery,
-  useGetFacultyQuery,
-  useGetMentorshipRequestsQuery,
-  useGetPanelNominationsQuery,
   useGetPanelScoresQuery,
   useGetRevisionItemsQuery,
   useGetRubricsQuery,
   useActOnRevisionItemMutation,
-  useCreateMentorshipRequestMutation,
   useCreateRubricMutation,
   useGrantClearanceMutation,
-  useRespondMentorshipRequestMutation,
   useSavePanelScoresMutation,
   useSetEndorsementMutation,
   type WorkflowApplication,
@@ -101,56 +94,7 @@ export function AcademicReviewTools({
       {selected && !isAdviser ? (
         <p className="text-xs text-mutedSlate">Adviser endorsement is managed by the assigned adviser for this application.</p>
       ) : null}
-      <MentorshipResponseCard />
     </div>
-  );
-}
-
-function MentorshipResponseCard() {
-  const { data: requests = [], isLoading, refetch } = useGetMentorshipRequestsQuery();
-  const [respond, { isLoading: saving }] = useRespondMentorshipRequestMutation();
-  const [notes, setNotes] = useState<Record<number, string>>({});
-  const [notice, setNotice] = useState<NoticeState>(null);
-
-  const decide = async (requestID: number, decision: 'accept' | 'decline') => {
-    setNotice(null);
-    try {
-      await respond({ request_id: requestID, decision, note: notes[requestID] || '' }).unwrap();
-      setNotice({ tone: 'success', text: `Mentorship request ${decision === 'accept' ? 'accepted' : 'declined'}.` });
-      await refetch();
-    } catch (error) {
-      setNotice({ tone: 'error', text: messageOf(error) });
-    }
-  };
-
-  return (
-    <ToolCard title="Mentorship requests" icon={<FiUsers />}>
-      {isLoading ? <ActionSpinner label="Loading requests" /> : requests.length === 0 ? (
-        <p className="text-xs text-mutedSlate">No mentorship requests awaiting your response.</p>
-      ) : (
-        <ul className="space-y-3">
-          {requests.map((request) => (
-            <li key={request.request_id} className="rounded-xl border border-brandBorder bg-brandSurface/60 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-ink">{request.research_title || 'Untitled research'}</p>
-                <StatusBadge status={request.status} />
-              </div>
-              <p className="mt-1 text-xs text-mutedSlate">From {request.requester}{request.message ? ` · ${request.message}` : ''}</p>
-              {request.status === 'pending' ? (
-                <div className="mt-2 space-y-2">
-                  <input aria-label={`Response note for ${request.research_title}`} value={notes[request.request_id] ?? ''} onChange={(event) => setNotes((prev) => ({ ...prev, [request.request_id]: event.target.value }))} placeholder="Optional note" className="rk-input" />
-                  <div className="flex gap-2">
-                    <button type="button" onClick={() => void decide(request.request_id, 'accept')} disabled={saving} className="rk-btn-primary disabled:opacity-50">Accept</button>
-                    <button type="button" onClick={() => void decide(request.request_id, 'decline')} disabled={saving} className="rk-btn-secondary disabled:opacity-50">Decline</button>
-                  </div>
-                </div>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      )}
-      {notice ? <Notice tone={notice.tone} title="Mentorship" message={notice.text} /> : null}
-    </ToolCard>
   );
 }
 
@@ -356,130 +300,13 @@ function RevisionVerificationCard({ applicationID }: { applicationID: number }) 
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Student tools                                                               */
-/* -------------------------------------------------------------------------- */
-
-export function StudentAcademicTools() {
-  return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      <NominationPanelStatusCard />
-      <MentorshipCard />
-      <StudentRevisionCard />
-    </div>
-  );
-}
-
-function NominationPanelStatusCard() {
-  const { data: nominations = [], isLoading } = useGetPanelNominationsQuery();
-
-  return (
-    <ToolCard title="Panel nomination status" icon={<FiUsers />}>
-      {isLoading ? <ActionSpinner label="Loading nominations" /> : nominations.length === 0 ? (
-        <p className="text-xs text-mutedSlate">No panel nominations submitted yet.</p>
-      ) : (
-        <div className="space-y-4">
-          {nominations.map((nomination) => (
-            <div key={nomination.nomination_id} className="rounded-xl border border-brandBorder bg-brandSurface/60 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-ink">{nomination.research_title || 'Untitled research'}</p>
-                <StatusBadge status={nomination.status} />
-              </div>
-              <p className="mt-1 text-xs text-mutedSlate">Nomination #{nomination.nomination_id}</p>
-              {!!nomination.panel_invitations?.length ? (
-                <ul className="mt-3 space-y-2">
-                  {nomination.panel_invitations.map((member) => (
-                    <li key={member.assignment_id} className="rounded-lg bg-white px-3 py-2 text-xs ring-1 ring-brandBorder">
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="text-mutedSlate"><span className="font-semibold text-ink">{member.name}</span> <span className="text-mutedSlate/70">- {member.position_label}</span></span>
-                        <StatusBadge
-                          status={member.response}
-                          label={member.response === 'accepted' ? 'Accepted' : member.response === 'declined' ? 'Declined' : 'Pending'}
-                        />
-                      </span>
-                      {member.response_reason ? (
-                        <span className="mt-1 block font-semibold text-[#9c2b2b]">Decline reason: {member.response_reason}</span>
-                      ) : null}
-                      {member.responded_at ? (
-                        <span className="mt-0.5 block text-mutedSlate/70">Responded {member.responded_at}</span>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-2 text-xs text-mutedSlate">No panel invitation responses yet.</p>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </ToolCard>
-  );
-}
-
-function MentorshipCard() {
-  const { data: faculty = [] } = useGetFacultyQuery();
-  const { data: requests = [], isLoading, refetch } = useGetMentorshipRequestsQuery();
-  const [createRequest, { isLoading: creating }] = useCreateMentorshipRequestMutation();
-  const [facultyId, setFacultyId] = useState('');
-  const [title, setTitle] = useState('');
-  const [message, setMessage] = useState('');
-  const [notice, setNotice] = useState<NoticeState>(null);
-
-  const submit = async () => {
-    if (!facultyId) return;
-    setNotice(null);
-    try {
-      await createRequest({ faculty_id: Number(facultyId), research_title: title, message }).unwrap();
-      setNotice({ tone: 'success', text: 'Mentorship request sent.' });
-      setFacultyId('');
-      setTitle('');
-      setMessage('');
-      await refetch();
-    } catch (error) {
-      setNotice({ tone: 'error', text: messageOf(error) });
-    }
-  };
-
-  return (
-    <ToolCard title="Mentorship requests" icon={<FiUsers />}>
-      <label className="block text-xs font-semibold text-mutedSlate">
-        Panel / Adviser
-        <select value={facultyId} onChange={(event) => setFacultyId(event.target.value)} className="rk-input mt-1">
-          <option value="">Select a reviewer</option>
-          {faculty.map((member) => <option key={member.facultyID} value={member.facultyID}>{member.name}{member.department ? ` — ${member.department}` : ''}</option>)}
-        </select>
-      </label>
-      <input aria-label="Research title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Research title" className="rk-input" />
-      <textarea aria-label="Message" value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Introduce your group and your research" rows={3} className="rk-input" />
-      <button type="button" onClick={() => void submit()} disabled={creating || !facultyId} className="rk-btn-primary disabled:opacity-50">
-        {creating ? <ActionSpinner label="Sending" /> : 'Request mentorship'}
-      </button>
-      <div className="border-t border-brandBorder pt-3">
-        <p className="mb-2 text-xs font-bold uppercase tracking-wide text-mutedSlate">Your requests</p>
-        {isLoading ? <ActionSpinner label="Loading requests" /> : requests.length === 0 ? (
-          <p className="text-xs text-mutedSlate">No requests yet.</p>
-        ) : (
-          <ul className="space-y-2">
-            {requests.map((request) => (
-              <li key={request.request_id} className="flex items-center justify-between gap-2 rounded-lg bg-brandSurface px-3 py-2 text-xs">
-                <span className="text-ink">{request.research_title || 'Untitled research'} · {request.panelist}</span>
-                <StatusBadge status={request.status} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      {notice ? <Notice tone={notice.tone} title="Mentorship" message={notice.text} /> : null}
-    </ToolCard>
-  );
-}
-
-function StudentRevisionCard() {
-  const { data: applications = [] } = useGetApplicationsQuery({ scope: 'mine' });
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const selected = applications.find((app) => app.application_id === selectedId) || applications[0] || null;
-  const { data: items = [], isLoading, refetch } = useGetRevisionItemsQuery(selected?.application_id ?? 0);
+/**
+ * Student revision-item responses for one application. Rendered on the
+ * defense application form (not the dashboard) so students can mark items
+ * addressed for panel verification in context.
+ */
+export function ApplicationRevisionItemsCard({ applicationID }: { applicationID: number }) {
+  const { data: items = [], isLoading, refetch } = useGetRevisionItemsQuery(applicationID);
   const [act, { isLoading: saving }] = useActOnRevisionItemMutation();
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [notice, setNotice] = useState<NoticeState>(null);
@@ -487,7 +314,7 @@ function StudentRevisionCard() {
   const markAddressed = async (itemID: number) => {
     setNotice(null);
     try {
-      await act({ applicationID: selected!.application_id, itemID, action: 'addressed', note: notes[itemID] || '' }).unwrap();
+      await act({ applicationID, itemID, action: 'addressed', note: notes[itemID] || '' }).unwrap();
       setNotice({ tone: 'success', text: 'Revision marked addressed. Awaiting panel verification.' });
       await refetch();
     } catch (error) {
@@ -495,18 +322,8 @@ function StudentRevisionCard() {
     }
   };
 
-  if (!applications.length) {
-    return <ToolCard title="Revision items" icon={<FiClipboard />}><p className="text-xs text-mutedSlate">No applications found.</p></ToolCard>;
-  }
-
   return (
     <ToolCard title="Revision items" icon={<FiClipboard />}>
-      <label className="block text-xs font-semibold text-mutedSlate">
-        Application
-        <select value={selected?.application_id ?? ''} onChange={(event) => setSelectedId(Number(event.target.value))} className="rk-input mt-1">
-          {applications.map((app) => <option key={app.application_id} value={app.application_id}>{app.research_title || 'Untitled'} · {app.stage_label}</option>)}
-        </select>
-      </label>
       {isLoading ? <ActionSpinner label="Loading revisions" /> : items.length === 0 ? (
         <p className="text-xs text-mutedSlate">No revision items for this application.</p>
       ) : (

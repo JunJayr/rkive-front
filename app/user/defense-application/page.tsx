@@ -11,9 +11,11 @@ import DashboardShell from '@/components/common/workflow/DashboardShell';
 import Panel from '@/components/common/workflow/Panel';
 import StageStepper, { type StageStep } from '@/components/common/workflow/StageStepper';
 import Layout from '@/components/utils/Layout';
+import { getRegistrationGate } from '@/components/common/workflow/registrationGate';
 import {
   useGetWorkflowStatusQuery,
   useGetApplicationsQuery,
+  useGetStudentRegistrationQuery,
   type WorkflowStage,
 } from '@/redux/features/authApiSlice';
 
@@ -43,6 +45,8 @@ const STAGE_COPY: Record<string, { description: string; cta: string }> = {
 export default function DefenseApplicationHub() {
   const { data: workflowStatus, isLoading } = useGetWorkflowStatusQuery();
   const { data: applications = [] } = useGetApplicationsQuery({ scope: 'mine' });
+  const { data: registration } = useGetStudentRegistrationQuery();
+  const registrationGate = getRegistrationGate(registration);
 
   const stages = workflowStatus?.stages ?? [];
 
@@ -53,7 +57,7 @@ export default function DefenseApplicationHub() {
       ? 'done'
       : s.status === 'revision_required' || s.status === 'rejected'
         ? 'returned'
-        : !s.available
+        : !s.available || (s.key === 'panel_nomination' && !registrationGate.isApproved)
           ? 'locked'
           : 'current') as StageStep['state'],
     statusLabel: s.status ? s.status.replace(/_/g, ' ') : 'Not started',
@@ -93,7 +97,11 @@ export default function DefenseApplicationHub() {
                     : stage.key === 'panel_nomination'
                       ? `/user/panel-nomination${stage.nomination_id ? `?nomination_id=${stage.nomination_id}` : ''}`
                       : `/user/defense-application/${stage.key as WorkflowStage}`;
-                  const lockedReason = stage.reason || app?.submit_blockers?.[0] || '';
+                  const lockedByRegistration = stage.key === 'panel_nomination' && !registrationGate.isApproved;
+                  const stageAvailable = stage.available && !lockedByRegistration;
+                  const lockedReason = lockedByRegistration
+                    ? registrationGate.message
+                    : stage.reason || app?.submit_blockers?.[0] || '';
                   return (
                     <li key={stage.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 sm:px-6">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brandNavy-50 text-xs font-bold text-brandNavy">
@@ -102,12 +110,12 @@ export default function DefenseApplicationHub() {
                       <div className="min-w-0 flex-1">
                         <p className="font-sans text-sm font-bold text-ink">{stage.label}</p>
                         <p className="mt-0.5 text-xs leading-5 text-mutedSlate">{copy.description}</p>
-                        {!stage.available && !!lockedReason && (
+                        {!stageAvailable && !!lockedReason && (
                           <p className="mt-1 text-xs font-medium text-[#7c4a08]">{lockedReason}</p>
                         )}
                       </div>
                       <StatusBadge status={stage.status || 'draft'} label={stage.status ? stage.status.replace(/_/g, ' ') : 'not started'} />
-                      {stage.available ? (
+                      {stageAvailable ? (
                         <Link href={href} className="rk-btn-secondary rk-btn-sm">
                           {copy.cta} <ArrowRight size={13} aria-hidden />
                         </Link>

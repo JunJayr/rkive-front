@@ -96,6 +96,21 @@ const authSlice = createSlice({
       state.isPanel = saved.isPanel === true || state.isFaculty;
       state.isStudent = saved.isStudent === true;
       state.accountType = saved.accountType || (state.isDepartmentHead ? 'department_head' : state.accountType);
+      // Heal sessions persisted before the accountType normalization fix:
+      // panel accounts were stored with the default 'student' accountType
+      // alongside isPanel/isFaculty flags. 'student' is the fallback role,
+      // so explicit academic/admin flags win over a stored 'student'.
+      const savedType = (saved.accountType || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+      if (savedType === 'faculty' || savedType === 'panelist' || savedType === 'adviser' || savedType === 'panel_adviser') {
+        state.accountType = 'panel';
+      }
+      if (state.accountType === 'student') {
+        if (state.isDepartmentHead) state.accountType = 'department_head';
+        else if (state.isDean) state.accountType = 'dean';
+        else if (state.isPanel) state.accountType = 'panel';
+        else if (state.isStaff || state.isSuperuser) state.accountType = 'admin';
+      }
+      if (state.accountType !== 'student') state.isStudent = false;
       state.department = saved.department || '';
       state.programScope = saved.programScope || [];
       state.canCreateAccounts = saved.canCreateAccounts === true;

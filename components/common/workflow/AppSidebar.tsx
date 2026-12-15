@@ -3,7 +3,7 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { BookOpen, ChevronLeft, ChevronRight, LogOut, Menu, X } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, Lock, LogOut, Menu, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 
 import { useAppDispatch } from '@/redux/hooks';
@@ -17,6 +17,9 @@ export interface SidebarItem {
   icon: ComponentType<{ size?: number; className?: string; 'aria-hidden'?: boolean }>;
   /** Match only the exact pathname (sample: dashboard root). */
   exact?: boolean;
+  /** Rendered as a locked, non-navigable item (workflow gate not yet met). */
+  locked?: boolean;
+  lockedHint?: string;
 }
 
 export interface SidebarSection {
@@ -101,6 +104,25 @@ export default function AppSidebar({
   const renderItem = (item: SidebarItem, showLabels: boolean) => {
     const Icon = item.icon;
     const active = isActive(item);
+    if (item.locked) {
+      return (
+        <span
+          key={`${item.href}-${item.name}`}
+          aria-disabled="true"
+          title={item.lockedHint || `${item.name} is locked`}
+          className="relative flex h-10 cursor-not-allowed items-center rounded-lg px-3 text-blue-100/45"
+        >
+          <Icon size={18} className="shrink-0" aria-hidden />
+          {showLabels ? (
+            <>
+              <span className="ml-3 min-w-0 flex-1 truncate">{item.name}</span>
+              <Lock size={13} aria-hidden className="shrink-0" />
+              <span className="sr-only">Locked{item.lockedHint ? `: ${item.lockedHint}` : ''}</span>
+            </>
+          ) : null}
+        </span>
+      );
+    }
     return (
       <Link
         key={`${item.href}-${item.name}`}

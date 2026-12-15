@@ -22,6 +22,7 @@ import { NominationStageTracker } from '@/components/common/workflow/NominationR
 import { Notice, StatusBadge } from '@/components/common/Feedback';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
+import { FacultySelector } from '@/components/common/workflow/FacultySelector';
 import Sidebar from '@/components/common/Sidebar';
 import Layout from '@/components/utils/Layout';
 
@@ -50,6 +51,10 @@ export default function PanelNominationPage() {
     preview,
     notice,
     facultyList,
+    facultyLoading,
+    registrationLoading,
+    registrationGate,
+    registrationApproved,
     changeField,
     changeProponent,
     addProponent,
@@ -89,6 +94,40 @@ export default function PanelNominationPage() {
           title="Panel Nomination"
           subtitle="This is the first stage of the defense workflow. Nominate your research adviser and panel, save the record, and submit it for approval before any defense application can be opened."
         />
+
+        {registrationLoading ? (
+          <div className="mb-6">
+            <Notice tone="info" title="Checking academic registration" message="Verifying your Academic Registration approval status…" />
+          </div>
+        ) : registrationApproved ? (
+          <div className="mb-6">
+            <Notice tone="success" title="Academic registration approved" message={registrationGate.message} />
+          </div>
+        ) : (
+          <section className="rk-card mb-6 space-y-3 p-5 sm:p-6" aria-label="Academic registration approval required">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-sans text-base font-bold text-ink">Academic registration approval required</h2>
+              <StatusBadge status={registrationGate.state === 'pending' ? 'submitted' : registrationGate.state === 'rejected' ? 'rejected' : 'draft'} label={registrationGate.label} />
+            </div>
+            <Notice
+              tone={registrationGate.tone}
+              title={registrationGate.state === 'pending' ? 'Pending adviser approval' : registrationGate.state === 'rejected' ? 'Registration rejected' : 'Not registered'}
+              message={(
+                <>
+                  <p>{registrationGate.message}</p>
+                  {registrationGate.reason ? <p className="mt-1 font-semibold">Adviser reason: {registrationGate.reason}</p> : null}
+                </>
+              )}
+            />
+            <p className="text-xs leading-5 text-mutedSlate">
+              Panel Nomination stays unavailable until your assigned Adviser approves your Academic Registration.
+              The backend enforces the same rule, so this cannot be bypassed from the address bar or an API request.
+            </p>
+            <Link href="/user/academic-registration" className="rk-btn-primary inline-flex">
+              {registrationGate.state === 'pending' ? 'View registration status' : 'Complete academic registration'}
+            </Link>
+          </section>
+        )}
 
         {notice && (
           <div className="mb-6">
@@ -203,6 +242,7 @@ export default function PanelNominationPage() {
                 </section>
               )}
 
+              {registrationApproved && !registrationLoading ? (
               <div className="rk-card overflow-hidden">
                 <div className="flex items-center gap-4 border-b border-brandBorder bg-brandSurface/50 px-5 py-5 sm:px-6">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brandNavy-50 text-brandNavy">
@@ -349,23 +389,18 @@ export default function PanelNominationPage() {
                                 </div>
                                 <span className="text-xs font-bold text-ink">{roleLabel(row.role)}</span>
                               </div>
-                              <select
+                              <FacultySelector
+                                id={`faculty-${row.id}`}
                                 aria-label={roleLabel(row.role)}
+                                faculty={facultyList}
+                                isLoading={facultyLoading}
                                 value={row.faculty_id}
-                                onChange={(event) => changeFaculty(row.id, event.target.value)}
+                                onChange={(facultyId) => changeFaculty(row.id, facultyId)}
+                                department={fields.department}
                                 disabled={!editable || busy}
-                                className={inputClass}
-                              >
-                                <option value="">Select Panel / Adviser Member</option>
-                                {facultyList.map((faculty) => {
-                                  const selectedElsewhere = roster.some((other) => other.id !== row.id && other.faculty_id === String(faculty.facultyID));
-                                  return (
-                                    <option key={faculty.facultyID} value={faculty.facultyID} disabled={selectedElsewhere}>
-                                      {faculty.name}
-                                    </option>
-                                  );
-                                })}
-                              </select>
+                                disabledIds={roster.filter((other) => other.id !== row.id && other.faculty_id).map((other) => other.faculty_id)}
+                                placeholder="Select Panel / Adviser Member"
+                              />
                               {!fixed && editable && (
                                 <button type="button" onClick={() => removePanelMember(row.id)} aria-label={`Remove ${roleLabel(row.role)}`} className="justify-self-end rounded-lg p-2 text-danger hover:bg-danger/10" disabled={busy}>
                                   <FiTrash2 size={16} />
@@ -437,6 +472,7 @@ export default function PanelNominationPage() {
                   </form>
                 )}
               </div>
+              ) : null}
       </DashboardShell>
 
         {busy && (

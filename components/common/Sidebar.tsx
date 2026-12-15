@@ -17,11 +17,19 @@ import {
 } from 'lucide-react';
 
 import AppSidebar, { type SidebarSection } from '@/components/common/workflow/AppSidebar';
+import { getRegistrationGate } from '@/components/common/workflow/registrationGate';
+import { useGetStudentRegistrationQuery } from '@/redux/features/authApiSlice';
 import { useAppSelector } from '@/redux/hooks';
 
 /** Student workspace sidebar — thin configuration over the shared AppSidebar. */
 export default function Sidebar() {
   const auth = useAppSelector((state) => state.auth);
+  const { data: registration } = useGetStudentRegistrationQuery();
+  const gate = getRegistrationGate(registration);
+  // Panel Nomination (and the downstream defense stages) stay locked until
+  // the assigned Adviser approves the student's Academic Registration.
+  // The backend enforces the same rule; this mirrors it in navigation.
+  const workflowLocked = Boolean(registration) && !gate.isApproved;
 
   const sections: SidebarSection[] = [
     {
@@ -38,10 +46,10 @@ export default function Sidebar() {
     {
       label: 'Research workflow',
       items: [
-        { name: 'Panel Nomination', href: '/user/panel-nomination', icon: Users },
-        { name: 'Concept Defense', href: '/user/defense-application/concept', icon: FileText },
-        { name: 'Proposal Defense', href: '/user/defense-application/proposal', icon: FileCheck2 },
-        { name: 'Final Defense', href: '/user/defense-application/final', icon: Award },
+        { name: 'Panel Nomination', href: '/user/panel-nomination', icon: Users, locked: workflowLocked, lockedHint: gate.message },
+        { name: 'Concept Defense', href: '/user/defense-application/concept', icon: FileText, locked: workflowLocked, lockedHint: gate.message },
+        { name: 'Proposal Defense', href: '/user/defense-application/proposal', icon: FileCheck2, locked: workflowLocked, lockedHint: gate.message },
+        { name: 'Final Defense', href: '/user/defense-application/final', icon: Award, locked: workflowLocked, lockedHint: gate.message },
       ],
     },
   ];

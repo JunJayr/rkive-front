@@ -2,7 +2,6 @@
 
 import {
   BadgeCheck,
-  Bell,
   BookOpen,
   CalendarDays,
   ClipboardCheck,
@@ -33,7 +32,6 @@ export default function PanelSidebar() {
         {
           label: 'Reference',
           items: [
-            { name: 'Notifications', href: '/panel#notifications', icon: Bell },
             { name: 'Repository', href: '/user/search', icon: BookOpen },
           ],
         },

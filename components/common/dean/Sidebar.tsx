@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  Bell,
   CalendarDays,
   Inbox,
   Layers,
@@ -31,7 +30,6 @@ export default function DeanSidebar() {
           label: 'Oversight',
           items: [
             { name: 'Schedules', href: '/dean#schedules', icon: CalendarDays },
-            { name: 'Notifications', href: '/dean#notifications', icon: Bell },
           ],
         },
       ]}

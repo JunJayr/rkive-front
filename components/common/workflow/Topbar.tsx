@@ -10,42 +10,52 @@ import { useAppDispatch } from '@/redux/hooks';
 import {
   useGetNotificationsQuery,
   useLogoutMutation,
+  useMarkNotificationReadMutation,
   useRetrieveUserQuery,
 } from '@/redux/features/authApiSlice';
 import { logout as setLogout } from '@/redux/features/authSlice';
+import { formatDateTime } from './errors';
 
 /**
  * Shared dashboard topbar: repository search, notification bell with live
  * unread count, and the signed-in user's profile menu. Sticky on desktop;
  * on mobile the sidebar's fixed brand bar provides navigation instead.
  * Every control is functional: search navigates to /user/search?q=…, the
- * bell links to the role's notifications section, and the menu links to the
- * role dashboard or signs out.
+ * bell opens the notifications dropdown (dashboard notification panels
+ * were removed; the underlying notification system is unchanged), and the
+ * menu links to the role dashboard or signs out.
  */
 export default function Topbar({
-  notificationsHref,
   dashboardHref,
 }: {
-  notificationsHref: string;
+  /** Retained for caller compatibility; the bell now opens a dropdown instead of linking to a dashboard section. */
+  notificationsHref?: string;
   dashboardHref: string;
 }) {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const { data: user } = useRetrieveUserQuery();
-  const { data: notifications = [] } = useGetNotificationsQuery();
+  const { data: notifications = [], isLoading: notificationsLoading } = useGetNotificationsQuery();
+  const [markNotificationRead] = useMarkNotificationReadMutation();
   const [logoutMutation] = useLogoutMutation();
   const [query, setQuery] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [bellOpen, setBellOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const bellRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !bellOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false);
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        setBellOpen(false);
+      }
     };
     const onClick = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false);
+      if (bellRef.current && !bellRef.current.contains(event.target as Node)) setBellOpen(false);
     };
     document.addEventListener('keydown', onKey);
     document.addEventListener('mousedown', onClick);
@@ -53,7 +63,15 @@ export default function Topbar({
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onClick);
     };
-  }, [menuOpen]);
+  }, [menuOpen, bellOpen]);
+
+  const openNotification = async (notificationId: number, link: string, isRead: boolean) => {
+    if (!isRead) {
+      try { await markNotificationRead(notificationId).unwrap(); } catch { /* link still opens */ }
+    }
+    setBellOpen(false);
+    if (link && link.startsWith('/')) router.push(link);
+  };
 
   const unread = notifications.filter((n) => !n.is_read).length;
   const fullName = `${user?.first_name ?? ''} ${user?.last_name ?? ''}`.trim() || user?.email || 'RKIVE user';
@@ -115,18 +133,67 @@ export default function Topbar({
       </Link>
 
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
-        <Link
-          href={notificationsHref}
-          aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}
-          className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg border border-brandBorder bg-white text-brandNavy shadow-rk transition hover:bg-brandNavy-50"
-        >
-          <Bell size={18} />
-          {unread > 0 ? (
-            <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
-              {unread > 9 ? '9+' : unread}
-            </span>
+        <div className="relative" ref={bellRef}>
+          <button
+            type="button"
+            onClick={() => { setBellOpen((open) => !open); setMenuOpen(false); }}
+            aria-haspopup="menu"
+            aria-expanded={bellOpen}
+            aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}
+            className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg border border-brandBorder bg-white text-brandNavy shadow-rk transition hover:bg-brandNavy-50"
+          >
+            <Bell size={18} />
+            {unread > 0 ? (
+              <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
+                {unread > 9 ? '9+' : unread}
+              </span>
+            ) : null}
+          </button>
+          {bellOpen ? (
+            <div
+              role="menu"
+              aria-label="Notifications"
+              className="absolute right-0 z-40 mt-2 w-[min(22rem,88vw)] overflow-hidden rounded-xl border border-brandBorder bg-white shadow-rk-lg"
+            >
+              <div className="flex items-center justify-between border-b border-brandBorder px-4 py-3">
+                <p className="text-sm font-bold text-ink">Notifications</p>
+                {unread > 0 ? <span className="text-xs font-bold text-[#9c2b2b]">{unread} unread</span> : null}
+              </div>
+              <div className="max-h-80 overflow-y-auto">
+                {notificationsLoading ? (
+                  <p className="px-4 py-6 text-center text-xs text-mutedSlate">Loading notifications…</p>
+                ) : notifications.length === 0 ? (
+                  <p className="px-4 py-6 text-center text-xs text-mutedSlate">No notifications yet.</p>
+                ) : (
+                  <ul className="divide-y divide-brandBorder/70">
+                    {notifications.slice(0, 8).map((notification) => (
+                      <li key={notification.notification_id}>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => void openNotification(notification.notification_id, notification.link, notification.is_read)}
+                          className="relative w-full px-4 py-3 text-left transition hover:bg-brandSurface"
+                        >
+                          {!notification.is_read ? (
+                            <span aria-hidden="true" className="absolute left-0 top-0 h-full w-[3px] bg-brandGold" />
+                          ) : null}
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[13px] font-semibold text-ink">{notification.title}</span>
+                            {!notification.is_read ? <span className="text-[11px] font-bold text-brandNavy">New</span> : null}
+                          </span>
+                          {notification.message ? (
+                            <span className="mt-0.5 line-clamp-2 block text-xs leading-5 text-mutedSlate">{notification.message}</span>
+                          ) : null}
+                          <span className="mt-0.5 block text-[11px] text-mutedSlate/70">{formatDateTime(notification.created_at)}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
           ) : null}
-        </Link>
+        </div>
 
         <div className="relative" ref={menuRef}>
           <button
@@ -151,9 +218,6 @@ export default function Topbar({
               </div>
               <Link href={dashboardHref} role="menuitem" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-brandSurface">
                 <LayoutDashboard size={16} className="text-brandNavy" /> My dashboard
-              </Link>
-              <Link href={notificationsHref} role="menuitem" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-brandSurface">
-                <Bell size={16} className="text-brandNavy" /> Notifications{unread ? ` (${unread} unread)` : ''}
               </Link>
               <button
                 type="button"

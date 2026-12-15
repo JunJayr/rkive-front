@@ -17,6 +17,7 @@ import {
   type PanelNomination,
   type Proponent,
 } from '@/redux/features/authApiSlice';
+import { getRegistrationGate } from '@/components/common/workflow/registrationGate';
 
 interface NominationFields {
   department: string;
@@ -98,9 +99,9 @@ function readUrlNominationId(): number | null {
 
 export default function usePanelGeneration() {
   const { data: profile } = useGetUserProfileQuery();
-  const { data: facultyList = [] } = useGetFacultyQuery();
+  const { data: facultyList = [], isLoading: facultyLoading } = useGetFacultyQuery();
   const { data: workflowStatus } = useGetWorkflowStatusQuery();
-  const { data: studentRegistration } = useGetStudentRegistrationQuery();
+  const { data: studentRegistration, isLoading: registrationLoading } = useGetStudentRegistrationQuery();
   const registrationApproved = Boolean(
     studentRegistration?.legacy_exempt || studentRegistration?.status === 'approved'
   );
@@ -173,7 +174,7 @@ export default function usePanelGeneration() {
     nextProponentId.current = Math.max(savedProponents.length + 1, 4);
     setProponents([
       ...savedProponents,
-      ...Array.from({ length: Math.max(0, 3 - savedProponents.length) }, (_, index) => ({
+      ...Array.from({ length: Math.max(0, 3 - savedProponents.length) }, () => ({
         id: nextProponentId.current++,
         name: '',
         email: '',
@@ -217,10 +218,15 @@ export default function usePanelGeneration() {
     .map((row) => ({ name: row.name.trim(), email: row.email.trim() }))
     .filter((row) => row.name);
 
+  const registrationGate = useMemo(
+    () => getRegistrationGate(studentRegistration),
+    [studentRegistration],
+  );
+
   const localBlockers = useMemo(() => {
     const reasons: string[] = [];
     if (!registrationApproved) {
-      reasons.push('Academic registration must be approved by your assigned Adviser before a Panel Nomination can be submitted. Complete Academic Registration first.');
+      reasons.push(registrationGate.message);
     }
     if (!fields.research_title.trim()) reasons.push('Research title is required.');
     if (!fields.lead_researcher.trim()) reasons.push('Lead researcher is required.');
@@ -238,7 +244,7 @@ export default function usePanelGeneration() {
       reasons.push(`At least three distinct nominated faculty members are required (currently ${panelIds.size}).`);
     }
     return reasons;
-  }, [cleanedProponents.length, fields.lead_researcher, fields.research_title, roster, registrationApproved]);
+  }, [cleanedProponents.length, fields.lead_researcher, fields.research_title, roster, registrationApproved, registrationGate.message]);
 
   const blockers = editable ? localBlockers : (nomination?.submit_blockers ?? []);
   const busy = generating || creating || updating || submitting || revising;
@@ -469,6 +475,11 @@ export default function usePanelGeneration() {
     preview,
     notice,
     facultyList,
+    facultyLoading,
+    studentRegistration,
+    registrationLoading,
+    registrationGate,
+    registrationApproved,
     changeField,
     changeProponent,
     addProponent,

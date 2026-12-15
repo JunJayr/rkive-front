@@ -20,6 +20,7 @@ import {
   type RegistrationDecision,
   type StudentRegistration,
 } from '@/redux/features/authApiSlice';
+import { FacultySelector } from './FacultySelector';
 import { formatDateTime, workflowErrorText, workflowInputClass } from './errors';
 
 type NoticeState = { tone: 'success' | 'error'; text: string } | null;
@@ -206,15 +207,17 @@ export function StudentRegistrationCard() {
             </div>
             <div>
               <label htmlFor="student-reg-adviser" className={labelClass}>Assigned Adviser *</label>
-              <select id="student-reg-adviser" value={adviserId} onChange={(e) => setAdviserId(e.target.value)} disabled={submitting} className={workflowInputClass}>
-                <option value="">Select your adviser</option>
-                {adviserOptions.map((member) => (
-                  <option key={member.facultyID} value={member.facultyID}>
-                    {member.name}{member.department ? ` — ${member.department}` : ''}{member.title ? ` (${member.title})` : ''}
-                  </option>
-                ))}
-              </select>
-              <p className="rk-hint">Only linked Panel / Adviser accounts can approve registrations.</p>
+              <FacultySelector
+                id="student-reg-adviser"
+                faculty={adviserOptions}
+                value={adviserId}
+                onChange={setAdviserId}
+                department={department}
+                restrictToDepartment
+                disabled={submitting}
+                placeholder="Select your adviser"
+              />
+              <p className="rk-hint">Only linked Panel / Adviser accounts can approve registrations. Advisers are grouped by department; select your department to see its advisers.</p>
             </div>
           </div>
 

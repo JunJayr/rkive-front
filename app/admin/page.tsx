@@ -11,7 +11,6 @@ import {
 import Sidebar from '@/components/common/admin/Sidebar';
 import { Notice, RouteSkeleton } from '@/components/common/Feedback';
 import { RubricManagementCard } from '@/components/common/academic/AcademicWorkflowTools';
-import NotificationsList from '@/components/common/workflow/NotificationsList';
 import StatCard from '@/components/common/workflow/StatCard';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
@@ -123,10 +122,6 @@ export default function AdminDashboard() {
       >
         <RubricManagementCard />
       </Panel>
-
-      <section id="notifications">
-        <NotificationsList limit={6} />
-      </section>
     </DashboardShell>
   );
 }
