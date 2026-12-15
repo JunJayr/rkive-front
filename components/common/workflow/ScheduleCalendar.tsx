@@ -42,7 +42,7 @@ export default function ScheduleCalendar({
   if (!schedules.length) {
     return (
       <section aria-label={title}>
-        <h3 className="mb-3 flex items-center gap-2 text-base font-bold text-[#12186E]">
+        <h3 className="mb-3 flex items-center gap-2 text-base font-bold text-[#142F63]">
           <FiCalendar /> {title}
         </h3>
         <EmptyState title="No schedules yet" description={emptyText} />
@@ -52,7 +52,7 @@ export default function ScheduleCalendar({
 
   return (
     <section aria-label={title} className="space-y-6">
-      <h3 className="flex items-center gap-2 text-base font-bold text-[#12186E]">
+      <h3 className="flex items-center gap-2 text-base font-bold text-[#142F63]">
         <FiCalendar /> {title}
         <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{schedules.length}</span>
       </h3>

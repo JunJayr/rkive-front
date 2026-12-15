@@ -23,6 +23,10 @@ import {
   StudentRegistrationReviewQueue,
 } from '@/components/common/workflow/Registrations';
 import ScheduleCalendar from '@/components/common/workflow/ScheduleCalendar';
+import ConfirmationModal from '@/components/common/workflow/ConfirmationModal';
+import StatCard from '@/components/common/workflow/StatCard';
+import Topbar from '@/components/common/workflow/Topbar';
+import { BadgeCheck, CalendarClock, ClipboardCheck, Mail } from 'lucide-react';
 import { workflowErrorText } from '@/components/common/workflow/errors';
 import {
   useGetUserProfileQuery,
@@ -83,7 +87,7 @@ function InvitationCard({
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             rows={2}
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#12186E] focus:ring-2 focus:ring-[#12186E]/15"
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#142F63] focus:ring-2 focus:ring-[#142F63]/15"
             placeholder="Explain why you cannot serve on this panel..."
           />
           <div className="mt-2 flex flex-wrap gap-2">
@@ -118,6 +122,7 @@ function DecisionCard({
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [confirmApproveOpen, setConfirmApproveOpen] = useState(false);
 
   const myPanelIds = new Set(
     (application.panel || [])
@@ -200,7 +205,7 @@ function DecisionCard({
               </div>
             )}
             {file && !decided && (
-              <button type="button" disabled={busy} onClick={() => onAttach(application, file)} className="mt-2 rounded-lg border border-[#12186E] px-3 py-1.5 text-xs font-bold text-[#12186E] hover:bg-blue-50 disabled:opacity-50">
+              <button type="button" disabled={busy} onClick={() => onAttach(application, file)} className="mt-2 rounded-lg border border-[#142F63] px-3 py-1.5 text-xs font-bold text-[#142F63] hover:bg-blue-50 disabled:opacity-50">
                 Attach signature
               </button>
             )}
@@ -211,14 +216,14 @@ function DecisionCard({
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
                 rows={2}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#12186E] focus:ring-2 focus:ring-[#12186E]/15"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#142F63] focus:ring-2 focus:ring-[#142F63]/15"
                 placeholder="Reason (required for reject / revision)"
               />
               <textarea
                 value={comments}
                 onChange={(event) => setComments(event.target.value)}
                 rows={2}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#12186E] focus:ring-2 focus:ring-[#12186E]/15"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#142F63] focus:ring-2 focus:ring-[#142F63]/15"
                 placeholder="Optional comments"
               />
               {localError && <p className="text-xs font-semibold text-rose-700" role="alert">{localError}</p>}
@@ -232,7 +237,7 @@ function DecisionCard({
                       return;
                     }
                     setLocalError(null);
-                    onDecide(application, 'approve', '', comments, file);
+                    setConfirmApproveOpen(true);
                   }}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60"
                 >
@@ -251,6 +256,24 @@ function DecisionCard({
           )}
         </div>
       </div>
+      <ConfirmationModal
+        open={confirmApproveOpen}
+        title="Approve this defense?"
+        message={(
+          <>
+            Your e-signature will be attached to the official defense form for{' '}
+            <strong className="text-ink">{application.research_title || 'this application'}</strong>.
+            This decision cannot be changed for this attempt.
+          </>
+        )}
+        confirmLabel="Yes, approve with my signature"
+        busy={busy}
+        onCancel={() => setConfirmApproveOpen(false)}
+        onConfirm={() => {
+          setConfirmApproveOpen(false);
+          onDecide(application, 'approve', '', comments, file);
+        }}
+      />
     </li>
   );
 }
@@ -326,18 +349,34 @@ export default function PanelDashboardPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#FAF9F6]">
+    <div className="flex min-h-screen bg-[#F4F6FA]">
       <PanelSidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <main className="flex-1 px-5 pb-16 pt-24 sm:px-8 md:pt-10">
           <div className="mx-auto w-full max-w-6xl">
+            <Topbar notificationsHref="/panel#notifications" dashboardHref="/panel" />
+
             <div className="mb-8">
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-600">RKIVE / Panel / Adviser Workspace</p>
-              <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#12186E]">Adviser, Panelist &amp; Committee Review</h1>
+              <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#142F63]">Adviser, Panelist &amp; Committee Review</h1>
               <p className="mt-2 max-w-3xl text-sm text-slate-500">
                 Accept or decline panel invitations, attach your signature before approving a defense application, and review confirmed schedules.
               </p>
             </div>
+
+            <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Panel workload at a glance">
+              <StatCard label="Pending invitations" value={invitations.length} icon={Mail} tone="gold" detail="Accept or decline below" href="#invitations" />
+              <StatCard label="Awaiting your review" value={decisionApps.length} icon={ClipboardCheck} tone="navy" detail="Adviser-endorsed applications" href="#reviews" />
+              <StatCard label="Upcoming schedules" value={schedules.length} icon={CalendarClock} tone="navy" detail="Assigned defenses" href="/panel/schedule" />
+              <StatCard
+                label="Panel registration"
+                value={panelRegistration ? panelRegistration.status.replace(/_/g, ' ') : 'Not submitted'}
+                icon={BadgeCheck}
+                tone={registrationApproved ? 'success' : 'warning'}
+                detail={registrationApproved ? 'Eligible to participate' : 'Approval required to participate'}
+                href="/panel/registration"
+              />
+            </section>
 
             {notice && (
               <div className={`mb-6 flex items-start gap-2 rounded-2xl border px-4 py-3 text-sm ${notice.type === 'ok' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-700'}`}>
@@ -352,7 +391,7 @@ export default function PanelDashboardPage() {
                   Panel registration {panelRegistration ? `is ${panelRegistration.status.replace('_', ' ')}` : 'has not been submitted yet'}.
                   Department Head approval is required before you can accept panel assignments or record defense approvals.
                 </span>
-                <Link href="/panel/registration" className="font-bold text-[#12186E] hover:underline">Open panel registration</Link>
+                <Link href="/panel/registration" className="font-bold text-[#142F63] hover:underline">Open panel registration</Link>
               </div>
             )}
 
@@ -370,7 +409,7 @@ export default function PanelDashboardPage() {
 
             <section id="invitations" className="mb-6 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
               <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-                <h2 className="flex items-center gap-2 text-base font-bold text-[#12186E]"><FiFileText /> Panel Invitations</h2>
+                <h2 className="flex items-center gap-2 text-base font-bold text-[#142F63]"><FiFileText /> Panel Invitations</h2>
                 <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{invitations.length}</span>
               </div>
               {invitations.length === 0 ? (
@@ -391,7 +430,7 @@ export default function PanelDashboardPage() {
 
             <section id="reviews" className="mb-6 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
               <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-                <h2 className="flex items-center gap-2 text-base font-bold text-[#12186E]"><FiCheckCircle /> Applications Awaiting Your Decision</h2>
+                <h2 className="flex items-center gap-2 text-base font-bold text-[#142F63]"><FiCheckCircle /> Applications Awaiting Your Decision</h2>
                 <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{decisionApps.length}</span>
               </div>
               {decisionApps.length === 0 ? (
@@ -421,7 +460,7 @@ export default function PanelDashboardPage() {
             </section>
 
             <section id="academic-tools" className="mb-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="flex items-center gap-2 text-base font-bold text-[#12186E]"><FiClipboard /> Academic Review Tools</h2>
+              <h2 className="flex items-center gap-2 text-base font-bold text-[#142F63]"><FiClipboard /> Academic Review Tools</h2>
               <p className="mt-1 text-xs text-slate-500">
                 Endorse defenses, score with the published CITC rubric, and verify revisions. Server-side rules limit each action to the assigned reviewer.
               </p>

@@ -49,7 +49,7 @@ export function PanelSignatureImage({ registrationId }: { registrationId: number
         type="button"
         onClick={() => void toggle()}
         disabled={isFetching}
-        className="inline-flex items-center gap-1 text-xs font-bold text-[#12186E] hover:underline disabled:opacity-50"
+        className="inline-flex items-center gap-1 text-xs font-bold text-[#142F63] hover:underline disabled:opacity-50"
       >
         <FiEye size={13} /> {isFetching ? 'Loading signature…' : url ? 'Hide e-signature' : 'View e-signature'}
       </button>
@@ -218,7 +218,7 @@ export function StudentRegistrationCard() {
                 type="button"
                 disabled={submitting}
                 onClick={() => setProponents((rows) => [...rows, { id: nextId.current++, name: '', email: '', student_number: '' }])}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#12186E] px-2.5 py-1.5 text-xs font-bold text-[#12186E] hover:bg-blue-50 disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#142F63] px-2.5 py-1.5 text-xs font-bold text-[#142F63] hover:bg-blue-50 disabled:opacity-50"
               >
                 <FiPlus size={13} /> Add proponent
               </button>
@@ -226,7 +226,7 @@ export function StudentRegistrationCard() {
             <div className="grid gap-3">
               {proponents.map((row, index) => (
                 <div key={row.id} className="grid gap-2 rounded-xl border border-slate-100 bg-slate-50/70 p-3 sm:grid-cols-[36px_1fr_1fr_1fr_auto] sm:items-end">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-xs font-bold text-[#12186E]">{index + 1}</span>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-xs font-bold text-[#142F63]">{index + 1}</span>
                   <div>
                     <label htmlFor={`prop-name-${row.id}`} className={labelClass}>Full name</label>
                     <input id={`prop-name-${row.id}`} value={row.name} onChange={(e) => setProponents((rows) => rows.map((r) => r.id === row.id ? { ...r, name: e.target.value } : r))} disabled={submitting} placeholder="Full name" className={workflowInputClass} />

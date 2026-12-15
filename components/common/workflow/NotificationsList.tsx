@@ -38,7 +38,7 @@ export default function NotificationsList({ limit = 8 }: { limit?: number }) {
             <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-700">{unread} unread</span>
           ) : null}
         </h3>
-        <button type="button" onClick={() => void refetch()} className="text-xs font-bold text-[#12186E] hover:underline">
+        <button type="button" onClick={() => void refetch()} className="text-xs font-bold text-[#142F63] hover:underline">
           Refresh
         </button>
       </div>

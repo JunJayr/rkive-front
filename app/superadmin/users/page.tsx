@@ -67,6 +67,7 @@ type AccountUser = {
   is_active: boolean;
   is_staff?: boolean;
   is_superuser?: boolean;
+  is_dean?: boolean;
   is_headdept?: boolean;
   is_department_head?: boolean;
   is_faculty?: boolean;

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { FiCheckCircle, FiClock, FiPenTool, FiShield, FiUserCheck, FiUsers } from 'react-icons/fi';
+import { FiCheck, FiCheckCircle, FiClock, FiPenTool, FiShield, FiUserCheck, FiUsers, FiX } from 'react-icons/fi';
 
 import { StatusBadge } from '@/components/common/Feedback';
 import {
@@ -45,7 +45,7 @@ function SignatureImageButton({ load, alt }: { load: () => Promise<Blob>; alt: s
 
   return (
     <span className="inline-flex flex-col items-start gap-1">
-      <button type="button" onClick={() => void toggle()} disabled={loading} className="text-xs font-bold text-[#12186E] hover:underline disabled:opacity-50">
+      <button type="button" onClick={() => void toggle()} disabled={loading} className="text-xs font-bold text-[#142F63] hover:underline disabled:opacity-50">
         {loading ? 'Loading signature…' : url ? 'Hide signature' : 'View signature'}
       </button>
       {loadError ? <span className="text-xs text-rose-700">{loadError}</span> : null}
@@ -93,6 +93,15 @@ interface Step {
   icon: React.ReactNode;
   state: 'done' | 'current' | 'upcoming' | 'returned';
   detail?: string;
+  when?: string;
+}
+
+function shortWhen(value?: string | null): string | undefined {
+  if (!value) return undefined;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime())
+    ? value
+    : parsed.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 export function applicationStatusLabel(application: WorkflowApplication): string {
@@ -142,6 +151,7 @@ export default function ApprovalProgress({ application }: { application: Workflo
       state: adviserRecord?.action === 'adviser_returned' && !endorsed
         ? 'returned'
         : endorsed ? 'done' : application.status === 'submitted' || application.status === 'pending' ? 'current' : 'upcoming',
+      when: shortWhen(application.adviser_endorsed_at),
       detail: endorsed
         ? `Endorsed${application.adviser_endorsed_at ? ` on ${formatDateTime(application.adviser_endorsed_at)}` : ''}${application.adviser_endorsed_by ? ` by ${application.adviser_endorsed_by}` : adviserRecord?.actor_name || adviserRecord?.actor ? ` by ${adviserRecord.actor_name || adviserRecord.actor}` : ''}${adviserRecord?.comments ? ` — “${adviserRecord.comments}”` : ''}`
         : 'Waiting for the assigned Adviser to endorse the submitted application.',
@@ -151,6 +161,7 @@ export default function ApprovalProgress({ application }: { application: Workflo
       title: 'Panel member reviews & signatures',
       icon: <FiUsers size={16} />,
       state: panelComplete ? 'done' : application.status === 'panel_review' ? 'current' : 'upcoming',
+      when: shortWhen(application.panel_review_completed_at),
       detail: panelComplete
         ? `All assigned panel members approved${application.panel_review_completed_at ? ` (completed ${formatDateTime(application.panel_review_completed_at)})` : ''}.`
         : 'Each assigned panel member must approve with their e-signature attached to the defense form.',
@@ -162,6 +173,7 @@ export default function ApprovalProgress({ application }: { application: Workflo
       state: dhRecord?.action === 'dh_returned' && !dhDone
         ? 'returned'
         : dhDone ? 'done' : panelComplete ? 'current' : 'upcoming',
+      when: shortWhen(application.dh_recommended_at),
       detail: dhDone
         ? `Recommended${application.dh_recommended_at ? ` on ${formatDateTime(application.dh_recommended_at)}` : ''}${application.dh_recommended_by ? ` by ${application.dh_recommended_by}` : dhRecord?.actor_name || dhRecord?.actor ? ` by ${dhRecord.actor_name || dhRecord.actor}` : ''}${dhRecord?.comments ? ` — “${dhRecord.comments}”` : ''}`
         : 'The Department Head recommends approval only after panel review is complete.',
@@ -173,6 +185,7 @@ export default function ApprovalProgress({ application }: { application: Workflo
       state: deanRecord?.action === 'dean_returned' && !deanDone
         ? 'returned'
         : deanDone ? 'done' : dhDone ? 'current' : 'upcoming',
+      when: shortWhen(application.dean_approved_at),
       detail: deanDone
         ? `Finally approved by the Dean${application.dean_approved_at ? ` on ${formatDateTime(application.dean_approved_at)}` : ''}${application.dean_approved_by ? ` by ${application.dean_approved_by}` : deanRecord?.actor_name || deanRecord?.actor ? ` by ${deanRecord.actor_name || deanRecord.actor}` : ''}${application.has_final_signature ? ' · Dean signature attached' : ''}${deanRecord?.comments ? ` — “${deanRecord.comments}”` : ''}`
         : 'This defense is NOT finally approved until the Dean approves it.',
@@ -193,13 +206,44 @@ export default function ApprovalProgress({ application }: { application: Workflo
   return (
     <section aria-label="Defense approval progress" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-bold text-[#12186E]">Defense approval progress</h3>
+        <h3 className="text-sm font-bold text-[#142F63]">Defense approval progress</h3>
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
           <FiClock size={13} /> {applicationStatusLabel(application)}
           {application.status === 'approved' && application.dean_approved_at
             ? <StatusBadge status="approved" />
             : <StatusBadge status={application.status} />}
         </span>
+      </div>
+
+      {/* Horizontal approval timeline (reference style); stacks on mobile. */}
+      <div className="relative rounded-2xl border border-brandBorder bg-brandSurface/60 px-4 py-4 sm:px-6" aria-label="Approval timeline">
+        <div className="absolute left-8 top-0 h-full w-px bg-brandBorder sm:left-0 sm:right-0 sm:top-8 sm:h-px sm:w-auto" aria-hidden="true" />
+        <ol className="relative flex flex-col gap-4 sm:flex-row sm:gap-0">
+          {steps.map((step) => (
+            <li key={`timeline-${step.key}`} className="flex items-start gap-3 sm:flex-1 sm:flex-col sm:items-center sm:px-2 sm:text-center">
+              <span
+                className={`z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-white shadow-sm ${
+                  step.state === 'done'
+                    ? 'border-success bg-success'
+                    : step.state === 'returned'
+                      ? 'border-danger bg-danger'
+                      : step.state === 'current'
+                        ? 'border-brandGold bg-brandNavy ring-4 ring-brandGold/25'
+                        : 'border-slate-300 bg-slate-300'
+                }`}
+                aria-hidden="true"
+              >
+                {step.state === 'done' ? <FiCheck size={17} /> : step.state === 'returned' ? <FiX size={16} /> : step.state === 'current' ? <FiClock size={16} /> : <span className="h-2.5 w-2.5 rounded-full bg-white/80" />}
+              </span>
+              <span className="min-w-0 sm:mt-2">
+                <span className="block text-xs font-bold text-ink">{step.title}</span>
+                <span className="mt-0.5 block text-[11px] text-mutedSlate">
+                  {step.when || (step.state === 'current' ? 'In progress' : step.state === 'returned' ? 'Returned' : 'Pending')}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ol>
       </div>
 
       <ol className="grid gap-3 md:grid-cols-2">
@@ -225,7 +269,7 @@ export default function ApprovalProgress({ application }: { application: Workflo
       {!!currentAttemptApprovals.length && (
         <div className="rounded-2xl border border-slate-200 bg-white p-4">
           <h4 className="flex items-center gap-2 text-sm font-bold text-slate-800">
-            <FiPenTool size={15} className="text-[#12186E]" /> Panel reviews &amp; signatures (attempt {application.attempt})
+            <FiPenTool size={15} className="text-[#142F63]" /> Panel reviews &amp; signatures (attempt {application.attempt})
           </h4>
           <ul className="mt-3 divide-y divide-slate-100">
             {currentAttemptApprovals.map((approval) => (

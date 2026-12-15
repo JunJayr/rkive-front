@@ -11,6 +11,7 @@ import {
   type WorkflowApplication,
 } from '@/redux/features/authApiSlice';
 import { workflowErrorText, workflowInputClass } from './errors';
+import ConfirmationModal from './ConfirmationModal';
 
 type NoticeState = { tone: 'success' | 'error'; text: string } | null;
 
@@ -106,6 +107,7 @@ export function DeanFinalApproveCard({
   const [signature, setSignature] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeState>(null);
+  const [pendingAction, setPendingAction] = useState<boolean | null>(null);
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
@@ -197,14 +199,41 @@ export function DeanFinalApproveCard({
         )}
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => void submit(true)} disabled={saving} className="rk-button-primary inline-flex items-center gap-2 disabled:opacity-50">
+        <button type="button" onClick={() => setPendingAction(true)} disabled={saving} className="rk-button-primary inline-flex items-center gap-2 disabled:opacity-50">
           {saving ? <Spinner sm /> : <><FiCheckCircle size={15} /> Give final approval</>}
         </button>
-        <button type="button" onClick={() => void submit(false)} disabled={saving} className="rk-button-secondary disabled:opacity-50">
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => {
+            if (!comments.trim()) {
+              setNotice({ tone: 'error', text: 'A reason is required when returning an application to the Department Head / research group.' });
+              return;
+            }
+            setPendingAction(false);
+          }}
+          className="rk-button-secondary disabled:opacity-50"
+        >
           Return application
         </button>
       </div>
       {notice ? <Notice tone={notice.tone} title="Dean final approval" message={notice.text} /> : null}
+      <ConfirmationModal
+        open={pendingAction !== null}
+        title={pendingAction ? 'Give Dean final approval?' : 'Return this application?'}
+        message={pendingAction
+          ? 'This defense will become finally approved. Any uploaded signature will be affixed as your Dean final-approval signature.'
+          : 'The application will be returned to the research group with your reason recorded in the approval history.'}
+        confirmLabel={pendingAction ? 'Yes, give final approval' : 'Yes, return it'}
+        danger={!pendingAction}
+        busy={saving}
+        onCancel={() => setPendingAction(null)}
+        onConfirm={() => {
+          const approved = pendingAction === true;
+          setPendingAction(null);
+          void submit(approved);
+        }}
+      />
     </section>
   );
 }

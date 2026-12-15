@@ -4,39 +4,47 @@
 
 @layer base {
   :root {
-    /* Shared RKIVE design tokens. */
-    --brand-navy: #12186e;
-    --brand-gold: #f9b515;
+    /* Official RKIVE design tokens (visual reference):
+       navy #142F63 / #1D407B, gold #D9AC48, page bg #F4F6FA,
+       text #172B4D / #64748B, border #E5EAF2,
+       success #16865B, warning #E9A23B, danger #DC4C4C. */
+    --brand-navy: #142F63;
+    --brand-navy-secondary: #1D407B;
+    --brand-gold: #D9AC48;
     --brand-white: #ffffff;
-    --brand-surface: #faf9f6;
-    --brand-ink: #1e242b;
+    --brand-surface: #F4F6FA;
+    --brand-ink: #172b4d;
     --brand-muted: #64748b;
+    --brand-border: #e5eaf2;
+    --brand-success: #16865b;
+    --brand-warning: #e9a23b;
+    --brand-danger: #dc4c4c;
     --font-heading: Georgia, "Times New Roman", serif;
 
-    --background: 40 33% 98%;
-    --foreground: 220 15% 14%;
+    --background: 218 33% 97%;
+    --foreground: 219 52% 19%;
     --card: 0 0% 100%;
-    --card-foreground: 220 15% 14%;
+    --card-foreground: 219 52% 19%;
     --popover: 0 0% 100%;
-    --popover-foreground: 220 15% 14%;
-    --primary: 234 71% 25%;
+    --popover-foreground: 219 52% 19%;
+    --primary: 221 75% 22%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 40 20% 95%;
-    --secondary-foreground: 220 15% 14%;
-    --muted: 40 16% 94%;
+    --secondary: 218 33% 94%;
+    --secondary-foreground: 219 52% 19%;
+    --muted: 218 30% 94%;
     --muted-foreground: 215 16% 47%;
-    --accent: 43 94% 53%;
-    --accent-foreground: 234 71% 25%;
+    --accent: 41 66% 57%;
+    --accent-foreground: 221 75% 22%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
-    --border: 220 14% 89%;
-    --input: 220 14% 89%;
-    --ring: 234 71% 25%;
-    --chart-1: 234 71% 25%;
-    --chart-2: 43 94% 53%;
-    --chart-3: 160 45% 36%;
+    --border: 222 33% 92%;
+    --input: 222 33% 92%;
+    --ring: 221 75% 22%;
+    --chart-1: 221 75% 22%;
+    --chart-2: 41 66% 57%;
+    --chart-3: 158 72% 31%;
     --chart-4: 214 70% 42%;
-    --chart-5: 28 80% 50%;
+    --chart-5: 36 82% 57%;
     --radius: 0.85rem;
   }
 
@@ -97,11 +105,12 @@
 
 @layer components {
   .rk-card {
-    @apply rounded-2xl border border-slate-200 bg-white shadow-sm;
+    @apply rounded-2xl border border-brandBorder bg-white;
+    box-shadow: 0 1px 3px rgba(23, 43, 77, 0.06), 0 4px 14px rgba(23, 43, 77, 0.04);
   }
 
   .rk-input {
-    @apply w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-ink outline-none transition placeholder:text-mutedSlate focus:border-brandNavy focus:ring-2 focus:ring-brandGold/30;
+    @apply w-full rounded-xl border border-brandBorder bg-white px-4 py-3 text-sm text-ink outline-none transition placeholder:text-mutedSlate focus:border-brandNavy focus:ring-2 focus:ring-brandGold/30;
   }
 
   .rk-button {
@@ -113,7 +122,7 @@
   }
 
   .rk-button-secondary {
-    @apply rk-button border border-slate-200 bg-white text-brandNavy hover:border-brandNavy/30 hover:bg-brandNavy-50;
+    @apply rk-button border border-brandBorder bg-white text-brandNavy hover:border-brandNavy/30 hover:bg-brandNavy-50;
   }
 
   .rk-badge {
@@ -137,11 +146,11 @@
   }
 
   .rk-table th {
-    @apply border-b border-slate-200 px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-mutedSlate;
+    @apply border-b border-brandBorder bg-brandSurface px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-mutedSlate;
   }
 
   .rk-table td {
-    @apply border-b border-slate-100 px-4 py-3 align-middle text-ink;
+    @apply border-b border-brandBorder/70 px-4 py-3 align-middle text-ink;
   }
 
   .rk-table tbody tr:hover {

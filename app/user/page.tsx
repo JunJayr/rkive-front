@@ -19,7 +19,16 @@ import Layout from '@/components/utils/Layout';
 import { StudentAcademicTools } from '@/components/common/academic/AcademicWorkflowTools';
 import NotificationsList from '@/components/common/workflow/NotificationsList';
 import { StudentRegistrationCard } from '@/components/common/workflow/Registrations';
-import { useGetWorkflowStatusQuery, useSearchManuscriptsQuery } from '@/redux/features/authApiSlice';
+import StatCard from '@/components/common/workflow/StatCard';
+import Topbar from '@/components/common/workflow/Topbar';
+import { CalendarClock, GraduationCap, Route } from 'lucide-react';
+import {
+  useGetApplicationsQuery,
+  useGetStudentRegistrationQuery,
+  useGetWorkflowStatusQuery,
+  useRetrieveUserQuery,
+  useSearchManuscriptsQuery,
+} from '@/redux/features/authApiSlice';
 
 function statusStyle(status?: string | null): string {
   switch (status) {
@@ -46,55 +55,71 @@ const quickActions = [
     description: 'Search and filter approved manuscripts in the repository.',
     href: '/user/search',
     icon: FiSearch,
-    accent: 'bg-[#12186E] text-white',
+    accent: 'bg-[#142F63] text-white',
   },
   {
     title: 'My Collection',
     description: 'Open manuscripts you’ve saved for quick access.',
     href: '/user/bookmarks',
     icon: FiBookmark,
-    accent: 'bg-[#F9B515] text-[#12186E]',
+    accent: 'bg-[#D9AC48] text-[#142F63]',
   },
   {
     title: 'Submit Manuscript',
     description: 'Upload your manuscript for review and approval.',
     href: '/user/submit-study',
     icon: FiUploadCloud,
-    accent: 'bg-white text-[#12186E] ring-1 ring-slate-200',
+    accent: 'bg-white text-[#142F63] ring-1 ring-slate-200',
   },
   {
     title: 'Defense Workflow',
     description: 'Track panel nomination, concept, proposal, and final defense steps.',
     href: '/user/defense-application',
     icon: FiClipboard,
-    accent: 'bg-white text-[#12186E] ring-1 ring-slate-200',
+    accent: 'bg-white text-[#142F63] ring-1 ring-slate-200',
   },
 ];
 
 export default function UserDashboardPage() {
   const { data, isLoading } = useSearchManuscriptsQuery({ sort: 'newest' } as any);
   const { data: workflowStatus, isLoading: workflowLoading } = useGetWorkflowStatusQuery();
+  const { data: me } = useRetrieveUserQuery();
+  const { data: registration } = useGetStudentRegistrationQuery();
+  const { data: myApplications = [] } = useGetApplicationsQuery({ scope: 'mine' });
   const recent = (Array.isArray(data) ? data : (data as any)?.results ?? []).slice(0, 4);
   const stages = workflowStatus?.stages ?? [];
+  const approvedStages = stages.filter((s) => s.status === 'approved').length;
+  const nextStage = stages.find((s) => s.available && s.status !== 'approved');
+  const schedules = myApplications
+    .flatMap((a) => (a.schedule ? [{ ...a.schedule, _title: a.research_title }] : []))
+    .sort((a, b) => `${a.date} ${a.start_time}`.localeCompare(`${b.date} ${b.start_time}`));
+  const nextSchedule = schedules[0];
+  const registrationLabel = registration
+    ? registration.status.replace(/_/g, ' ')
+    : 'Not submitted';
 
   return (
     <Layout>
-      <div className="flex min-h-screen bg-[#FAF9F6] text-slate-800">
+      <div className="flex min-h-screen bg-[#F4F6FA] text-slate-800">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <main className="flex-1 px-4 pb-12 pt-20 sm:px-6 md:pt-8 lg:px-10">
             <div className="mx-auto w-full max-w-6xl">
-              <section className="relative overflow-hidden rounded-[28px] bg-[#12186E] px-6 py-8 shadow-[0_24px_60px_-24px_rgba(16,63,120,0.55)] sm:px-8 sm:py-10">
+              <Topbar notificationsHref="/user#notifications" dashboardHref="/user" />
+
+              <section className="relative overflow-hidden rounded-[28px] bg-[#142F63] px-6 py-8 shadow-[0_24px_60px_-24px_rgba(16,63,120,0.55)] sm:px-8 sm:py-10">
                 <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-white/5" />
-                <div aria-hidden="true" className="pointer-events-none absolute -bottom-20 right-10 h-48 w-48 rounded-full bg-[#F9B515]/10" />
+                <div aria-hidden="true" className="pointer-events-none absolute -bottom-20 right-10 h-48 w-48 rounded-full bg-[#D9AC48]/10" />
                 <div className="relative">
-                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#F9B515]">Student/User Workspace</p>
-                  <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Welcome to RKIVE</h1>
+                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#D9AC48]">Student/User Workspace</p>
+                  <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+                    Welcome back{me?.first_name ? `, ${me.first_name}` : ''}!
+                  </h1>
                   <p className="mt-3 max-w-2xl text-sm leading-7 text-blue-100/85 sm:text-[15px]">
                     Discover approved research, manage your collection, and move through your submission and defense workflow in one place.
                   </p>
                   <div className="mt-6 flex flex-wrap gap-3">
-                    <Link href="/user/search" className="inline-flex items-center gap-2 rounded-xl bg-[#F9B515] px-5 py-3 text-sm font-bold text-[#12186E] transition hover:bg-amber-300">
+                    <Link href="/user/search" className="inline-flex items-center gap-2 rounded-xl bg-[#D9AC48] px-5 py-3 text-sm font-bold text-[#142F63] transition hover:bg-amber-300">
                       <FiSearch size={17} /> Browse Research
                     </Link>
                     <Link href="/user/submit-study" className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-5 py-3 text-sm font-semibold text-white ring-1 ring-inset ring-white/20 transition hover:bg-white/15">
@@ -102,6 +127,33 @@ export default function UserDashboardPage() {
                     </Link>
                   </div>
                 </div>
+              </section>
+
+              <section className="mt-6 grid gap-4 sm:grid-cols-3" aria-label="Your progress at a glance">
+                <StatCard
+                  label="Academic Registration"
+                  value={registrationLabel}
+                  icon={GraduationCap}
+                  tone={registration?.status === 'approved' ? 'success' : 'navy'}
+                  detail={registration?.department || 'Complete registration to unlock the workflow'}
+                  href="/user/academic-registration"
+                />
+                <StatCard
+                  label="Workflow stages approved"
+                  value={`${approvedStages} / ${stages.length || 5}`}
+                  icon={Route}
+                  tone="navy"
+                  detail={nextStage ? `Next: ${nextStage.label}` : 'All stages complete'}
+                  href="/user/defense-application"
+                />
+                <StatCard
+                  label="Upcoming defenses"
+                  value={schedules.length}
+                  icon={CalendarClock}
+                  tone="gold"
+                  detail={nextSchedule ? `${nextSchedule.date} · ${nextSchedule.start_time}–${nextSchedule.end_time}` : 'No schedules yet'}
+                  href="/user/schedule"
+                />
               </section>
 
               <section className="mt-8">
@@ -116,7 +168,7 @@ export default function UserDashboardPage() {
                         <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${action.accent}`}>
                           <Icon size={20} />
                         </div>
-                        <h3 className="mt-4 text-[15px] font-bold text-slate-800 group-hover:text-[#12186E]">{action.title}</h3>
+                        <h3 className="mt-4 text-[15px] font-bold text-slate-800 group-hover:text-[#142F63]">{action.title}</h3>
                         <p className="mt-1.5 text-sm leading-6 text-slate-500">{action.description}</p>
                       </Link>
                     );
@@ -132,10 +184,34 @@ export default function UserDashboardPage() {
                       Stages unlock in order after the previous stage is approved.
                     </p>
                   </div>
-                  <Link href="/user/defense-application" className="text-xs font-bold text-[#12186E] hover:underline">
+                  <Link href="/user/defense-application" className="text-xs font-bold text-[#142F63] hover:underline">
                     Open all applications
                   </Link>
                 </div>
+
+                {!workflowLoading && stages.length > 0 && (
+                  <div className="relative mb-6 rounded-2xl border border-brandBorder bg-brandSurface/60 px-4 py-4 sm:px-6" aria-label="Research workflow progress">
+                    <div className="absolute left-8 top-0 h-full w-px bg-brandBorder sm:left-0 sm:right-0 sm:top-7 sm:h-px sm:w-auto" aria-hidden="true" />
+                    <ol className="relative flex flex-col gap-4 sm:flex-row sm:gap-0">
+                      {[{ key: 'registration', label: 'Registration', done: registration?.status === 'approved', current: registration?.status === 'submitted' }, ...stages.map((s) => ({
+                        key: s.key,
+                        label: s.label,
+                        done: s.status === 'approved',
+                        current: s.available && s.status !== 'approved',
+                      }))].map((step) => (
+                        <li key={step.key} className="flex items-start gap-3 sm:flex-1 sm:flex-col sm:items-center sm:px-1 sm:text-center">
+                          <span className={`z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold text-white shadow-sm ${
+                            step.done ? 'border-success bg-success' : step.current ? 'border-brandGold bg-brandNavy ring-4 ring-brandGold/25' : 'border-slate-300 bg-slate-300'
+                          }`} aria-hidden="true">
+                            {step.done ? '✓' : step.current ? '•' : ''}
+                          </span>
+                          <span className="text-[11px] font-bold leading-tight text-ink sm:mt-2">{step.label}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+
                 {workflowLoading ? (
                   <div className="flex min-h-24 items-center justify-center"><Spinner /></div>
                 ) : (
@@ -144,7 +220,7 @@ export default function UserDashboardPage() {
                       <li key={stage.key} className="flex flex-col rounded-xl border border-slate-100 bg-slate-50/70 p-4">
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-xs font-bold text-[#12186E]">{index + 1}</span>
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-xs font-bold text-[#142F63]">{index + 1}</span>
                             <span className="text-sm font-bold text-slate-800">{stage.label}</span>
                           </div>
                           <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${statusStyle(stage.status)}`}>
@@ -158,7 +234,7 @@ export default function UserDashboardPage() {
                           href={workflowHref(stage)}
                           aria-disabled={!stage.available}
                           onClick={(event) => { if (!stage.available) event.preventDefault(); }}
-                          className={`mt-3 inline-flex items-center gap-1.5 text-xs font-bold ${stage.available ? 'text-[#12186E] hover:underline' : 'cursor-not-allowed text-slate-400'}`}
+                          className={`mt-3 inline-flex items-center gap-1.5 text-xs font-bold ${stage.available ? 'text-[#142F63] hover:underline' : 'cursor-not-allowed text-slate-400'}`}
                         >
                           {stage.available ? 'Open stage' : <><FiLock size={13} /> Locked</>}
                         </Link>
@@ -172,10 +248,10 @@ export default function UserDashboardPage() {
                 <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm">
                   <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
                     <div>
-                      <p className="flex items-center gap-2 text-sm font-bold text-slate-800"><FiClock className="text-[#12186E]" /> Recently added research</p>
+                      <p className="flex items-center gap-2 text-sm font-bold text-slate-800"><FiClock className="text-[#142F63]" /> Recently added research</p>
                       <p className="mt-0.5 text-xs text-slate-500">Approved manuscripts from the repository</p>
                     </div>
-                    <Link href="/user/search?sort=newest" className="text-xs font-bold text-[#12186E] hover:underline">View all</Link>
+                    <Link href="/user/search?sort=newest" className="text-xs font-bold text-[#142F63] hover:underline">View all</Link>
                   </div>
                   {isLoading ? (
                     <div className="flex min-h-[220px] items-center justify-center"><Spinner /></div>
@@ -189,8 +265,8 @@ export default function UserDashboardPage() {
                     <ul className="divide-y divide-slate-100">
                       {recent.map((m: any) => (
                         <li key={m.manuscriptID}>
-                          <Link href={`/user/repository/${m.manuscriptID}`} className="block px-5 py-4 transition hover:bg-[#FAF9F6] sm:px-6">
-                            <p className="line-clamp-1 text-sm font-bold text-slate-800 hover:text-[#12186E]">{m.title || 'Untitled Manuscript'}</p>
+                          <Link href={`/user/repository/${m.manuscriptID}`} className="block px-5 py-4 transition hover:bg-[#F4F6FA] sm:px-6">
+                            <p className="line-clamp-1 text-sm font-bold text-slate-800 hover:text-[#142F63]">{m.title || 'Untitled Manuscript'}</p>
                             <p className="mt-1 line-clamp-1 text-xs text-slate-500">
                               {(m.authors ?? []).join(', ') || 'Unknown author'}{m.year_completed ? ` · ${m.year_completed}` : ''}
                             </p>
@@ -205,16 +281,16 @@ export default function UserDashboardPage() {
                 </div>
 
                 <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-[#12186E]">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-[#142F63]">
                     <FiCompass size={20} />
                   </div>
                   <h3 className="mt-4 text-base font-bold text-slate-800">How to use RKIVE</h3>
                   <ul className="mt-4 space-y-3 text-sm leading-6 text-slate-600">
-                    <li className="flex gap-3"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#F9B515]" /><span><b className="text-slate-700">Browse Research</b> to find approved manuscripts with search and filters.</span></li>
-                    <li className="flex gap-3"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#F9B515]" /><span><b className="text-slate-700">Save</b> manuscripts to your collection for quick access later.</span></li>
-                    <li className="flex gap-3"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#F9B515]" /><span><b className="text-slate-700">Submit &amp; Defense</b> tools help you manage your research workflow.</span></li>
+                    <li className="flex gap-3"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#D9AC48]" /><span><b className="text-slate-700">Browse Research</b> to find approved manuscripts with search and filters.</span></li>
+                    <li className="flex gap-3"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#D9AC48]" /><span><b className="text-slate-700">Save</b> manuscripts to your collection for quick access later.</span></li>
+                    <li className="flex gap-3"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#D9AC48]" /><span><b className="text-slate-700">Submit &amp; Defense</b> tools help you manage your research workflow.</span></li>
                   </ul>
-                  <Link href="/user/search" className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-[#12186E] hover:underline">
+                  <Link href="/user/search" className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-[#142F63] hover:underline">
                     Open repository <FiArrowRight size={15} />
                   </Link>
                 </div>

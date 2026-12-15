@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
-import { FiCheckCircle, FiClock, FiDownload, FiShield } from 'react-icons/fi';
+import { FiCheckCircle, FiClock, FiDownload, FiFileText, FiShield } from 'react-icons/fi';
+import { FileCheck2, Inbox, Layers, RotateCcw } from 'lucide-react';
 
 import DeanSidebar from '@/components/common/dean/Sidebar';
 import Footer from '@/components/common/Footer';
@@ -11,6 +12,8 @@ import ApprovalProgress from '@/components/common/workflow/ApprovalProgress';
 import { DeanFinalApproveCard } from '@/components/common/workflow/ApprovalActions';
 import NotificationsList from '@/components/common/workflow/NotificationsList';
 import ScheduleCalendar from '@/components/common/workflow/ScheduleCalendar';
+import StatCard from '@/components/common/workflow/StatCard';
+import Topbar from '@/components/common/workflow/Topbar';
 import { workflowErrorText } from '@/components/common/workflow/errors';
 import {
   useGetApplicationQuery,
@@ -43,7 +46,7 @@ function ApplicationRow({
     <button
       type="button"
       onClick={onSelect}
-      className={`w-full rounded-xl border p-3 text-left ${selected ? 'border-[#12186E] bg-blue-50' : 'border-slate-200 hover:border-slate-300'}`}
+      className={`w-full rounded-xl border p-3 text-left ${selected ? 'border-[#142F63] bg-blue-50' : 'border-slate-200 hover:border-slate-300'}`}
     >
       <p className="text-sm font-semibold text-slate-800">{application.research_title || 'Untitled research'}</p>
       <p className="mt-1 text-xs text-slate-500">
@@ -99,14 +102,15 @@ export default function DeanDashboardPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#FAF9F6]">
+    <div className="flex min-h-screen bg-[#F4F6FA]">
       <DeanSidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <main className="flex-1 px-5 pb-16 pt-24 sm:px-8 md:pt-10 lg:px-10">
           <div className="mx-auto w-full max-w-7xl">
-            <header className="mb-8">
+            <Topbar notificationsHref="/dean#notifications" dashboardHref="/dean" />
+            <header className="mb-6">
               <p className="text-xs font-bold uppercase tracking-[0.25em] text-amber-600">RKIVE / Dean</p>
-              <h1 className="mt-1 flex items-center gap-2 text-3xl font-extrabold text-[#12186E]">
+              <h1 className="mt-1 flex items-center gap-2 text-3xl font-extrabold text-[#142F63]">
                 <FiShield /> Dean Final Approval
               </h1>
               <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
@@ -115,6 +119,13 @@ export default function DeanDashboardPage() {
                 a required reason. A defense is not finally approved until you act here.
               </p>
             </header>
+
+            <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Dean queue at a glance">
+              <StatCard label="Awaiting Dean final approval" value={awaitingDean.length} icon={Inbox} tone="gold" detail="Recommended by Department Heads" href="#awaiting-dean" />
+              <StatCard label="Total applications" value={applications.length} icon={Layers} tone="navy" detail="Visible to your Dean account" href="#all-applications" />
+              <StatCard label="Finally approved" value={applications.filter((a) => a.status === 'approved' && a.dean_approved_at).length} icon={FileCheck2} tone="success" detail="Dean approval recorded" href="#all-applications" />
+              <StatCard label="Returned / revision" value={applications.filter((a) => ['revision_required', 'rejected'].includes(a.status)).length} icon={RotateCcw} tone="warning" detail="Needs group revision" href="#all-applications" />
+            </section>
 
             {isLoading ? (
               <ActionSpinner label="Loading applications for Dean review" />
@@ -183,20 +194,9 @@ export default function DeanDashboardPage() {
                             <span className={`rounded-full px-3 py-1 text-xs font-bold ${STATUS_STYLES[selected.status] || 'bg-slate-100'}`}>
                               {(selected.status || 'draft').replace(/_/g, ' ')}
                             </span>
-                            {selected.signed_form_ready ? (
-                              <button
-                                type="button"
-                                disabled={downloading}
-                                onClick={() => void downloadSignedForm()}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#12186E] px-3 py-1.5 text-xs font-bold text-[#12186E] hover:bg-blue-50 disabled:opacity-50"
-                              >
-                                <FiDownload size={13} /> {downloading ? 'Preparing…' : 'Official signed form'}
-                              </button>
-                            ) : (
-                              <span className="text-[11px] font-semibold text-amber-700">
-                                Signed form unlocks after Dean approval
-                              </span>
-                            )}
+                            <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${selected.signed_form_ready ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                              {selected.signed_form_ready ? 'Signed form available' : 'Signed form unlocks after Dean approval'}
+                            </span>
                           </div>
                         </div>
 
@@ -207,6 +207,30 @@ export default function DeanDashboardPage() {
                         )}
 
                         <ApprovalProgress application={selected} />
+
+                        <div className="rounded-2xl border border-brandBorder bg-brandSurface/60 p-4">
+                          <h4 className="flex items-center gap-2 text-sm font-bold text-ink">
+                            <FiFileText size={16} className="text-brandNavy" /> Document Preview
+                          </h4>
+                          <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+                            <div><dt className="font-bold text-slate-500">Defense stage</dt><dd className="mt-0.5 text-slate-800">{selected.stage_label} · Attempt {selected.attempt}</dd></div>
+                            <div><dt className="font-bold text-slate-500">Department</dt><dd className="mt-0.5 text-slate-800">{selected.department || '—'}</dd></div>
+                            <div><dt className="font-bold text-slate-500">Lead researcher</dt><dd className="mt-0.5 text-slate-800">{selected.lead_researcher || '—'}</dd></div>
+                            <div><dt className="font-bold text-slate-500">Proponents</dt><dd className="mt-0.5 text-slate-800">{selected.proponents?.length ? selected.proponents.map((p) => (typeof p === 'string' ? p : p.name)).filter(Boolean).join('; ') : '—'}</dd></div>
+                            <div><dt className="font-bold text-slate-500">Panel signatures</dt><dd className="mt-0.5 text-slate-800">{selected.panel_confirmations ? `${selected.panel_confirmations.approved.length} approved` : '—'}</dd></div>
+                            <div><dt className="font-bold text-slate-500">Official form</dt><dd className="mt-0.5 text-slate-800">{selected.signed_form_ready ? 'Ready — all approvals and signatures complete' : 'Locked until Dean final approval'}</dd></div>
+                          </dl>
+                          {selected.signed_form_ready && (
+                            <button
+                              type="button"
+                              disabled={downloading}
+                              onClick={() => void downloadSignedForm()}
+                              className="rk-button-secondary mt-4 inline-flex items-center gap-2 disabled:opacity-50"
+                            >
+                              <FiDownload size={15} /> {downloading ? 'Preparing…' : 'Download official signed form'}
+                            </button>
+                          )}
+                        </div>
                       </section>
 
                       <DeanFinalApproveCard

@@ -20,6 +20,10 @@ import {
   StudentRegistrationReviewQueue,
 } from '@/components/common/workflow/Registrations';
 import ScheduleCalendar from '@/components/common/workflow/ScheduleCalendar';
+import DataTable from '@/components/common/workflow/DataTable';
+import StatCard from '@/components/common/workflow/StatCard';
+import Topbar from '@/components/common/workflow/Topbar';
+import { CalendarClock, ClipboardList, Layers, ShieldCheck } from 'lucide-react';
 
 function errorText(error: any): string {
   const data = error?.data;
@@ -156,19 +160,27 @@ export default function DepartmentHeadPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#FAF9F6]">
+    <div className="flex min-h-screen bg-[#F4F6FA]">
       <DepartmentHeadSidebar />
       <main className="flex-1 px-5 pb-16 pt-24 md:px-10 md:pt-10">
-        <header className="mb-8">
+        <Topbar notificationsHref="/department-head#notifications" dashboardHref="/department-head" />
+        <header className="mb-6">
           <p className="text-xs font-bold uppercase tracking-[0.25em] text-amber-600">Department administration</p>
-          <h1 className="mt-1 text-3xl font-extrabold text-[#12186E]">Department Head Portal</h1>
+          <h1 className="mt-1 text-3xl font-extrabold text-[#142F63]">Department Head Portal</h1>
           <p className="mt-2 text-sm text-slate-600">
             Coordinate defense panels and schedules. Scope is enforced for {profile?.department || 'your department'}.
           </p>
         </header>
 
+        <section className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Department statistics">
+          <StatCard label="Total applications" value={(applications ?? []).length} icon={Layers} tone="navy" detail={profile?.department || 'Your department'} href="#applications" />
+          <StatCard label="In panel review" value={(applications ?? []).filter((a) => a.status === 'panel_review').length} icon={ClipboardList} tone="gold" detail="Awaiting panel / your recommendation" href="#applications" />
+          <StatCard label="Awaiting Dean" value={(applications ?? []).filter((a) => a.status === 'recommended').length} icon={ShieldCheck} tone="navy" detail="Recommended for final approval" href="#applications" />
+          <StatCard label="Schedules on record" value={(applications ?? []).filter((a) => a.schedule).length} icon={CalendarClock} tone="navy" detail="Proposed or confirmed" href="#schedule-calendar" />
+        </section>
+
         <section id="notifications" className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-bold text-[#12186E]">Notifications</h2>
+          <h2 className="text-lg font-bold text-[#142F63]">Notifications</h2>
           {!notifications?.length && <p className="mt-2 text-sm text-slate-500">No new notifications.</p>}
           <div className="mt-3 space-y-2">
             {notifications?.map((n) => (
@@ -181,7 +193,7 @@ export default function DepartmentHeadPage() {
                   <button
                     type="button"
                     onClick={() => run(async () => { await markRead(n.notification_id).unwrap(); }, 'Marked as read.')}
-                    className="rounded-lg bg-[#12186E] px-3 py-1.5 text-xs font-semibold text-white"
+                    className="rounded-lg bg-[#142F63] px-3 py-1.5 text-xs font-semibold text-white"
                   >
                     Mark read
                   </button>
@@ -204,7 +216,7 @@ export default function DepartmentHeadPage() {
         </section>
 
         <section id="applications" className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-bold text-[#12186E]">Defense applications & panels</h2>
+          <h2 className="text-lg font-bold text-[#142F63]">Defense applications & panels</h2>
           <div className="mt-4 grid gap-6 lg:grid-cols-[280px_1fr]">
             <div className="max-h-[36rem] space-y-2 overflow-y-auto pr-1">
               {applications?.map((app) => (
@@ -212,7 +224,7 @@ export default function DepartmentHeadPage() {
                   key={app.application_id}
                   type="button"
                   onClick={() => setSelectedId(app.application_id)}
-                  className={`w-full rounded-xl border p-3 text-left ${selected?.application_id === app.application_id ? 'border-[#12186E] bg-blue-50' : 'border-slate-200'}`}
+                  className={`w-full rounded-xl border p-3 text-left ${selected?.application_id === app.application_id ? 'border-[#142F63] bg-blue-50' : 'border-slate-200'}`}
                 >
                   <p className="text-sm font-semibold text-slate-800">{app.research_title || 'Untitled'}</p>
                   <p className="mt-1 text-xs text-slate-500">{app.stage_label} · {app.lead_researcher}</p>
@@ -229,7 +241,7 @@ export default function DepartmentHeadPage() {
                 <div className="rounded-xl bg-slate-50 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h3 className="font-bold text-[#12186E]">{selected.research_title}</h3>
+                      <h3 className="font-bold text-[#142F63]">{selected.research_title}</h3>
                       <p className="text-xs text-slate-600">{selected.stage_label} · attempt {selected.attempt} · {selected.department}</p>
                     </div>
                     <span className={`rounded-full px-3 py-1 text-xs font-bold ${STATUS_STYLES[selected.status] || 'bg-slate-100'}`}>{selected.status}</span>
@@ -271,7 +283,7 @@ export default function DepartmentHeadPage() {
                     <option value="">New assignment</option>
                     {declined.map((a) => <option key={a.assignment_id} value={a.assignment_id}>Replace {a.name}</option>)}
                   </select>
-                  <button type="button" onClick={assign} disabled={busy || !facultyId} className="rounded-lg bg-[#12186E] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Assign</button>
+                  <button type="button" onClick={assign} disabled={busy || !facultyId} className="rounded-lg bg-[#142F63] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Assign</button>
                   {selected.panel_locked && (
                     <button type="button" onClick={unlock} disabled={busy} className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
                       Unlock for correction
@@ -279,27 +291,20 @@ export default function DepartmentHeadPage() {
                   )}
                 </div>
 
-                <div className="overflow-x-auto rounded-xl border border-slate-200">
-                  <table className="w-full text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-                      <tr><th className="p-3">Panelist</th><th className="p-3">Position</th><th className="p-3">Response</th><th className="p-3">Reason</th><th className="p-3" /></tr>
-                    </thead>
-                    <tbody>
-                      {activePanel.map((a) => (
-                        <tr key={a.assignment_id} className="border-t border-slate-100">
-                          <td className="p-3 font-semibold text-slate-800">{a.name}</td>
-                          <td className="p-3">{a.position_label}</td>
-                          <td className="p-3"><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${a.response === 'accepted' ? 'bg-emerald-100 text-emerald-700' : a.response === 'declined' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}`}>{a.response}</span></td>
-                          <td className="p-3 text-xs text-slate-600">{a.response_reason || '—'}</td>
-                          <td className="p-3">
-                            <button type="button" onClick={() => remove(a)} disabled={busy} className="text-xs font-semibold text-rose-600 hover:underline">Remove</button>
-                          </td>
-                        </tr>
-                      ))}
-                      {!activePanel.length && <tr><td colSpan={5} className="p-4 text-center text-slate-500">No panelists assigned yet.</td></tr>}
-                    </tbody>
-                  </table>
-                </div>
+                <DataTable headers={['Panelist', 'Position', 'Response', 'Reason', '']} caption="Panel assignments">
+                  {activePanel.map((a) => (
+                    <tr key={a.assignment_id}>
+                      <td className="font-semibold text-slate-800">{a.name}</td>
+                      <td>{a.position_label}</td>
+                      <td><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${a.response === 'accepted' ? 'bg-emerald-100 text-emerald-700' : a.response === 'declined' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}`}>{a.response}</span></td>
+                      <td className="text-xs text-slate-600">{a.response_reason || '—'}</td>
+                      <td>
+                        <button type="button" onClick={() => remove(a)} disabled={busy} className="text-xs font-semibold text-rose-600 hover:underline">Remove</button>
+                      </td>
+                    </tr>
+                  ))}
+                  {!activePanel.length && <tr><td colSpan={5} className="text-center text-slate-500">No panelists assigned yet.</td></tr>}
+                </DataTable>
 
                 {!!selected.panel_history?.length && (
                   <details className="rounded-xl border border-slate-200 p-4 text-sm">
@@ -325,7 +330,7 @@ export default function DepartmentHeadPage() {
         </section>
 
         <section id="schedules" className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-bold text-[#12186E]">Defense schedule management</h2>
+          <h2 className="text-lg font-bold text-[#142F63]">Defense schedule management</h2>
           {!selected ? <p className="mt-2 text-sm text-slate-500">Select an application first.</p> : (
             <div className="mt-4 grid gap-5 lg:grid-cols-2">
               <div className="grid gap-3 sm:grid-cols-2">
@@ -333,12 +338,12 @@ export default function DepartmentHeadPage() {
                 <input type="time" value={scheduleForm.start_time} onChange={(e) => setScheduleForm({ ...scheduleForm, start_time: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                 <input type="time" value={scheduleForm.end_time} onChange={(e) => setScheduleForm({ ...scheduleForm, end_time: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                 <input placeholder="Venue or meeting link" value={scheduleForm.venue_or_link} onChange={(e) => setScheduleForm({ ...scheduleForm, venue_or_link: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                <button type="button" onClick={saveSchedule} disabled={busy} className="rounded-lg bg-[#12186E] px-4 py-2 text-sm font-bold text-white disabled:opacity-50 sm:col-span-2">Save schedule</button>
+                <button type="button" onClick={saveSchedule} disabled={busy} className="rounded-lg bg-[#142F63] px-4 py-2 text-sm font-bold text-white disabled:opacity-50 sm:col-span-2">Save schedule</button>
               </div>
               <div className="rounded-xl bg-slate-50 p-4 text-sm">
                 {selected.schedule ? (
                   <>
-                    <p className="font-semibold text-[#12186E]">{selected.schedule.stage_label} · {selected.schedule.status}</p>
+                    <p className="font-semibold text-[#142F63]">{selected.schedule.stage_label} · {selected.schedule.status}</p>
                     <p className="mt-1 text-slate-600">{selected.schedule.date} · {selected.schedule.start_time}–{selected.schedule.end_time}</p>
                     <p className="text-slate-600">{selected.schedule.venue_or_link}</p>
                     {!!selected.schedule.conflicts?.length && (

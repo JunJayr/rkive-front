@@ -67,7 +67,7 @@ export default function RequireAuth({ children, allow }: RequireAuthProps) {
       <div
         role="status"
         aria-label="Checking authentication"
-        className="flex min-h-screen items-center justify-center bg-[#FAF9F6]"
+        className="flex min-h-screen items-center justify-center bg-[#F4F6FA]"
       >
         <Spinner />
       </div>
@@ -76,7 +76,7 @@ export default function RequireAuth({ children, allow }: RequireAuthProps) {
 
   if (allow && allow.length > 0 && role && !allow.includes(role)) {
     return (
-      <div role="status" className="flex min-h-screen items-center justify-center bg-[#FAF9F6]">
+      <div role="status" className="flex min-h-screen items-center justify-center bg-[#F4F6FA]">
         <Spinner />
       </div>
     );

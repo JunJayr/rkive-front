@@ -46,14 +46,14 @@ export default function DeanSidebar() {
   return (
     <>
       <div className="fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-5 md:hidden">
-        <span className="text-lg font-extrabold text-[#12186E]">RKIVE <span className="text-amber-600">Dean</span></span>
-        <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open menu" className="rounded-lg p-2 text-[#12186E]"><FiMenu size={24} /></button>
+        <span className="text-lg font-extrabold text-[#142F63]">RKIVE <span className="text-amber-600">Dean</span></span>
+        <button type="button" onClick={() => setMobileOpen(true)} aria-label="Open menu" className="rounded-lg p-2 text-[#142F63]"><FiMenu size={24} /></button>
       </div>
       {mobileOpen && <div className="fixed inset-0 z-40 bg-slate-950/50 md:hidden" onClick={() => setMobileOpen(false)} aria-hidden="true" />}
-      <aside className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-[#12186E] text-white shadow-xl transition-transform md:static md:translate-x-0 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-[#142F63] text-white shadow-xl transition-transform md:static md:translate-x-0 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="flex h-20 items-center justify-between border-b border-white/10 px-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F9B515] text-[#12186E]"><FiShield size={22} /></div>
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#D9AC48] text-[#142F63]"><FiShield size={22} /></div>
             <div>
               <p className="text-lg font-extrabold">RKIVE</p>
               <p className="text-[10px] font-semibold uppercase tracking-widest text-blue-200">Dean Portal</p>
@@ -67,7 +67,7 @@ export default function DeanSidebar() {
               const Icon = item.icon;
               return (
                 <li key={item.name}>
-                  <Link href={item.href} onClick={() => setMobileOpen(false)} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition ${isActive(item.href) ? 'bg-[#F9B515] font-bold text-[#12186E]' : 'text-blue-100 hover:bg-white/10'}`}>
+                  <Link href={item.href} onClick={() => setMobileOpen(false)} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition ${isActive(item.href) ? 'bg-[#D9AC48] font-bold text-[#142F63]' : 'text-blue-100 hover:bg-white/10'}`}>
                     <Icon size={19} /> {item.name}
                   </Link>
                 </li>

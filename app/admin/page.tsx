@@ -12,6 +12,8 @@ import Sidebar from '@/components/common/admin/Sidebar';
 import Footer from '@/components/common/Footer';
 import { EmptyState, Notice, RouteSkeleton, StatusBadge } from '@/components/common/Feedback';
 import { RubricManagementCard } from '@/components/common/academic/AcademicWorkflowTools';
+import NotificationsList from '@/components/common/workflow/NotificationsList';
+import Topbar from '@/components/common/workflow/Topbar';
 import {
   useGetDocumentCountQuery,
   useListUsersQuery,
@@ -56,6 +58,7 @@ export default function AdminDashboard() {
       <div className="flex min-w-0 flex-1 flex-col">
         <main className="flex-1 px-5 pb-12 pt-24 sm:px-8 md:pt-10 lg:px-10">
           <div className="mx-auto w-full max-w-7xl">
+            <Topbar notificationsHref="/admin#notifications" dashboardHref="/admin" />
             <header className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
               <div>
                 <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-brandGold">
@@ -145,6 +148,10 @@ export default function AdminDashboard() {
                   <EmptyState title="No stage totals yet" description="Stage counts appear as applications move through the workflow." />
                 </div>
               )}
+            </section>
+
+            <section id="notifications" className="mt-8">
+              <NotificationsList limit={6} />
             </section>
 
             <div className="mt-8 flex flex-wrap items-center gap-3 text-xs text-mutedSlate">

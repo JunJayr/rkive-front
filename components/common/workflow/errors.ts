@@ -31,4 +31,4 @@ export function formatDateTime(value?: string | null): string {
 }
 
 export const workflowInputClass =
-  'w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-[#12186E] focus:ring-2 focus:ring-[#12186E]/15 disabled:bg-slate-50';
+  'w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-[#142F63] focus:ring-2 focus:ring-[#142F63]/15 disabled:bg-slate-50';

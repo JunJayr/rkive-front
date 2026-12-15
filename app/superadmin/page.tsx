@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { FiShield, FiUsers, FiList, FiSettings, FiAlertTriangle, FiDatabase } from 'react-icons/fi';
 import Sidebar from '@/components/common/superadmin/Sidebar';
 import Footer from '@/components/common/Footer';
+import NotificationsList from '@/components/common/workflow/NotificationsList';
+import Topbar from '@/components/common/workflow/Topbar';
 
 const cards = [
   { href: '/superadmin/users', title: 'Accounts & Privileged Access', desc: 'One place for the account directory, privileged roles, account creation, activation and CSV imports. API-enforced role limits remain in effect.', icon: FiUsers },
@@ -14,14 +16,15 @@ const cards = [
 
 export default function SuperadminPage() {
   return (
-    <div className="flex min-h-screen bg-[#FAF9F6] text-slate-800">
+    <div className="flex min-h-screen bg-[#F4F6FA] text-slate-800">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <main className="flex-1 px-5 pb-12 pt-24 sm:px-8 md:pt-10 lg:px-10">
           <div className="mx-auto w-full max-w-7xl">
+            <Topbar notificationsHref="/superadmin#notifications" dashboardHref="/superadmin" />
             <header className="mb-8">
               <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-amber-600">RKIVE / System Owner</p>
-              <h1 className="text-3xl font-extrabold tracking-tight text-[#12186E] sm:text-4xl">Superadmin Dashboard</h1>
+              <h1 className="text-3xl font-extrabold tracking-tight text-[#142F63] sm:text-4xl">Superadmin Dashboard</h1>
               <p className="mt-3 max-w-3xl text-sm text-slate-500">
                 Controls overall RKIVE system, security, and high-level configuration. Superadmin does not routinely approve student defenses or manuscripts; academic decisions belong to authorized panel / advisers. Exceptional intervention is audited.
               </p>
@@ -42,7 +45,7 @@ export default function SuperadminPage() {
                 const Icon = c.icon;
                 return (
                   <Link key={c.href} href={c.href} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-blue-200 hover:shadow-md">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-[#12186E]"><Icon size={22} /></div>
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-[#142F63]"><Icon size={22} /></div>
                     <h2 className="mt-4 text-base font-bold text-slate-800">{c.title}</h2>
                     <p className="mt-2 text-sm leading-6 text-slate-500">{c.desc}</p>
                   </Link>
@@ -51,7 +54,7 @@ export default function SuperadminPage() {
             </div>
 
             <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="flex items-center gap-2 text-sm font-bold text-[#12186E]"><FiDatabase /> Superadmin responsibilities (reference)</h2>
+              <h2 className="flex items-center gap-2 text-sm font-bold text-[#142F63]"><FiDatabase /> Superadmin responsibilities (reference)</h2>
               <ul className="mt-4 grid gap-2 text-sm text-slate-600 sm:grid-cols-2">
                 <li>• User/role management and privileged access</li>
                 <li>• Global/system configuration and academic-year rules (governance)</li>
@@ -60,6 +63,10 @@ export default function SuperadminPage() {
                 <li>• Research repository governance and access policies</li>
                 <li>• Maintenance, integrations, backup/recovery procedures</li>
               </ul>
+            </section>
+
+            <section id="notifications" className="mt-8">
+              <NotificationsList limit={6} />
             </section>
           </div>
         </main>
