@@ -7,6 +7,7 @@ import {
   normalizeAccountType,
 } from '@/redux/features/authApiSlice';
 import { setAuthLogin } from '@/redux/features/authSlice';
+import { apiSlice } from '@/redux/services/apiSlice';
 import { toast } from 'react-toastify';
 
 export default function useLogin() {
@@ -54,6 +55,12 @@ export default function useLogin() {
         || Boolean(roleResponse.is_panel ?? roleResponse.is_faculty);
       const isDean = accountType === 'dean'
         || (accountType !== 'admin' && Boolean(roleResponse.is_dean));
+
+      // Identity just changed: drop any cached queries from a previous
+      // account in this SPA session (e.g. switching accounts without
+      // logging out first) so the new workspace refetches its own data.
+      // The role result above came from a mutation and is unaffected.
+      dispatch(apiSlice.util.resetApiState());
 
       dispatch(setAuthLogin({
         isActive: roleResponse.is_active,

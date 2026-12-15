@@ -212,7 +212,9 @@ export default function usePanelGeneration() {
       || profile?.is_department_head
       || profile?.is_headdept
   );
-  const editable = !locked && !needsRevision;
+  // Rejected / revision-required nominations reopen for editing directly;
+  // handleSubmit records a new revision attempt before resubmitting.
+  const editable = !locked;
 
   const cleanedProponents: Proponent[] = proponents
     .map((row) => ({ name: row.name.trim(), email: row.email.trim() }))
@@ -373,9 +375,9 @@ export default function usePanelGeneration() {
     saveLock.current = true;
     setNotice(null);
     try {
-      const id = await persistNomination();
+      await persistNomination();
       await refreshAll();
-      setNotice({ type: 'ok', text: `Draft saved as nomination #${id}.` });
+      setNotice({ type: 'ok', text: 'Draft saved.' });
       toast.success('Draft saved.');
     } catch (error) {
       setNotice({ type: 'err', text: await readError(error) });
@@ -390,6 +392,12 @@ export default function usePanelGeneration() {
     submitLock.current = true;
     setNotice(null);
     try {
+      if (needsRevision && nominationId) {
+        // Record a new revision attempt (preserving the returned
+        // submission/decision history) before saving and resubmitting.
+        await reviseNomination(nominationId).unwrap();
+        loadedMarker.current = '';
+      }
       const id = await persistNomination();
       const result = await submitNomination(id).unwrap();
       await refreshAll();

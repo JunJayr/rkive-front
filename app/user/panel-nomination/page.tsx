@@ -8,7 +8,6 @@ import {
   FiFileText,
   FiInfo,
   FiPlus,
-  FiRefreshCw,
   FiSend,
   FiTrash2,
   FiUser,
@@ -23,7 +22,6 @@ import { Notice, StatusBadge } from '@/components/common/Feedback';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 import { FacultySelector } from '@/components/common/workflow/FacultySelector';
-import AssignmentManager from '@/components/common/workflow/AssignmentManager';
 import Sidebar from '@/components/common/Sidebar';
 import Layout from '@/components/utils/Layout';
 
@@ -41,7 +39,6 @@ export default function PanelNominationPage() {
     nomination,
     nominationId,
     status,
-    attempt,
     reason,
     decisionReason,
     blockers,
@@ -56,10 +53,6 @@ export default function PanelNominationPage() {
     registrationLoading,
     registrationGate,
     registrationApproved,
-    isDean,
-    facultyId,
-    refreshNominations,
-    canManageDepartment,
     changeField,
     changeProponent,
     addProponent,
@@ -68,35 +61,15 @@ export default function PanelNominationPage() {
     addPanelMember,
     removePanelMember,
     handleSubmit,
-    handleRevision,
     handleOfficialForm,
     clearPreview,
     roleLabel,
   } = usePanelGeneration();
   const departmentOptions = useDepartmentOptions(fields.department);
 
-  const managedAssignments = (nomination?.faculty_roster || []).map((entry) => {
-    const invitation = nomination?.panel_invitations?.find(
-      (member) => member.faculty_id === entry.faculty_id && member.position === entry.role,
-    );
-    const facultyRecord = facultyList.find((member) => member.facultyID === entry.faculty_id);
-    return {
-      assignmentId: invitation?.assignment_id,
-      role: entry.role,
-      label: entry.label || roleLabel(entry.role),
-      facultyId: entry.faculty_id,
-      name: entry.name || invitation?.name || '',
-      department: facultyRecord?.department || facultyRecord?.user_department || undefined,
-      response: invitation?.response,
-    };
-  });
-  const isAssignedAdviser = Boolean(
-    facultyId && nomination?.faculty_roster?.some(
-      (entry) => entry.role === 'adviser' && entry.faculty_id === facultyId,
-    ),
+  const declinedInvitations = (nomination?.panel_invitations || []).filter(
+    (member) => member.response === 'declined',
   );
-  const canDirectReplace = isDean || canManageDepartment || isAssignedAdviser;
-  const canReplaceAdviser = isDean || canManageDepartment;
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -107,7 +80,7 @@ export default function PanelNominationPage() {
   const previewHref = preview?.url
     ? `${preview.url}${preview.isPdf ? '#toolbar=0' : ''}`
     : null;
-  const previewName = `panel_nomination_${nominationId ?? 'draft'}.${preview?.isPdf ? 'pdf' : 'docx'}`;
+  const previewName = `panel_nomination.${preview?.isPdf ? 'pdf' : 'docx'}`;
 
   return (
     <Layout>
@@ -127,11 +100,7 @@ export default function PanelNominationPage() {
           <div className="mb-6">
             <Notice tone="info" title="Checking academic registration" message="Verifying your Academic Registration approval status…" />
           </div>
-        ) : registrationApproved ? (
-          <div className="mb-6">
-            <Notice tone="success" title="Academic registration approved" message={registrationGate.message} />
-          </div>
-        ) : (
+        ) : !registrationApproved ? (
           <section className="rk-card mb-6 space-y-3 p-5 sm:p-6" aria-label="Academic registration approval required">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-sans text-base font-bold text-ink">Academic registration approval required</h2>
@@ -155,7 +124,7 @@ export default function PanelNominationPage() {
               {registrationGate.state === 'pending' ? 'View registration status' : 'Complete academic registration'}
             </Link>
           </section>
-        )}
+        ) : null}
 
         {notice && (
           <div className="mb-6">
@@ -172,10 +141,11 @@ export default function PanelNominationPage() {
                   <div>
                     <h2 className="font-sans text-base font-bold text-ink">Nomination status</h2>
                     <p className="mt-1 text-xs text-mutedSlate">
-                      {nominationId
-                        ? `Record #${nominationId} · Attempt ${attempt}`
-                        : 'No nomination record saved yet'}
-                      {nomination?.submitted_at ? ` · Submitted ${new Date(nomination.submitted_at).toLocaleDateString()}` : ''}
+                      {nomination?.submitted_at
+                        ? `Submitted ${new Date(nomination.submitted_at).toLocaleDateString()}`
+                        : nominationId
+                          ? 'Draft — not yet submitted'
+                          : 'No nomination submitted yet'}
                     </p>
                   </div>
                   <StatusBadge status={status} />
@@ -234,11 +204,6 @@ export default function PanelNominationPage() {
                       : 'The official form unlocks once the nomination is approved.'}
                   </p>
                 )}
-                {needsRevision && (
-                  <button type="button" onClick={() => void handleRevision()} disabled={busy} className="rk-btn-amber rk-btn-sm mt-4 disabled:opacity-50">
-                    <FiRefreshCw size={14} aria-hidden /> Start revision
-                  </button>
-                )}
               </section>
 
               {!!nomination?.panel_invitations?.length && (
@@ -247,6 +212,11 @@ export default function PanelNominationPage() {
                   <p className="mt-1 text-xs text-mutedSlate">
                     See which nominated panelists have accepted and who still needs to respond.
                   </p>
+                  {declinedInvitations.length ? (
+                    <p className="mt-3 rounded-xl bg-danger/10 px-4 py-3 text-xs font-semibold text-[#9c2b2b]">
+                      Replacement needed for {declinedInvitations.map((member) => member.position_label).join(', ')} — that panelist declined. The Department Head will assign a replacement, who must accept independently before final approval.
+                    </p>
+                  ) : null}
                   <ul className="mt-4 space-y-2">
                     {nomination.panel_invitations.map((member) => (
                       <li key={member.assignment_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brandBorder bg-brandSurface/70 px-4 py-3 text-sm">
@@ -269,21 +239,6 @@ export default function PanelNominationPage() {
                   </ul>
                 </section>
               )}
-
-              {nomination && managedAssignments.length ? (
-                <div className="mb-6">
-                  <AssignmentManager
-                    mode="nomination"
-                    nominationId={nomination.nomination_id}
-                    department={nomination.department}
-                    assignments={managedAssignments}
-                    canDirectReplace={canDirectReplace}
-                    canReplaceAdviser={canReplaceAdviser}
-                    canRequest={!canDirectReplace}
-                    onChanged={() => void refreshNominations()}
-                  />
-                </div>
-              ) : null}
 
               {registrationApproved && !registrationLoading ? (
               <div className="rk-card overflow-hidden">
@@ -482,7 +437,7 @@ export default function PanelNominationPage() {
 
                     <div className="flex flex-col items-center justify-between gap-4 border-t border-brandBorder pt-7 sm:flex-row">
                       <p className="text-xs text-mutedSlate/70">
-                        {nominationId ? `Saved nomination #${nominationId}` : 'Not saved yet'}
+                        {editable ? 'Your changes are saved when you submit.' : ''}
                       </p>
                       <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
                         {nominationId && status === 'approved' && (
@@ -501,13 +456,11 @@ export default function PanelNominationPage() {
                           </button>
                         ) : status !== 'approved' && (
                           <p className={`w-full text-right text-xs font-semibold sm:w-auto ${needsRevision ? 'text-[#7c4a08]' : 'text-mutedSlate'}`}>
-                            {needsRevision
-                              ? 'Start a revision above to update and resubmit this nomination.'
-                              : status === 'submitted' || status === 'pending'
-                                ? 'Nomination submitted. Waiting for Adviser review.'
-                                : status === 'adviser_approved' || status === 'panel_invited'
-                                  ? 'Adviser approved and invitations sent. Waiting for panel responses and Department Head final approval.'
-                                  : 'Nomination submitted. Waiting for every nominated panelist to accept.'}
+                            {status === 'submitted' || status === 'pending'
+                              ? 'Your Panel Nomination has been submitted and is awaiting Adviser review.'
+                              : status === 'adviser_approved' || status === 'panel_invited'
+                                ? 'Adviser approved and invitations sent. Waiting for panel responses and Department Head final approval.'
+                                : 'Nomination submitted. Waiting for every nominated panelist to accept.'}
                           </p>
                         )}
                       </div>
