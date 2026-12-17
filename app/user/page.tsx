@@ -154,7 +154,7 @@ export default function UserDashboardPage() {
 
   return (
     <Layout>
-      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user#notifications" dashboardHref="/user" maxWidth="max-w-6xl">
+      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user/notifications" dashboardHref="/user" maxWidth="max-w-6xl">
         <DashboardHeader
           eyebrow="Student workspace"
           title={`Welcome back${me?.first_name ? `, ${me.first_name}` : ''}`}

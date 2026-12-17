@@ -117,7 +117,7 @@ function BrowseResearchContent() {
 
   return (
     <Layout>
-      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user#notifications" dashboardHref="/user" maxWidth="max-w-6xl">
+      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user/notifications" dashboardHref="/user" maxWidth="max-w-6xl">
         <DashboardHeader
           eyebrow="Repository"
           title="Browse Research"

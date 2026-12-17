@@ -26,7 +26,7 @@ export default function BookmarksPage() {
 
   return (
     <Layout>
-      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user#notifications" dashboardHref="/user" maxWidth="max-w-5xl">
+      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user/notifications" dashboardHref="/user" maxWidth="max-w-5xl">
         <DashboardHeader
           eyebrow="Repository"
           title="My Collection"

@@ -1745,6 +1745,14 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: (notificationID) => ({ url: `/notifications/${notificationID}/read/`, method: 'POST', body: {} }),
 		invalidatesTags: ['Notifications'],
 	  }),
+	  dismissNotification: builder.mutation<{ message: string }, number>({
+		query: (notificationID) => ({ url: `/notifications/${notificationID}/dismiss/`, method: 'POST', body: {} }),
+		invalidatesTags: ['Notifications'],
+	  }),
+	  clearNotifications: builder.mutation<{ message: string; updated: number }, void>({
+		query: () => ({ url: '/notifications/clear/', method: 'POST', body: {} }),
+		invalidatesTags: ['Notifications'],
+	  }),
 
 	  getDepartments: builder.query<DepartmentRecord[], void>({
 		query: () => '/departments/',
@@ -1882,6 +1890,8 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useGetPanelEvaluationsQuery,
 	useGetNotificationPageQuery,
 	useMarkAllNotificationsReadMutation,
+	useDismissNotificationMutation,
+	useClearNotificationsMutation,
 	useChangePasswordMutation,
 	useGetApplicationsQuery,
 	useGetApplicationQuery,

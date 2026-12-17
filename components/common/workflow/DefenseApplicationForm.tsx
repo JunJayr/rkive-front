@@ -32,6 +32,7 @@ import {
   useLazyGetSignedFormQuery,
   type Proponent,
 } from '@/redux/features/authApiSlice';
+import { useRegisteredStudentInfo } from '@/hooks/use-student-autofill';
 
 import { ApplicationRevisionItemsCard } from '@/components/common/academic/AcademicWorkflowTools';
 import AssignmentManager from '@/components/common/workflow/AssignmentManager';
@@ -117,6 +118,7 @@ function errorText(error: unknown): string {
 
 export default function DefenseApplicationForm({ stage }: { stage: DefenseStage }) {
   const { data: profile } = useGetUserProfileQuery();
+  const { leadResearcher: registeredLead, department: registeredDepartment, proponents: registeredProponents } = useRegisteredStudentInfo();
   const { data: workflowStatus, isLoading: statusLoading } = useGetWorkflowStatusQuery();
   const { data: applications, isLoading: appsLoading, refetch: refetchApplications } = useGetApplicationsQuery({ stage });
 
@@ -165,6 +167,8 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
   ]);
   const nextProponentId = useRef(4);
   const loadedRef = useRef('');
+  const seededRegistrationRef = useRef(false);
+  const seededProponentsRef = useRef(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -204,6 +208,45 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       ...Array.from({ length: 3 - saved.length }, () => ({ id: nextProponentId.current++, name: '', email: '' })),
     ]);
   }, [application]);
+
+  // Prefill from the student's approved academic registration for NEW
+  // applications only. Never overwrite values loaded from an existing
+  // application, and never write these edits back to registration records.
+  useEffect(() => {
+    if (application || applicationId || seededRegistrationRef.current) return;
+    if (!registeredLead && !registeredDepartment) return;
+    seededRegistrationRef.current = true;
+    setForm((prev) => ({
+      ...prev,
+      department: prev.department || registeredDepartment || '',
+      lead_researcher: prev.lead_researcher || registeredLead || '',
+    }));
+  }, [application, applicationId, registeredLead, registeredDepartment]);
+
+  useEffect(() => {
+    if (application || applicationId || seededProponentsRef.current) return;
+    if (registeredProponents.length === 0) return;
+    setProponents((prev) => {
+      const hasUserInput = prev.some((row) => row.name.trim() || row.email.trim());
+      if (hasUserInput) {
+        seededProponentsRef.current = true;
+        return prev;
+      }
+      seededProponentsRef.current = true;
+      const seeded = registeredProponents.map((item, index) => ({
+        id: index + 1,
+        name: item.name || '',
+        email: item.email || '',
+      }));
+      nextProponentId.current = Math.max(seeded.length + 1, 4);
+      return seeded.length >= 3
+        ? seeded
+        : [
+            ...seeded,
+            ...Array.from({ length: 3 - seeded.length }, () => ({ id: nextProponentId.current++, name: '', email: '' })),
+          ];
+    });
+  }, [application, applicationId, registeredProponents]);
 
   const refresh = async () => {
     await Promise.all([refetchApplications(), applicationId ? refetchApplication() : Promise.resolve()]);

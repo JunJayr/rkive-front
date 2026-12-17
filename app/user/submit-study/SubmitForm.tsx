@@ -60,7 +60,7 @@ export default function SubmitForm() {
 
   return (
     <Layout>
-      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user#notifications" dashboardHref="/user" maxWidth="max-w-5xl">
+      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user/notifications" dashboardHref="/user" maxWidth="max-w-5xl">
         <DashboardHeader
           eyebrow="Academic repository"
           title="Manuscript Submission"

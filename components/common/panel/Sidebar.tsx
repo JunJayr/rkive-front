@@ -1,14 +1,11 @@
 'use client';
 
 import {
-  Bell,
-  BookOpen,
   CalendarDays,
   ClipboardCheck,
   ClipboardList,
   LayoutDashboard,
   ListChecks,
-  Settings,
   Users,
 } from 'lucide-react';
 
@@ -18,7 +15,9 @@ import AppSidebar from '@/components/common/workflow/AppSidebar';
  * Panel / adviser workspace sidebar — configuration over the shared
  * AppSidebar. Every item is a real route (no in-page anchors); panel
  * registration happens before account creation and intentionally has no
- * entry here.
+ * entry here. Notifications, profile/settings, and the repository remain
+ * available from the header (bell, account menu, and search) rather than
+ * duplicated as sidebar entries.
  */
 export default function PanelSidebar() {
   return (
@@ -41,19 +40,6 @@ export default function PanelSidebar() {
           items: [
             { name: 'Review Queue', href: '/panel/reviews', icon: ClipboardCheck },
             { name: 'Evaluation and Results', href: '/panel/evaluations', icon: ListChecks },
-          ],
-        },
-        {
-          label: 'Account',
-          items: [
-            { name: 'Notifications', href: '/panel/notifications', icon: Bell },
-            { name: 'Profile & Settings', href: '/panel/settings', icon: Settings },
-          ],
-        },
-        {
-          label: 'Reference',
-          items: [
-            { name: 'Repository', href: '/user/search', icon: BookOpen },
           ],
         },
       ]}

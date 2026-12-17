@@ -12,7 +12,7 @@ import Layout from '@/components/utils/Layout';
 export default function AcademicRegistrationPage() {
   return (
     <Layout>
-      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user#notifications" dashboardHref="/user" maxWidth="max-w-4xl">
+      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user/notifications" dashboardHref="/user" maxWidth="max-w-4xl">
         <Link href="/user" className="rk-link mb-4 inline-flex items-center gap-1.5 !text-xs">
           <ArrowLeft size={13} aria-hidden /> Back to dashboard
         </Link>

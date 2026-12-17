@@ -84,7 +84,7 @@ export default function PanelNominationPage() {
 
   return (
     <Layout>
-      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user#notifications" dashboardHref="/user" maxWidth="max-w-5xl">
+      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user/notifications" dashboardHref="/user" maxWidth="max-w-5xl">
         <div className="mb-4 flex items-center justify-end">
           <Link href="/user/defense-application" className="rk-link inline-flex items-center gap-1.5 !text-xs">
             <FiArrowLeft size={13} aria-hidden /> All applications

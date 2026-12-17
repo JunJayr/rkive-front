@@ -6,7 +6,6 @@ import {
   useCreatePanelNominationMutation,
   useGetFacultyQuery,
   useGetPanelNominationsQuery,
-  useGetStudentRegistrationQuery,
   useGetUserProfileQuery,
   useGetWorkflowStatusQuery,
   usePanelGenerateMutation,
@@ -18,6 +17,7 @@ import {
   type Proponent,
 } from '@/redux/features/authApiSlice';
 import { getRegistrationGate } from '@/components/common/workflow/registrationGate';
+import { useRegisteredStudentInfo } from '@/hooks/use-student-autofill';
 
 interface NominationFields {
   department: string;
@@ -99,9 +99,9 @@ function readUrlNominationId(): number | null {
 
 export default function usePanelGeneration() {
   const { data: profile } = useGetUserProfileQuery();
+  const { leadResearcher, department: registeredDepartment, proponents: registeredProponents, registration: studentRegistration, isLoading: registrationLoading } = useRegisteredStudentInfo();
   const { data: facultyList = [], isLoading: facultyLoading } = useGetFacultyQuery();
   const { data: workflowStatus } = useGetWorkflowStatusQuery();
-  const { data: studentRegistration, isLoading: registrationLoading } = useGetStudentRegistrationQuery();
   const registrationApproved = Boolean(
     studentRegistration?.legacy_exempt || studentRegistration?.status === 'approved'
   );
@@ -136,6 +136,7 @@ export default function usePanelGeneration() {
   const nextRosterId = useRef(FIXED_ROLES.length + 1);
   const loadedMarker = useRef('');
   const seededProfile = useRef(false);
+  const seededProponentsRef = useRef(false);
   const generateLock = useRef(false);
   const saveLock = useRef(false);
   const submitLock = useRef(false);
@@ -191,12 +192,44 @@ export default function usePanelGeneration() {
   }, [nomination]);
 
   useEffect(() => {
-    if (nomination || seededProfile.current) return;
-    const department = profile?.department;
-    if (typeof department !== 'string' || !department) return;
+    if (nomination) return;
+    const hasAnySource = Boolean(registeredDepartment || leadResearcher);
+    if (!hasAnySource || seededProfile.current) return;
     seededProfile.current = true;
-    setFields((previous) => (previous.department ? previous : { ...previous, department }));
-  }, [nomination, profile?.department]);
+    setFields((previous) => ({
+      ...previous,
+      department: previous.department || registeredDepartment || '',
+      lead_researcher: previous.lead_researcher || leadResearcher || '',
+    }));
+  }, [nomination, registeredDepartment, leadResearcher]);
+
+  useEffect(() => {
+    if (nomination || seededProponentsRef.current) return;
+    if (registeredProponents.length === 0) return;
+    setProponents((previous) => {
+      const hasUserInput = previous.some((row) => row.name.trim() || row.email.trim());
+      if (hasUserInput) {
+        seededProponentsRef.current = true;
+        return previous;
+      }
+      seededProponentsRef.current = true;
+      const seeded = registeredProponents.map((item, index) => ({
+        id: index + 1,
+        name: item.name || '',
+        email: item.email || '',
+      }));
+      nextProponentId.current = Math.max(seeded.length + 1, 4);
+      const minRows = 3;
+      return [
+        ...seeded,
+        ...Array.from({ length: Math.max(0, minRows - seeded.length) }, () => ({
+          id: nextProponentId.current++,
+          name: '',
+          email: '',
+        })),
+      ];
+    });
+  }, [nomination, registeredProponents]);
 
   useEffect(() => {
     return () => {

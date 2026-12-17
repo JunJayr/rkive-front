@@ -1,15 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, ChevronDown, LayoutDashboard, LogOut, Search, User } from 'lucide-react';
+import { Bell, CheckCheck, ChevronDown, LayoutDashboard, LogOut, Trash2, User, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 
 import { useAppDispatch } from '@/redux/hooks';
 import {
+  useClearNotificationsMutation,
+  useDismissNotificationMutation,
   useGetNotificationsQuery,
   useLogoutMutation,
+  useMarkAllNotificationsReadMutation,
   useMarkNotificationReadMutation,
   useRetrieveUserQuery,
 } from '@/redux/features/authApiSlice';
@@ -17,19 +20,14 @@ import { logout as setLogout } from '@/redux/features/authSlice';
 import { formatDateTime } from './errors';
 
 /**
- * Shared dashboard topbar: repository search, notification bell with live
- * unread count, and the signed-in user's profile menu. Sticky on desktop;
- * on mobile the sidebar's fixed brand bar provides navigation instead.
- * Every control is functional: search navigates to /user/search?q=…, the
- * bell opens the notifications dropdown (dashboard notification panels
- * were removed; the underlying notification system is unchanged), and the
- * menu links to the role dashboard or signs out.
+ * Shared dashboard topbar: notification bell with live unread count and the
+ * signed-in user's profile menu. Sticky on desktop; on mobile the sidebar's
+ * fixed brand bar provides navigation instead.
  */
 export default function Topbar({
   notificationsHref,
   dashboardHref,
 }: {
-  /** Retained for caller compatibility; the bell now opens a dropdown instead of linking to a dashboard section. */
   notificationsHref?: string;
   dashboardHref: string;
 }) {
@@ -38,8 +36,10 @@ export default function Topbar({
   const { data: user } = useRetrieveUserQuery();
   const { data: notifications = [], isLoading: notificationsLoading } = useGetNotificationsQuery();
   const [markNotificationRead] = useMarkNotificationReadMutation();
+  const [markAllNotificationsRead, { isLoading: markingAll }] = useMarkAllNotificationsReadMutation();
+  const [dismissNotification] = useDismissNotificationMutation();
+  const [clearNotifications, { isLoading: clearingAll }] = useClearNotificationsMutation();
   const [logoutMutation] = useLogoutMutation();
-  const [query, setQuery] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -74,8 +74,42 @@ export default function Topbar({
     if (link && link.startsWith('/')) router.push(link);
   };
 
+  const dismissOne = async (notificationId: number) => {
+    try {
+      await dismissNotification(notificationId).unwrap();
+    } catch {
+      toast.error('Failed to dismiss notification.');
+    }
+  };
+
+  const markAllRead = async () => {
+    try {
+      const result = await markAllNotificationsRead(undefined).unwrap();
+      toast.success(result.updated ? `Marked ${result.updated} notification(s) as read.` : 'No unread notifications.');
+    } catch {
+      toast.error('Failed to mark notifications as read.');
+    }
+  };
+
+  const clearAll = async () => {
+    if (!notifications.length) return;
+    const confirmed = window.confirm('Clear all notifications? This removes them from your notification list.');
+    if (!confirmed) return;
+    try {
+      await clearNotifications(undefined).unwrap();
+      toast.success('Notifications cleared.');
+    } catch {
+      toast.error('Failed to clear notifications.');
+    }
+  };
+
   const unread = notifications.filter((n) => !n.is_read).length;
   const fullName = `${user?.first_name ?? ''} ${user?.last_name ?? ''}`.trim() || user?.email || 'RKIVE user';
+  const displayEmail = user?.email?.trim() || '';
+  const showEmailLine = Boolean(displayEmail) && displayEmail !== fullName;
+  // Panel members manage profile/signature in their workspace settings;
+  // other roles use the shared profile page.
+  const profileHref = dashboardHref.startsWith('/panel') ? '/panel/settings' : '/profile';
   const initials = fullName
     .split(/\s+/)
     .map((part) => part[0])
@@ -83,18 +117,7 @@ export default function Topbar({
     .slice(0, 2)
     .join('')
     .toUpperCase() || 'R';
-
-  // Repository search lives in the student workspace, which Panel accounts
-  // may also enter; other roles stay within their own workspace.
-  const searchPath = dashboardHref.startsWith('/user') || dashboardHref.startsWith('/panel')
-    ? '/user/search'
-    : dashboardHref;
-
-  const submitSearch = (event: FormEvent) => {
-    event.preventDefault();
-    const q = query.trim();
-    router.push(q ? `${searchPath}?q=${encodeURIComponent(q)}` : searchPath);
-  };
+  const allNotificationsHref = notificationsHref && notificationsHref.startsWith('/') ? notificationsHref : null;
 
   const handleLogout = async () => {
     if (loggingOut) return;
@@ -113,26 +136,6 @@ export default function Topbar({
 
   return (
     <div className="z-30 mb-6 flex items-center gap-2 sm:gap-3 md:sticky md:top-0 md:-mx-2 md:bg-brandSurface/90 md:px-2 md:py-3 md:backdrop-blur">
-      <form onSubmit={submitSearch} className="relative hidden min-w-0 flex-1 sm:block sm:max-w-md" role="search">
-        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mutedSlate" aria-hidden="true" />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search the research repository…"
-          aria-label="Search the research repository"
-          className="rk-input !rounded-lg !pl-9 shadow-rk"
-        />
-      </form>
-
-      <Link
-        href={searchPath}
-        aria-label="Search the research repository"
-        className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-brandBorder bg-white text-brandNavy shadow-rk transition hover:bg-brandNavy-50 sm:hidden"
-      >
-        <Search size={18} />
-      </Link>
-
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
         <div className="relative" ref={bellRef}>
           <button
@@ -154,30 +157,52 @@ export default function Topbar({
             <div
               role="menu"
               aria-label="Notifications"
-              className="absolute right-0 z-40 mt-2 w-[min(22rem,88vw)] overflow-hidden rounded-xl border border-brandBorder bg-white shadow-rk-lg"
+              className="absolute right-0 z-40 mt-2 w-[min(24rem,90vw)] overflow-hidden rounded-xl border border-brandBorder bg-white shadow-rk-lg"
             >
-              <div className="flex items-center justify-between border-b border-brandBorder px-4 py-3">
-                <p className="text-sm font-bold text-ink">Notifications</p>
-                {unread > 0 ? <span className="text-xs font-bold text-[#9c2b2b]">{unread} unread</span> : null}
+              <div className="flex items-center justify-between gap-3 border-b border-brandBorder px-4 py-3">
+                <div>
+                  <p className="text-sm font-bold text-ink">Notifications</p>
+                  {unread > 0 ? <p className="text-[11px] font-semibold text-[#9c2b2b]">{unread} unread</p> : null}
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => void markAllRead()}
+                    disabled={markingAll || unread === 0}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold text-brandNavy transition hover:bg-brandSurface disabled:opacity-40"
+                    title="Mark all as read"
+                  >
+                    <CheckCheck size={13} aria-hidden /> Read all
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void clearAll()}
+                    disabled={clearingAll || notifications.length === 0}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold text-danger transition hover:bg-rose-50 disabled:opacity-40"
+                    title="Clear notifications"
+                  >
+                    <Trash2 size={13} aria-hidden /> Clear
+                  </button>
+                </div>
               </div>
               <div className="max-h-80 overflow-y-auto">
                 {notificationsLoading ? (
-                  <p className="px-4 py-6 text-center text-xs text-mutedSlate">Loading notifications…</p>
+                  <p className="px-4 py-6 text-center text-xs text-mutedSlate">Loading notifications.</p>
                 ) : notifications.length === 0 ? (
                   <p className="px-4 py-6 text-center text-xs text-mutedSlate">No notifications yet.</p>
                 ) : (
                   <ul className="divide-y divide-brandBorder/70">
                     {notifications.slice(0, 8).map((notification) => (
-                      <li key={notification.notification_id}>
+                      <li key={notification.notification_id} className="relative flex items-start gap-2 px-4 py-3 transition hover:bg-brandSurface">
+                        {!notification.is_read ? (
+                          <span aria-hidden="true" className="absolute left-0 top-0 h-full w-[3px] bg-brandGold" />
+                        ) : null}
                         <button
                           type="button"
                           role="menuitem"
                           onClick={() => void openNotification(notification.notification_id, notification.link, notification.is_read)}
-                          className="relative w-full px-4 py-3 text-left transition hover:bg-brandSurface"
+                          className="min-w-0 flex-1 text-left"
                         >
-                          {!notification.is_read ? (
-                            <span aria-hidden="true" className="absolute left-0 top-0 h-full w-[3px] bg-brandGold" />
-                          ) : null}
                           <span className="flex flex-wrap items-center gap-1.5">
                             <span className="text-[13px] font-semibold text-ink">{notification.title}</span>
                             {!notification.is_read ? <span className="text-[11px] font-bold text-brandNavy">New</span> : null}
@@ -187,13 +212,21 @@ export default function Topbar({
                           ) : null}
                           <span className="mt-0.5 block text-[11px] text-mutedSlate/70">{formatDateTime(notification.created_at)}</span>
                         </button>
+                        <button
+                          type="button"
+                          aria-label={`Dismiss notification: ${notification.title}`}
+                          onClick={() => void dismissOne(notification.notification_id)}
+                          className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-mutedSlate transition hover:bg-rose-50 hover:text-danger"
+                        >
+                          <X size={14} aria-hidden />
+                        </button>
                       </li>
                     ))}
                   </ul>
                 )}
               </div>
-              {notificationsHref && notificationsHref.startsWith('/') && !notificationsHref.includes('#') ? (
-                <Link href={notificationsHref} onClick={() => setBellOpen(false)} className="block border-t border-brandBorder px-4 py-2.5 text-center text-xs font-bold text-brandNavy transition hover:bg-brandSurface">
+              {allNotificationsHref ? (
+                <Link href={allNotificationsHref} onClick={() => setBellOpen(false)} className="block border-t border-brandBorder px-4 py-2.5 text-center text-xs font-bold text-brandNavy transition hover:bg-brandSurface">
                   View all notifications
                 </Link>
               ) : null}
@@ -207,36 +240,49 @@ export default function Topbar({
             onClick={() => setMenuOpen((open) => !open)}
             aria-expanded={menuOpen}
             aria-haspopup="menu"
+            aria-label={`Account menu for ${fullName}`}
             className="inline-flex items-center gap-2 rounded-lg border border-brandBorder bg-white py-1.5 pl-1.5 pr-2.5 shadow-rk transition hover:bg-brandNavy-50 sm:pr-3"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-brandNavy text-[11px] font-bold text-white" aria-hidden="true">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brandNavy text-[11px] font-bold text-white" aria-hidden="true">
               {initials}
             </span>
-            <span className="hidden max-w-36 truncate text-sm font-semibold text-ink md:block">{fullName}</span>
-            <ChevronDown size={15} className="text-mutedSlate" aria-hidden="true" />
+            <span className="hidden min-w-0 text-left sm:block">
+              <span className="block max-w-44 truncate text-sm font-semibold leading-tight text-ink">{fullName}</span>
+              {showEmailLine ? (
+                <span className="block max-w-44 truncate text-[11px] leading-tight text-mutedSlate">{displayEmail}</span>
+              ) : null}
+            </span>
+            <ChevronDown size={15} className="shrink-0 text-mutedSlate" aria-hidden="true" />
           </button>
 
           {menuOpen && (
-            <div role="menu" className="absolute right-0 z-40 mt-2 w-60 overflow-hidden rounded-xl border border-brandBorder bg-white shadow-rk-lg">
+            <div role="menu" aria-label="Account" className="absolute right-0 z-40 mt-2 w-64 overflow-hidden rounded-xl border border-brandBorder bg-white shadow-rk-lg">
               <div className="border-b border-brandBorder px-4 py-3">
-                <p className="truncate text-sm font-bold text-ink">{fullName}</p>
-                {user?.email ? <p className="truncate text-xs text-mutedSlate">{user.email}</p> : null}
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-mutedSlate">Account Information</p>
+                <p className="mt-1.5 truncate text-sm font-bold text-ink">{fullName}</p>
+                {showEmailLine ? <p className="truncate text-xs text-mutedSlate">{displayEmail}</p> : null}
               </div>
-              <Link href={dashboardHref} role="menuitem" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-brandSurface">
-                <LayoutDashboard size={16} className="text-brandNavy" /> My dashboard
-              </Link>
-              <Link href="/profile" role="menuitem" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-brandSurface">
-                <User size={16} className="text-brandNavy" /> My profile
-              </Link>
-              <button
-                type="button"
-                role="menuitem"
-                disabled={loggingOut}
-                onClick={() => void handleLogout()}
-                className="flex w-full items-center gap-2.5 border-t border-brandBorder px-4 py-2.5 text-left text-sm font-semibold text-danger transition hover:bg-rose-50 disabled:opacity-50"
-              >
-                <LogOut size={16} /> {loggingOut ? 'Signing out…' : 'Sign out'}
-              </button>
+              <div className="border-b border-brandBorder py-1.5">
+                <p className="px-4 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-mutedSlate">Navigation</p>
+                <Link href={dashboardHref} role="menuitem" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-brandSurface">
+                  <LayoutDashboard size={16} className="text-brandNavy" aria-hidden /> My Dashboard
+                </Link>
+                <Link href={profileHref} role="menuitem" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-brandSurface">
+                  <User size={16} className="text-brandNavy" aria-hidden /> My Profile
+                </Link>
+              </div>
+              <div className="py-1.5">
+                <p className="px-4 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-mutedSlate">Account Actions</p>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={loggingOut}
+                  onClick={() => void handleLogout()}
+                  className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm font-semibold text-danger transition hover:bg-rose-50 disabled:opacity-50"
+                >
+                  <LogOut size={16} aria-hidden /> {loggingOut ? 'Signing out.' : 'Sign Out'}
+                </button>
+              </div>
             </div>
           )}
         </div>

@@ -187,7 +187,7 @@ export default function RepositoryDetailPage() {
 
   return (
     <Layout>
-      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user#notifications" dashboardHref="/user" maxWidth="max-w-6xl">
+      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user/notifications" dashboardHref="/user" maxWidth="max-w-6xl">
         <Link href="/user/search" className="rk-link mb-5 inline-flex items-center gap-1.5 !text-xs">
           <ArrowLeft size={13} aria-hidden /> Back to Browse Research
         </Link>
