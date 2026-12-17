@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, ChevronDown, LayoutDashboard, LogOut, Search } from 'lucide-react';
+import { Bell, ChevronDown, LayoutDashboard, LogOut, Search, User } from 'lucide-react';
 import { toast } from 'react-toastify';
 
 import { useAppDispatch } from '@/redux/hooks';
@@ -218,6 +218,9 @@ export default function Topbar({
               </div>
               <Link href={dashboardHref} role="menuitem" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-brandSurface">
                 <LayoutDashboard size={16} className="text-brandNavy" /> My dashboard
+              </Link>
+              <Link href="/profile" role="menuitem" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-brandSurface">
+                <User size={16} className="text-brandNavy" /> My profile
               </Link>
               <button
                 type="button"

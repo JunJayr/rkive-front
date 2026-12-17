@@ -167,8 +167,8 @@ export function DeanFinalApproveCard({
       <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs leading-5 text-[#7c4a08]">
         <FiAlertCircle className="mt-0.5 shrink-0" size={14} />
         <span>
-          This is the final approval step. If you upload your signature and approve, your
-          e-signature will be affixed to this defense as the Dean final-approval signature.
+          This is the final approval step. Your saved Profile signature will be snapshotted and affixed
+          to this defense as the Dean final-approval signature; an upload below is only a fallback.
         </span>
       </p>
       <div>
@@ -184,7 +184,7 @@ export function DeanFinalApproveCard({
       </div>
       <div>
         <label htmlFor={`dean-signature-${application.application_id}`} className={labelClass}>
-          <FiPenTool className="mr-1 inline" size={12} /> Dean e-signature (optional, attached on approval)
+          <FiPenTool className="mr-1 inline" size={12} /> Dean e-signature fallback upload (your saved Profile signature is used when present)
         </label>
         <input
           id={`dean-signature-${application.application_id}`}
@@ -225,7 +225,7 @@ export function DeanFinalApproveCard({
         open={pendingAction !== null}
         title={pendingAction ? 'Give Dean final approval?' : 'Return this application?'}
         message={pendingAction
-          ? 'This defense will become finally approved. Any uploaded signature will be affixed as your Dean final-approval signature.'
+          ? 'This defense will become finally approved. Your saved Profile signature (or fallback upload) will be snapshotted as your Dean final-approval signature.'
           : 'The application will be returned to the research group with your reason recorded in the approval history.'}
         confirmLabel={pendingAction ? 'Yes, give final approval' : 'Yes, return it'}
         danger={!pendingAction}

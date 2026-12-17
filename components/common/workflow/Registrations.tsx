@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
 import { FiClipboard, FiEye, FiPlus, FiSend, FiTrash2, FiUserCheck, FiUsers } from 'react-icons/fi';
 
 import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
@@ -11,6 +12,7 @@ import {
   useGetDepartmentPanelRegistrationsQuery,
   useGetFacultyQuery,
   useGetPanelRegistrationQuery,
+  useGetProfileQuery,
   useGetStudentRegistrationQuery,
   useLazyGetPanelRegistrationSignatureQuery,
   useReviewPanelRegistrationMutation,
@@ -370,7 +372,7 @@ export function StudentRegistrationReviewQueue() {
 }
 
 export const REGISTERED_SIGNATURE_NOTICE =
-  'Your registered e-signature will be used and affixed to the designated panelist signature field in the official defense application form when you provide the required approval. Please ensure that your uploaded signature is correct and authorized for use.';
+  'Your Profile signature will be snapshotted and affixed to the designated panelist signature field in the official defense application form when you provide the required approval. Updating your Profile signature later never changes already-approved documents.';
 
 /* -------------------------------------------------------------------------- */
 /* Panel member registration (own record)                                      */
@@ -378,12 +380,11 @@ export const REGISTERED_SIGNATURE_NOTICE =
 
 export function PanelRegistrationCard() {
   const { data: registration, isLoading, refetch } = useGetPanelRegistrationQuery();
+  const { data: profile } = useGetProfileQuery();
   const [submitRegistration, { isLoading: submitting }] = useSubmitPanelRegistrationMutation();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [department, setDepartment] = useState('');
-  const [signature, setSignature] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeState>(null);
   const seeded = useRef(false);
   const departmentOptions = useDepartmentOptions(department, registration ? [registration.department] : []);
@@ -396,32 +397,21 @@ export function PanelRegistrationCard() {
     setDepartment(registration.department || '');
   }, [registration]);
 
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
-
-  const chooseSignature = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0] ?? null;
-    setSignature(file);
-    setPreview(file ? URL.createObjectURL(file) : null);
-  };
+  const hasSignature = Boolean(profile?.has_signature || registration?.has_signature);
 
   const submit = async () => {
     setNotice(null);
     if (!fullName.trim()) { setNotice({ tone: 'error', text: 'Full name is required.' }); return; }
     if (!email.trim() || !email.includes('@')) { setNotice({ tone: 'error', text: 'A valid email is required.' }); return; }
     if (!department.trim()) { setNotice({ tone: 'error', text: 'Department is required.' }); return; }
-    if (!signature && !registration?.has_signature) {
-      setNotice({ tone: 'error', text: 'Upload your e-signature image (PNG, JPG, GIF or WEBP, max 5 MB).' });
-      return;
-    }
-    if (signature && signature.size > 5 * 1024 * 1024) {
-      setNotice({ tone: 'error', text: 'Signature image is too large (max 5 MB).' });
+    if (!hasSignature) {
+      setNotice({ tone: 'error', text: 'Add your signature on your Profile page first, then submit panel registration.' });
       return;
     }
     const body = new FormData();
     body.append('full_name', fullName.trim());
     body.append('email', email.trim());
     body.append('department', department.trim());
-    if (signature) body.append('signature', signature);
     try {
       await submitRegistration(body).unwrap();
       setNotice({ tone: 'success', text: 'Panel registration submitted. A Department Head must approve it before you can accept panel assignments.' });
@@ -485,7 +475,7 @@ export function PanelRegistrationCard() {
         <Notice tone="success" title="Panel registration approved" message="You are eligible to accept panel invitations and review defenses." />
       )}
       {!registration && (
-        <Notice tone="info" title="Registration required" message="Complete the form below to register as a panel member. Your e-signature will be stored on your registration." />
+        <Notice tone="info" title="Registration required" message="Complete the form below to register as a panel member. Your saved Profile signature will be used for this registration." />
       )}
       <Notice tone="warning" title="How your signature is used" message={REGISTERED_SIGNATURE_NOTICE} />
 
@@ -507,16 +497,18 @@ export function PanelRegistrationCard() {
             {departmentOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </div>
-        <div>
-          <label htmlFor="panel-reg-signature" className={labelClass}>
-            E-signature upload {registration?.has_signature ? '(upload a new one to replace)' : '*'}
-          </label>
-          <input id="panel-reg-signature" type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={chooseSignature} disabled={submitting} className="rk-file-input" />
-          {preview && (
-            <div className="mt-2 rounded-lg border border-brandBorder bg-white p-2">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={preview} alt="Selected e-signature preview" className="max-h-24 object-contain" />
-            </div>
+        <div className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
+          <p className="text-xs font-bold uppercase tracking-wide text-mutedSlate">Digital signature (Profile)</p>
+          {hasSignature ? (
+            <p className="mt-1.5 text-sm text-ink">
+              Your saved Profile signature will be used for this registration.{' '}
+              <Link href="/profile" className="rk-link">Manage it in your Profile</Link>
+            </p>
+          ) : (
+            <p className="mt-1.5 text-sm text-[#9c2b2b]">
+              No signature saved yet.{' '}
+              <Link href="/profile" className="rk-link">Add your signature in your Profile first</Link>
+            </p>
           )}
         </div>
         <button type="button" onClick={() => void submit()} disabled={submitting} className="rk-btn-primary inline-flex items-center gap-2 disabled:opacity-50">

@@ -322,6 +322,18 @@ export interface DepartmentalClearanceRecord {
   pending_revisions?: number;
 }
 
+/** GET/PATCH /profile/ — the signed-in user's own editable profile. */
+export interface ProfileRecord {
+  first_name: string;
+  last_name: string;
+  email: string;
+  department: string;
+  account_type: AccountType;
+  role: AccountType;
+  is_active: boolean;
+  has_signature: boolean;
+}
+
 export type WorkflowStage = 'panel_nomination' | 'concept' | 'proposal' | 'final' | 'manuscript';
 /** Defense application statuses (backend ApplicationDefense.STATUS_CHOICES). */
 export type ApplicationStatus =
@@ -1074,6 +1086,22 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  getUserProfile: builder.query<any, void>({
 		query: () => '/user-role/',
 	  }),
+	  // --- Centralized profile + signature (one per user, all workflows) --
+	  getProfile: builder.query<ProfileRecord, void>({
+		query: () => '/profile/',
+	}),
+	  updateProfile: builder.mutation<ProfileRecord, Partial<Pick<ProfileRecord, 'first_name' | 'last_name' | 'department'>>>({
+		query: (body) => ({ url: '/profile/', method: 'PATCH', body }),
+	}),
+	  uploadProfileSignature: builder.mutation<ProfileRecord, FormData>({
+		query: (body) => ({ url: '/profile/signature/', method: 'POST', body }),
+	  }),
+	  deleteProfileSignature: builder.mutation<ProfileRecord, void>({
+		query: () => ({ url: '/profile/signature/', method: 'DELETE' }),
+	  }),
+	  getProfileSignatureImage: builder.query<Blob, void>({
+		query: () => ({ url: '/profile/signature/image/', responseHandler: (response: Response) => response.blob() }),
+	  }),
 	  getWorkflowStatus: builder.query<WorkflowStatus, void>({
 		query: () => '/workflow/status/',
 		providesTags: ['Workflow'],
@@ -1289,10 +1317,10 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: ({ assignmentID, ...body }) => ({ url: `/panel/assignments/${assignmentID}/respond/`, method: 'POST', body }),
 		invalidatesTags: ['Workflow'],
 	  }),
-	  attachSignature: builder.mutation<any, { applicationID: number; signature: File }>({
+	  attachSignature: builder.mutation<any, { applicationID: number; signature?: File | null }>({
 		query: ({ applicationID, signature }) => {
 		  const body = new FormData();
-		  body.append('signature', signature);
+		  if (signature) body.append('signature', signature);
 		  return { url: `/applications/${applicationID}/signature/`, method: 'POST', body };
 		},
 		invalidatesTags: ['Workflow'],
@@ -1352,6 +1380,19 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  }),
 	  getPanelSchedules: builder.query<DefenseSchedule[], void>({
 		query: () => '/panel/schedule/',
+		providesTags: ['Workflow'],
+	  }),
+	  getMyGroups: builder.query<any, { q?: string; stage?: string; advisingPage?: number; panelistPage?: number; pageSize?: number } | void>({
+		query: (arg) => {
+		  const params = new URLSearchParams();
+		  if (arg?.q) params.set('q', arg.q);
+		  if (arg?.stage) params.set('stage', arg.stage);
+		  if (arg?.advisingPage) params.set('advising_page', String(arg.advisingPage));
+		  if (arg?.panelistPage) params.set('panelist_page', String(arg.panelistPage));
+		  if (arg?.pageSize) params.set('page_size', String(arg.pageSize));
+		  const qs = params.toString();
+		  return `/panel/my-groups/${qs ? `?${qs}` : ''}`;
+		},
 		providesTags: ['Workflow'],
 	  }),
 	  getNotifications: builder.query<NotificationItem[], void>({
@@ -1458,6 +1499,11 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useGetClearanceQuery,
 	useGrantClearanceMutation,
 	useGetUserProfileQuery,
+	useGetProfileQuery,
+	useUpdateProfileMutation,
+	useUploadProfileSignatureMutation,
+	useDeleteProfileSignatureMutation,
+	useLazyGetProfileSignatureImageQuery,
 	useGetWorkflowStatusQuery,
 	useGetPanelNominationsQuery,
 	useGetPanelNominationQuery,
@@ -1504,6 +1550,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useProposeScheduleMutation,
 	useConfirmScheduleMutation,
 	useGetPanelSchedulesQuery,
+	useGetMyGroupsQuery,
 	useGetNotificationsQuery,
 	useMarkNotificationReadMutation,
 	useGetDepartmentsQuery,

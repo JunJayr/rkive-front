@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -121,12 +121,10 @@ function DecisionCard({
   canDecide: boolean;
   hasRegisteredSignature: boolean;
   onDecide: (application: WorkflowApplication, decision: 'approve' | 'reject' | 'revision', reason: string, comments: string, signature: File | null) => void;
-  onAttach: (application: WorkflowApplication, file: File) => void;
+  onAttach: (application: WorkflowApplication, file: File | null) => void;
 }) {
   const [reason, setReason] = useState('');
   const [comments, setComments] = useState('');
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [confirmApproveOpen, setConfirmApproveOpen] = useState(false);
 
@@ -140,16 +138,6 @@ function DecisionCard({
     myPanelIds.has(approval.faculty_id) && approval.attempt === application.attempt
   );
   const decided = Boolean(myApproval && ['approved', 'rejected', 'revision_required'].includes(myApproval.status));
-
-  useEffect(() => {
-    return () => { if (preview) URL.revokeObjectURL(preview); };
-  }, [preview]);
-
-  const chooseFile = (event: ChangeEvent<HTMLInputElement>) => {
-    const selected = event.target.files?.[0] ?? null;
-    setFile(selected);
-    setPreview(selected ? URL.createObjectURL(selected) : null);
-  };
 
   return (
     <li className="px-5 py-5 sm:px-6">
@@ -205,28 +193,25 @@ function DecisionCard({
               <AlertTriangle className="mt-0.5 shrink-0" size={12} aria-hidden />
               <span>{REGISTERED_SIGNATURE_NOTICE}</span>
             </p>
-            <label htmlFor={`signature-${application.application_id}`} className="rk-label">
+            <p className="rk-label">
               Your signature{' '}
               <span className="font-normal text-mutedSlate">
                 {myApproval?.has_signature
-                  ? '(attached)'
+                  ? '(attached — snapshotted at approval)'
                   : hasRegisteredSignature
-                    ? '(registered signature on file — will be affixed on approval; upload only to attach a different authorized signature)'
-                    : '(required to approve)'}
+                    ? '(saved Profile signature will be snapshotted on approval)'
+                    : '(required to approve — add one in your Profile)'}
               </span>
-            </label>
-            <input id={`signature-${application.application_id}`} type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={chooseFile} disabled={busy || decided} className="rk-file-input" />
-            {preview && (
-              <div className="mt-2 rounded-lg border border-brandBorder bg-white p-2">
-                <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-mutedSlate">Signature preview</p>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={preview} alt="Selected signature preview" className="h-16 max-w-full object-contain" />
+            </p>
+            {!decided && !myApproval?.has_signature && (
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={busy || !hasRegisteredSignature} onClick={() => onAttach(application, null)} className="rk-btn-secondary rk-btn-sm disabled:opacity-50">
+                  Attach my saved signature
+                </button>
+                {!hasRegisteredSignature ? (
+                  <Link href="/profile" className="rk-btn-secondary rk-btn-sm">Add signature in Profile</Link>
+                ) : null}
               </div>
-            )}
-            {file && !decided && (
-              <button type="button" disabled={busy} onClick={() => onAttach(application, file)} className="rk-btn-secondary rk-btn-sm mt-2.5 disabled:opacity-50">
-                Attach signature
-              </button>
             )}
           </div>
           {!decided ? (
@@ -264,8 +249,8 @@ function DecisionCard({
                   disabled={busy || !canDecide}
                   title={canDecide ? undefined : 'Department Head approval of your panel registration is required before you can review defenses.'}
                   onClick={() => {
-                    if (!file && !myApproval?.has_signature && !hasRegisteredSignature) {
-                      setLocalError('No registered e-signature is on file. Complete panel registration with your e-signature, or attach a signature image first.');
+                    if (!myApproval?.has_signature && !hasRegisteredSignature) {
+                      setLocalError('No signature is saved. Add your signature on your Profile page first.');
                       return;
                     }
                     setLocalError(null);
@@ -306,7 +291,7 @@ function DecisionCard({
         onCancel={() => setConfirmApproveOpen(false)}
         onConfirm={() => {
           setConfirmApproveOpen(false);
-          onDecide(application, 'approve', '', comments, file);
+          onDecide(application, 'approve', '', comments, null);
         }}
       />
     </li>
@@ -355,11 +340,11 @@ export default function PanelDashboardPage() {
     }
   };
 
-  const onAttach = async (application: WorkflowApplication, signature: File) => {
+  const onAttach = async (application: WorkflowApplication, signature: File | null) => {
     setBusyId(`signature-${application.application_id}`);
     setNotice(null);
     try {
-      await attachSignature({ applicationID: application.application_id, signature }).unwrap();
+      await attachSignature({ applicationID: application.application_id, signature: signature ?? undefined }).unwrap();
       setNotice({ type: 'ok', text: 'Signature attached to your approval record.' });
       await refreshWorkflow();
     } catch (error) {
