@@ -19,6 +19,7 @@ import { DhRecommendCard } from '@/components/common/workflow/ApprovalActions';
 import { DepartmentHeadNominationReviews } from '@/components/common/workflow/NominationReviews';
 import {
   PanelRegistrationReviewQueue,
+  PendingPanelRegistrationQueue,
   StudentRegistrationReviewQueue,
 } from '@/components/common/workflow/Registrations';
 import { FacultySelector } from '@/components/common/workflow/FacultySelector';
@@ -165,6 +166,10 @@ export default function DepartmentHeadPage() {
 
       <section id="student-registrations" className="mb-6">
         <StudentRegistrationReviewQueue />
+      </section>
+
+      <section id="pending-panel-registrations" className="mb-6">
+        <PendingPanelRegistrationQueue />
       </section>
 
       <section id="panel-registrations" className="mb-6">

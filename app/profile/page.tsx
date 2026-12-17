@@ -19,6 +19,7 @@ import { useDepartmentOptions } from '@/hooks';
 import { useAppSelector } from '@/redux/hooks';
 import {
   ACCOUNT_TYPE_LABELS,
+  useChangePasswordMutation,
   useDeleteProfileSignatureMutation,
   useGetProfileQuery,
   useLazyGetProfileSignatureImageQuery,
@@ -63,6 +64,11 @@ export default function ProfilePage() {
   const seeded = useRef(false);
   const [notice, setNotice] = useState<NoticeState>(null);
   const [signatureNotice, setSignatureNotice] = useState<NoticeState>(null);
+  const [changePassword, { isLoading: changingPassword }] = useChangePasswordMutation();
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordNotice, setPasswordNotice] = useState<NoticeState>(null);
   const [newSignatureFile, setNewSignatureFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -148,6 +154,31 @@ export default function ProfilePage() {
       void refetch();
     } catch (error) {
       setSignatureNotice({ tone: 'error', text: workflowErrorText(error) });
+    }
+  };
+
+  const savePassword = async () => {
+    setPasswordNotice(null);
+    if (!currentPassword || !newPassword) {
+      setPasswordNotice({ tone: 'error', text: 'Enter your current password and a new password.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordNotice({ tone: 'error', text: 'New password and confirmation do not match.' });
+      return;
+    }
+    try {
+      await changePassword({
+        current_password: currentPassword,
+        new_password: newPassword,
+        re_new_password: confirmPassword,
+      }).unwrap();
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordNotice({ tone: 'success', text: 'Password updated. Use your new password the next time you sign in.' });
+    } catch (error) {
+      setPasswordNotice({ tone: 'error', text: workflowErrorText(error) });
     }
   };
 
@@ -283,6 +314,33 @@ export default function ProfilePage() {
                 ) : null}
               </div>
               {signatureNotice ? <Notice tone={signatureNotice.tone} title="Signature" message={signatureNotice.text} /> : null}
+            </section>
+
+            <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Password and security">
+              <div>
+                <h2 className="font-sans text-base font-bold text-ink">Password and security</h2>
+                <p className="mt-1 max-w-2xl text-xs leading-5 text-mutedSlate">
+                  Change the password for this account. You will use the new password the next time you sign in.
+                </p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <label className="block">
+                  <span className="rk-label">Current password</span>
+                  <input type="password" autoComplete="current-password" className={workflowInputClass} value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} disabled={changingPassword} />
+                </label>
+                <label className="block">
+                  <span className="rk-label">New password</span>
+                  <input type="password" autoComplete="new-password" className={workflowInputClass} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={changingPassword} />
+                </label>
+                <label className="block">
+                  <span className="rk-label">Confirm new password</span>
+                  <input type="password" autoComplete="new-password" className={workflowInputClass} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} disabled={changingPassword} />
+                </label>
+              </div>
+              <button type="button" className="rk-btn-primary" onClick={() => void savePassword()} disabled={changingPassword || busy}>
+                {changingPassword ? <Spinner sm /> : <FiSave size={15} aria-hidden />} Update password
+              </button>
+              {passwordNotice ? <Notice tone={passwordNotice.tone} title="Password" message={passwordNotice.text} /> : null}
             </section>
           </div>
         )}

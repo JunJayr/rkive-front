@@ -12,13 +12,19 @@ import {
   useGetDepartmentPanelRegistrationsQuery,
   useGetFacultyQuery,
   useGetPanelRegistrationQuery,
+  useGetPendingPanelQueueQuery,
+  useGetPendingStudentQueueQuery,
   useGetProfileQuery,
   useGetStudentRegistrationQuery,
   useLazyGetPanelRegistrationSignatureQuery,
+  useLazyGetPendingPanelSignatureQuery,
   useReviewPanelRegistrationMutation,
+  useReviewPendingPanelRegistrationMutation,
+  useReviewPendingStudentRegistrationMutation,
   useReviewStudentRegistrationMutation,
   useSubmitPanelRegistrationMutation,
   useSubmitStudentRegistrationMutation,
+  type PendingRegistrationRecord,
   type RegistrationDecision,
   type StudentRegistration,
 } from '@/redux/features/authApiSlice';
@@ -590,6 +596,218 @@ export function PanelRegistrationReviewQueue() {
                   />
                   <div className="mt-3">
                     <DecisionButtons busy={reviewing} onDecide={(d) => void decide(registration.registration_id, d)} />
+                  </div>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {notice ? <Notice tone={notice.tone} title="Panel registration" message={notice.text} /> : null}
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Pre-account pending registrations (approval creates the login account)      */
+/* -------------------------------------------------------------------------- */
+
+/** Authenticated view of a pending panel applicant's e-signature image. */
+export function PendingPanelSignatureImage({ pendingId }: { pendingId: number }) {
+  const [fetchSignature, { isFetching, error }] = useLazyGetPendingPanelSignatureQuery();
+  const [url, setUrl] = useState<string | null>(null);
+
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+
+  const toggle = async () => {
+    if (url) { setUrl(null); return; }
+    try {
+      const blob = await fetchSignature(pendingId).unwrap();
+      setUrl(URL.createObjectURL(blob));
+    } catch {
+      // Inline error rendered below.
+    }
+  };
+
+  return (
+    <span className="inline-flex flex-col gap-1">
+      <button
+        type="button"
+        onClick={() => void toggle()}
+        disabled={isFetching}
+        className="rk-link inline-flex items-center gap-1 !text-xs disabled:opacity-50"
+      >
+        <FiEye size={13} aria-hidden /> {isFetching ? 'Loading signature…' : url ? 'Hide e-signature' : 'View e-signature'}
+      </button>
+      {error ? <span className="text-xs text-[#9c2b2b]">{workflowErrorText(error)}</span> : null}
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt="Pending panel applicant e-signature" className="max-h-24 rounded-lg border border-brandBorder bg-white object-contain p-1" />
+      ) : null}
+    </span>
+  );
+}
+
+/** Adviser queue for public student registrations submitted before any
+ * account exists. Only the assigned Adviser listed here may decide;
+ * approval creates the student's login account. */
+export function PendingStudentRegistrationQueue() {
+  const { data: registrations = [], isLoading, refetch } = useGetPendingStudentQueueQuery();
+  const [review, { isLoading: reviewing }] = useReviewPendingStudentRegistrationMutation();
+  const [reasons, setReasons] = useState<Record<number, string>>({});
+  const [notice, setNotice] = useState<NoticeState>(null);
+
+  const decide = async (registration: PendingRegistrationRecord, decision: RegistrationDecision) => {
+    setNotice(null);
+    const reason = (reasons[registration.pending_id] ?? '').trim();
+    if (decision !== 'approved' && !reason) {
+      setNotice({ tone: 'error', text: 'A reason is required when rejecting or requesting revision.' });
+      return;
+    }
+    try {
+      await review({ pending_id: registration.pending_id, decision, reason }).unwrap();
+      setNotice({
+        tone: 'success',
+        text: decision === 'approved'
+          ? 'Registration approved — the student account has been created and the student can now sign in.'
+          : `Registration ${decision.replace('_', ' ')}. No account was created.`,
+      });
+      await refetch();
+    } catch (error) {
+      setNotice({ tone: 'error', text: workflowErrorText(error) });
+    }
+  };
+
+  return (
+    <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Pending student registration applications">
+      <div>
+        <h3 className="flex items-center gap-2 font-sans text-base font-bold text-ink"><FiUserCheck /> New student registrations assigned to you</h3>
+        <p className="mt-1 text-xs leading-5 text-mutedSlate">
+          Public student registrations submitted before account creation. Only the assigned Adviser may
+          approve, reject, or request revision — approval creates the student&apos;s login account.
+        </p>
+      </div>
+      {isLoading ? <ActionSpinner label="Loading pending registrations" /> : registrations.length === 0 ? (
+        <EmptyState title="No pending student registrations" description="Students who select you as their Adviser on the public registration page will appear here for approval." />
+      ) : (
+        <ul className="space-y-3">
+          {registrations.map((registration) => (
+            <li key={registration.pending_id} className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="text-sm font-bold text-ink">{registration.full_name || registration.email}</p>
+                  <p className="mt-0.5 text-xs text-mutedSlate">
+                    {registration.email} · {registration.department} · Adviser: {registration.adviser_name || 'You'} · Submitted {formatDateTime(registration.submitted_at)}
+                  </p>
+                </div>
+                <StatusBadge status={registration.status} />
+              </div>
+              {!!registration.proponents?.length && (
+                <p className="mt-2 text-xs text-mutedSlate">
+                  Proponents ({registration.proponent_count ?? registration.proponents.length}): {registration.proponents.map((p) => `${p.name}${p.is_lead ? ' (lead)' : ''}${p.email ? ` (${p.email})` : ''}${p.student_number ? ` · ${p.student_number}` : ''}`).join('; ')}
+                </p>
+              )}
+              {!!registration.decision_reason && (
+                <p className="mt-2 text-xs text-mutedSlate">Previous decision reason: {registration.decision_reason}</p>
+              )}
+              {registration.status === 'submitted' && (
+                <>
+                  <label htmlFor={`pending-student-reason-${registration.pending_id}`} className={`${labelClass} mt-3`}>Reason (required to reject / request revision)</label>
+                  <textarea
+                    id={`pending-student-reason-${registration.pending_id}`}
+                    value={reasons[registration.pending_id] ?? ''}
+                    onChange={(e) => setReasons((prev) => ({ ...prev, [registration.pending_id]: e.target.value }))}
+                    rows={2}
+                    placeholder="Explain the decision when returning this registration…"
+                    className={workflowInputClass}
+                  />
+                  <div className="mt-3">
+                    <DecisionButtons busy={reviewing} onDecide={(d) => void decide(registration, d)} />
+                  </div>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {notice ? <Notice tone={notice.tone} title="Student registration" message={notice.text} /> : null}
+    </section>
+  );
+}
+
+/** Department Head queue for public panel registrations submitted before
+ * account creation, scoped to the Department Head's department. Approval
+ * creates the panel login account and its PanelRegistration record. */
+export function PendingPanelRegistrationQueue() {
+  const { data: registrations = [], isLoading, refetch } = useGetPendingPanelQueueQuery();
+  const [review, { isLoading: reviewing }] = useReviewPendingPanelRegistrationMutation();
+  const [reasons, setReasons] = useState<Record<number, string>>({});
+  const [notice, setNotice] = useState<NoticeState>(null);
+
+  const decide = async (pendingId: number, decision: RegistrationDecision) => {
+    setNotice(null);
+    const reason = (reasons[pendingId] ?? '').trim();
+    if (decision !== 'approved' && !reason) {
+      setNotice({ tone: 'error', text: 'A reason is required when rejecting or requesting revision.' });
+      return;
+    }
+    try {
+      await review({ pending_id: pendingId, decision, reason }).unwrap();
+      setNotice({
+        tone: 'success',
+        text: decision === 'approved'
+          ? 'Panel registration approved — the panel account has been created and the applicant can now sign in.'
+          : `Panel registration ${decision.replace('_', ' ')}. No account was created.`,
+      });
+      await refetch();
+    } catch (error) {
+      setNotice({ tone: 'error', text: workflowErrorText(error) });
+    }
+  };
+
+  return (
+    <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Pending panel registration applications">
+      <div>
+        <h3 className="flex items-center gap-2 font-sans text-base font-bold text-ink"><FiUsers /> New panel registrations in your department</h3>
+        <p className="mt-1 text-xs leading-5 text-mutedSlate">
+          Public panel registrations submitted before account creation. Only the Department Head of the
+          selected department may approve, reject, or request revision — approval creates the panel account.
+        </p>
+      </div>
+      {isLoading ? <ActionSpinner label="Loading pending panel registrations" /> : registrations.length === 0 ? (
+        <EmptyState title="No pending panel registrations" description="Panel applicants who select your department on the public registration page will appear here for approval." />
+      ) : (
+        <ul className="space-y-3">
+          {registrations.map((registration) => (
+            <li key={registration.pending_id} className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="text-sm font-bold text-ink">{registration.full_name}</p>
+                  <p className="mt-0.5 text-xs text-mutedSlate">
+                    {registration.email} · {registration.department} · Submitted {formatDateTime(registration.submitted_at)}
+                  </p>
+                </div>
+                <StatusBadge status={registration.status} />
+              </div>
+              <div className="mt-2 text-xs text-mutedSlate">
+                {registration.has_signature
+                  ? <PendingPanelSignatureImage pendingId={registration.pending_id} />
+                  : <span className="text-[#9c2b2b]">No e-signature on file</span>}
+                {!!registration.decision_reason && <span className="block">Previous reason: {registration.decision_reason}</span>}
+              </div>
+              {registration.status === 'submitted' && (
+                <>
+                  <label htmlFor={`pending-panel-reason-${registration.pending_id}`} className={`${labelClass} mt-3`}>Reason (required to reject / request revision)</label>
+                  <textarea
+                    id={`pending-panel-reason-${registration.pending_id}`}
+                    value={reasons[registration.pending_id] ?? ''}
+                    onChange={(e) => setReasons((prev) => ({ ...prev, [registration.pending_id]: e.target.value }))}
+                    rows={2}
+                    placeholder="Explain the decision when returning this registration…"
+                    className={workflowInputClass}
+                  />
+                  <div className="mt-3">
+                    <DecisionButtons busy={reviewing} onDecide={(d) => void decide(registration.pending_id, d)} />
                   </div>
                 </>
               )}

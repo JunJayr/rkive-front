@@ -1,5 +1,15 @@
 import { apiSlice } from '../services/apiSlice';
 
+/** Build a query string from defined params (panel workspace listings). */
+function panelQueryString(params?: Record<string, string | number | undefined>): string {
+	const search = new URLSearchParams();
+	Object.entries(params ?? {}).forEach(([key, value]) => {
+		if (value !== undefined && value !== null && value !== '') search.set(key, String(value));
+	});
+	const qs = search.toString();
+	return qs ? `?${qs}` : '';
+}
+
 interface Faculty {
 	facultyID: number;
 	name: string;
@@ -613,6 +623,65 @@ export interface StudentRegistration {
   attempts?: number;
 }
 
+/** One proponent as stored on a pending (pre-account) registration. */
+export interface PendingProponent {
+  name: string;
+  email?: string;
+  student_number?: string;
+  is_lead?: boolean;
+}
+
+/** Public adviser option — GET /registration/public/advisers/. */
+export interface PublicAdviserOption {
+  faculty_id: number;
+  name: string;
+  title?: string;
+  department?: string;
+}
+
+/** Pre-account registration application — serialize_pending_registration().
+ * No UserAccount exists for these records until approval. */
+export interface PendingRegistrationRecord {
+  pending_id: number;
+  id?: number;
+  kind: 'student' | 'panel';
+  status: RegistrationStatus;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  email: string;
+  department: string;
+  adviser_id?: number | null;
+  adviser_name?: string;
+  proponents: PendingProponent[];
+  proponent_count?: number;
+  has_signature?: boolean;
+  signature_url?: string | null;
+  submitted_at?: string | null;
+  reviewed_at?: string | null;
+  reviewed_by_id?: number | null;
+  decision_reason?: string;
+  reason?: string;
+  attempts?: number;
+  created_user_id?: number | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+/** Submission responses additionally carry the one-time edit_token. */
+export type PendingRegistrationSubmission = PendingRegistrationRecord & { edit_token: string };
+
+export interface PendingStudentRegistrationInput {
+  first_name: string;
+  last_name: string;
+  email: string;
+  password?: string;
+  re_password?: string;
+  department: string;
+  adviser_id?: number;
+  proponents: PendingProponent[];
+}
+
 /** GET/POST /registration/panel/ — serialize_panel_registration(). */
 export interface PanelRegistrationRecord {
   registration_id: number;
@@ -627,6 +696,189 @@ export interface PanelRegistrationRecord {
   has_signature: boolean;
   signature_url?: string | null;
 }
+
+/** Shared server-pagination envelope (panel workspace listings). */
+export interface PagedEnvelope<T> {
+  results: T[];
+  count: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  has_next: boolean;
+  has_previous: boolean;
+}
+
+export interface PanelListParams {
+  q?: string;
+  page?: number;
+  page_size?: number;
+  department?: string;
+  stage?: string;
+  status?: string;
+  role?: string;
+  position?: string;
+  response?: string;
+  sort?: string;
+  tab?: string;
+  category?: string;
+  from?: string;
+  to?: string;
+}
+
+export interface PanelNextDefense {
+  schedule_id: number;
+  date: string | null;
+  start_time: string | null;
+  end_time: string | null;
+  venue_or_link: string;
+  status: string;
+  stage?: string;
+}
+
+export interface PanelStudentStats {
+  total_students: number;
+  active_research_groups: number;
+  students_with_upcoming_defenses: number;
+  completed_defenses: number;
+}
+
+/** One row of GET /panel/students/ (assigned student / research group). */
+export interface PanelStudentRow {
+  application_id: number;
+  id?: number;
+  nomination_id?: number | null;
+  research_title: string;
+  lead_researcher: string;
+  student: {
+    user_id: number | null;
+    name: string;
+    email: string;
+    student_number: string;
+    department: string;
+  };
+  department: string;
+  stage: string;
+  stage_label: string;
+  status: string;
+  group_members: string[];
+  proponent_count: number;
+  my_role: string;
+  my_role_label: string;
+  position: string;
+  position_label: string;
+  next_defense: PanelNextDefense | null;
+  submitted_at?: string | null;
+  created_at?: string | null;
+  registration_status?: string;
+}
+
+export type PanelStudentsEnvelope = PagedEnvelope<PanelStudentRow> & { stats: PanelStudentStats };
+
+/** GET /panel/students/{id}/ — dedicated student detail sections. */
+export interface PanelStudentDetail {
+  application: WorkflowApplication;
+  student: {
+    user_id: number | null;
+    name: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+    student_number: string;
+    department: string;
+    registration_status: string;
+    registration_department: string;
+    registered_at?: string | null;
+  };
+  research: {
+    research_title: string;
+    lead_researcher: string;
+    lead_contactno: string;
+    department: string;
+    stage: string;
+    stage_label: string;
+    status: string;
+    attempt: number;
+    submitted_at?: string | null;
+    approved_at?: string | null;
+    decision_reason: string;
+    datetime_defense: string;
+    place_defense: string;
+    documenter: string;
+  };
+  proponents: Array<{
+    name: string;
+    email: string;
+    student_number: string;
+    is_lead: boolean;
+    user_id?: number | string | null;
+  }>;
+  group_members: Array<{ user_id: number; name: string; email: string }>;
+  my_role: string;
+  my_role_label: string;
+  position_label: string;
+  schedules: DefenseSchedule[];
+  documents: Array<{ label: string; file_name: string; has_file: boolean }>;
+  nomination_id?: number | null;
+}
+
+export interface PanelAssignmentRow {
+  assignment_id: number;
+  application_id: number | null;
+  research_title: string;
+  lead_researcher: string;
+  group_members: string[];
+  department: string;
+  stage: string;
+  stage_label: string;
+  position: string;
+  position_label: string;
+  slot: number;
+  response: string;
+  response_reason: string;
+  responded_at?: string | null;
+  is_active: boolean;
+  attempt: number;
+  application_status: string;
+  next_defense: PanelNextDefense | null;
+  updated_at?: string | null;
+}
+
+export interface PanelEvaluationPendingRow {
+  application_id: number;
+  research_title: string;
+  lead_researcher: string;
+  department: string;
+  stage: string;
+  stage_label: string;
+  status: string;
+  attempt: number;
+  position_label: string;
+  next_defense: PanelNextDefense | null;
+  submitted_at?: string | null;
+}
+
+export interface PanelEvaluationCompletedRow {
+  evaluation_id: number;
+  application_id: number | null;
+  research_title: string;
+  lead_researcher: string;
+  department: string;
+  stage: string;
+  stage_label: string;
+  decision: string;
+  reason: string;
+  comments: string;
+  has_signature: boolean;
+  attempt: number;
+  decided_at?: string | null;
+  created_at?: string | null;
+}
+
+export type PanelEvaluationsEnvelope =
+  | (PagedEnvelope<PanelEvaluationPendingRow> & { tab: 'pending' })
+  | (PagedEnvelope<PanelEvaluationCompletedRow> & { tab: 'completed' });
+
+export type PanelNotificationsEnvelope = PagedEnvelope<NotificationItem> & { unread_count: number };
 
 export interface ScheduleInput {
   date: string;
@@ -1208,6 +1460,96 @@ const authApiSlice = apiSlice.injectEndpoints({
 		}),
 	  }),
 
+	  // --- Pre-account pending registrations (public, approval-gated) ---
+	  // New student/panel applicants submit here before any UserAccount
+	  // exists. Accounts are created only on Adviser / Department Head
+	  // approval (backend review endpoints below).
+	  getPublicDepartments: builder.query<DepartmentRecord[], void>({
+		query: () => '/registration/public/departments/',
+	  }),
+	  getPublicAdvisers: builder.query<PublicAdviserOption[], void>({
+		query: () => '/registration/public/advisers/',
+	  }),
+	  submitPendingStudentRegistration: builder.mutation<PendingRegistrationSubmission, PendingStudentRegistrationInput>({
+		query: (body) => ({ url: '/registration/public/student/', method: 'POST', body }),
+	  }),
+	  submitPendingPanelRegistration: builder.mutation<PendingRegistrationSubmission, FormData>({
+		query: (body) => ({ url: '/registration/public/panel/', method: 'POST', body }),
+	  }),
+	  lookupPendingRegistration: builder.mutation<PendingRegistrationRecord, { email: string; edit_token: string }>({
+		query: (body) => ({ url: '/registration/public/lookup/', method: 'POST', body }),
+	  }),
+	  resubmitPendingStudentRegistration: builder.mutation<PendingRegistrationRecord, { pending_id: number; edit_token: string; body: PendingStudentRegistrationInput }>({
+		query: ({ pending_id, edit_token, body }) => ({
+		  url: `/registration/public/student/${pending_id}/resubmit/`, method: 'POST',
+		  body: { ...body, edit_token },
+		}),
+	  }),
+	  resubmitPendingPanelRegistration: builder.mutation<PendingRegistrationRecord, { pending_id: number; body: FormData }>({
+		query: ({ pending_id, body }) => ({
+		  url: `/registration/public/panel/${pending_id}/resubmit/`, method: 'POST', body,
+		}),
+	  }),
+	  getPendingStudentQueue: builder.query<PendingRegistrationRecord[], void>({
+		query: () => '/registration/public/student/queue/',
+		providesTags: ['Registrations'],
+	  }),
+	  reviewPendingStudentRegistration: builder.mutation<PendingRegistrationRecord, {
+	    pending_id: number;
+	    decision: RegistrationDecision;
+	    reason?: string;
+	  }>({
+		query: ({ pending_id, ...body }) => ({ url: `/registration/public/student/${pending_id}/review/`, method: 'POST', body }),
+		invalidatesTags: ['Registrations', 'Notifications'],
+	  }),
+	  getPendingPanelQueue: builder.query<PendingRegistrationRecord[], void>({
+		query: () => '/registration/public/panel/queue/',
+		providesTags: ['Registrations'],
+	  }),
+	  reviewPendingPanelRegistration: builder.mutation<PendingRegistrationRecord, {
+	    pending_id: number;
+	    decision: RegistrationDecision;
+	    reason?: string;
+	  }>({
+		query: ({ pending_id, ...body }) => ({ url: `/registration/public/panel/${pending_id}/review/`, method: 'POST', body }),
+		invalidatesTags: ['Registrations', 'Notifications'],
+	  }),
+	  getPendingPanelSignature: builder.query<Blob, number>({
+		query: (pendingID) => ({
+		  url: `/registration/public/panel/${pendingID}/signature/`,
+		  responseHandler: (response: Response) => response.blob(),
+		}),
+	  }),
+
+	  // --- Panel workspace (assigned students / assignments / evaluations) ---
+	  getPanelStudents: builder.query<PanelStudentsEnvelope, PanelListParams | void>({
+		query: (params) => `/panel/students/${panelQueryString(params as Record<string, string | number | undefined> | undefined)}`,
+		providesTags: ['Workflow', 'Registrations'],
+	  }),
+	  getPanelStudentDetail: builder.query<PanelStudentDetail, number>({
+		query: (applicationID) => `/panel/students/${applicationID}/`,
+		providesTags: ['Workflow'],
+	  }),
+	  getMyPanelAssignments: builder.query<PagedEnvelope<PanelAssignmentRow>, PanelListParams | void>({
+		query: (params) => `/panel/assignments/${panelQueryString(params as Record<string, string | number | undefined> | undefined)}`,
+		providesTags: ['Workflow'],
+	  }),
+	  getPanelEvaluations: builder.query<PanelEvaluationsEnvelope, PanelListParams | void>({
+		query: (params) => `/panel/evaluations/${panelQueryString(params as Record<string, string | number | undefined> | undefined)}`,
+		providesTags: ['Workflow'],
+	  }),
+	  getNotificationPage: builder.query<PanelNotificationsEnvelope, PanelListParams | void>({
+		query: (params) => `/notifications/${panelQueryString({ page: 1, ...(params as Record<string, string | number | undefined> | undefined) })}`,
+		providesTags: ['Notifications'],
+	  }),
+	  markAllNotificationsRead: builder.mutation<{ message: string; updated: number }, void>({
+		query: () => ({ url: '/notifications/read-all/', method: 'POST', body: {} }),
+		invalidatesTags: ['Notifications'],
+	  }),
+	  changePassword: builder.mutation<unknown, { current_password: string; new_password: string; re_new_password: string }>({
+		query: (body) => ({ url: '/users/set_password/', method: 'POST', body }),
+	  }),
+
 	  getApplications: builder.query<WorkflowApplication[], { stage?: WorkflowStage; scope?: 'mine' | 'department' | 'all' } | void>({
 		query: (arg) => {
 		  const params = new URLSearchParams();
@@ -1378,8 +1720,8 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: (scheduleID) => ({ url: `/schedules/${scheduleID}/confirm/`, method: 'POST', body: {} }),
 		invalidatesTags: ['Workflow'],
 	  }),
-	  getPanelSchedules: builder.query<DefenseSchedule[], void>({
-		query: () => '/panel/schedule/',
+	  getPanelSchedules: builder.query<DefenseSchedule[], PanelListParams | void>({
+		query: (params) => `/panel/schedule/${panelQueryString(params as Record<string, string | number | undefined> | undefined)}`,
 		providesTags: ['Workflow'],
 	  }),
 	  getMyGroups: builder.query<any, { q?: string; stage?: string; advisingPage?: number; panelistPage?: number; pageSize?: number } | void>({
@@ -1522,6 +1864,25 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useSubmitPanelRegistrationMutation,
 	useReviewPanelRegistrationMutation,
 	useLazyGetPanelRegistrationSignatureQuery,
+	useGetPublicDepartmentsQuery,
+	useGetPublicAdvisersQuery,
+	useSubmitPendingStudentRegistrationMutation,
+	useSubmitPendingPanelRegistrationMutation,
+	useLookupPendingRegistrationMutation,
+	useResubmitPendingStudentRegistrationMutation,
+	useResubmitPendingPanelRegistrationMutation,
+	useGetPendingStudentQueueQuery,
+	useReviewPendingStudentRegistrationMutation,
+	useGetPendingPanelQueueQuery,
+	useReviewPendingPanelRegistrationMutation,
+	useLazyGetPendingPanelSignatureQuery,
+	useGetPanelStudentsQuery,
+	useGetPanelStudentDetailQuery,
+	useGetMyPanelAssignmentsQuery,
+	useGetPanelEvaluationsQuery,
+	useGetNotificationPageQuery,
+	useMarkAllNotificationsReadMutation,
+	useChangePasswordMutation,
 	useGetApplicationsQuery,
 	useGetApplicationQuery,
 	useCreateApplicationMutation,

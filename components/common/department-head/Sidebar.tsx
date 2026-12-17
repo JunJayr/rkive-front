@@ -40,6 +40,7 @@ export default function DepartmentHeadSidebar() {
             { name: 'Overview', href: '/department-head', icon: LayoutDashboard, exact: true },
             { name: 'Student Registrations', href: '/department-head#student-registrations', icon: GraduationCap },
             { name: 'Panel Registrations', href: '/department-head#panel-registrations', icon: ShieldCheck },
+            { name: 'New Panel Registrations', href: '/department-head#pending-panel-registrations', icon: ShieldCheck },
             { name: 'Nominations', href: '/department-head#nominations', icon: Users },
             { name: 'Defense Applications', href: '/department-head#applications', icon: ClipboardList },
           ],

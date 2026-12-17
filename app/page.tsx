@@ -34,10 +34,16 @@ export default function Page() {
             Sign in to your account
           </Link>
           <Link
-            href="/auth/register"
+            href="/auth/register/student"
             className="inline-flex w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-6 py-3 text-sm font-bold text-[#142F63] transition hover:bg-slate-50 sm:w-auto"
           >
-            Create an account
+            Register as a Student
+          </Link>
+          <Link
+            href="/auth/register/panel"
+            className="inline-flex w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-6 py-3 text-sm font-bold text-[#142F63] transition hover:bg-slate-50 sm:w-auto"
+          >
+            Register as a Panel Member
           </Link>
         </div>
       </div>

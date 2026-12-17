@@ -10,7 +10,6 @@ import {
 
 import Sidebar from '@/components/common/admin/Sidebar';
 import { Notice, RouteSkeleton } from '@/components/common/Feedback';
-import { RubricManagementCard } from '@/components/common/academic/AcademicWorkflowTools';
 import StatCard from '@/components/common/workflow/StatCard';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
@@ -113,14 +112,6 @@ export default function AdminDashboard() {
         ) : (
           <p className="text-sm text-mutedSlate">Stage counts appear as applications move through the workflow.</p>
         )}
-      </Panel>
-
-      <Panel
-        title="Scoring configuration"
-        description="Publish the CITC rubric used by assigned panelists for defense scoring."
-        className="mb-6"
-      >
-        <RubricManagementCard />
       </Panel>
     </DashboardShell>
   );

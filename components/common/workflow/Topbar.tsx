@@ -26,6 +26,7 @@ import { formatDateTime } from './errors';
  * menu links to the role dashboard or signs out.
  */
 export default function Topbar({
+  notificationsHref,
   dashboardHref,
 }: {
   /** Retained for caller compatibility; the bell now opens a dropdown instead of linking to a dashboard section. */
@@ -191,6 +192,11 @@ export default function Topbar({
                   </ul>
                 )}
               </div>
+              {notificationsHref && notificationsHref.startsWith('/') && !notificationsHref.includes('#') ? (
+                <Link href={notificationsHref} onClick={() => setBellOpen(false)} className="block border-t border-brandBorder px-4 py-2.5 text-center text-xs font-bold text-brandNavy transition hover:bg-brandSurface">
+                  View all notifications
+                </Link>
+              ) : null}
             </div>
           ) : null}
         </div>

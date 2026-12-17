@@ -104,12 +104,31 @@ export default function LoginForm() {
               ) : null}
             </form>
 
-            <p className="mt-6 text-center text-sm text-slate-600">
-              Don&apos;t have an account?{' '}
-              <Link href="/auth/register" className="font-semibold text-[#142F63] hover:underline">
-                Create one
-              </Link>
-            </p>
+            <div className="mt-6 space-y-3">
+              <p className="text-center text-sm text-slate-600">
+                Register as:
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Link
+                  href="/auth/register/student"
+                  className="inline-flex items-center justify-center rounded-xl border border-[#142F63]/25 bg-white px-4 py-3 text-sm font-bold text-[#142F63] transition hover:bg-[#142F63]/5"
+                >
+                  Student
+                </Link>
+                <Link
+                  href="/auth/register/panel"
+                  className="inline-flex items-center justify-center rounded-xl border border-[#142F63]/25 bg-white px-4 py-3 text-sm font-bold text-[#142F63] transition hover:bg-[#142F63]/5"
+                >
+                  Panel Member
+                </Link>
+              </div>
+              <p className="text-center text-xs text-slate-500">
+                Already submitted a registration?{' '}
+                <Link href="/auth/register/continue" className="font-semibold text-[#142F63] hover:underline">
+                  Continue a pending registration
+                </Link>
+              </p>
+            </div>
           </div>
         </div>
       </main>

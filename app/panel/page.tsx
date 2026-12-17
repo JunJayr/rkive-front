@@ -1,510 +1,195 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
 import {
-  AlertTriangle,
-  BadgeCheck,
+  ArrowRight,
   CalendarDays,
-  Check,
+  CheckCircle2,
   ClipboardCheck,
-  Mail,
-  PencilLine,
-  X,
+  ClipboardList,
+  ListChecks,
+  Users,
 } from 'lucide-react';
 
 import PanelSidebar from '@/components/common/panel/Sidebar';
-import { AcademicReviewTools } from '@/components/common/academic/AcademicWorkflowTools';
-import { Notice, StatusBadge } from '@/components/common/Feedback';
-import { AdviserNominationReviews } from '@/components/common/workflow/NominationReviews';
-import {
-  PanelRegistrationCard,
-  REGISTERED_SIGNATURE_NOTICE,
-  StudentRegistrationReviewQueue,
-} from '@/components/common/workflow/Registrations';
-import ApprovalProgress from '@/components/common/workflow/ApprovalProgress';
-import ScheduleCalendar from '@/components/common/workflow/ScheduleCalendar';
-import ConfirmationModal from '@/components/common/workflow/ConfirmationModal';
-import StatCard from '@/components/common/workflow/StatCard';
+import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 import Panel from '@/components/common/workflow/Panel';
-import { workflowErrorText } from '@/components/common/workflow/errors';
+import StatCard from '@/components/common/workflow/StatCard';
+import { formatDateTime, workflowErrorText } from '@/components/common/workflow/errors';
 import {
-  useGetUserProfileQuery,
-  useGetPanelRegistrationQuery,
+  useGetNotificationsQuery,
+  useGetPanelEvaluationsQuery,
   useGetPanelInvitationsQuery,
-  useGetApplicationsQuery,
   useGetPanelSchedulesQuery,
-  useRespondAssignmentMutation,
-  useAttachSignatureMutation,
-  useDecideApplicationMutation,
-  type PanelInvitation,
-  type WorkflowApplication,
+  useGetPanelStudentsQuery,
+  useGetPendingStudentQueueQuery,
 } from '@/redux/features/authApiSlice';
 
-function errorText(error: unknown): string {
-  return workflowErrorText(error);
-}
-
-function InvitationCard({
-  invitation,
-  busy,
-  canAccept,
-  onRespond,
-}: {
-  invitation: PanelInvitation;
-  busy: boolean;
-  canAccept: boolean;
-  onRespond: (invitation: PanelInvitation, accept: boolean, reason: string) => void;
-}) {
-  const [reason, setReason] = useState('');
-  return (
-    <li className="px-5 py-5 sm:px-6">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status="pending" label="Invitation pending" />
-            <span className="text-xs font-medium text-mutedSlate">{invitation.position_label}</span>
-            <span className="text-xs font-medium text-mutedSlate">{invitation.application.department}</span>
-          </div>
-          <h3 className="mt-2 font-sans text-[15px] font-bold text-ink">{invitation.application.research_title || 'Untitled research'}</h3>
-          <p className="mt-1 text-sm text-mutedSlate">Lead researcher: {invitation.application.lead_researcher || '—'}</p>
-          <p className="mt-1 text-xs text-mutedSlate">
-            {invitation.application.stage.replace('_', ' ')} · attempt {invitation.application.attempt} · {invitation.application.status.replace(/_/g, ' ')}
-          </p>
-        </div>
-        <div className="w-full shrink-0 xl:w-96">
-          <label htmlFor={`invite-reason-${invitation.assignment_id}`} className="rk-label">
-            Reason <span className="font-normal text-mutedSlate">(required to decline)</span>
-          </label>
-          <textarea
-            id={`invite-reason-${invitation.assignment_id}`}
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            rows={2}
-            className="rk-textarea"
-            placeholder="Explain why you cannot serve on this panel…"
-          />
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={busy || !canAccept}
-              title={canAccept ? undefined : 'Department Head approval of your panel registration is required before you can accept.'}
-              onClick={() => onRespond(invitation, true, '')}
-              className="rk-btn-success rk-btn-sm disabled:opacity-60"
-            >
-              <Check size={14} aria-hidden /> Accept invitation
-            </button>
-            <button type="button" disabled={busy || !reason.trim()} onClick={() => onRespond(invitation, false, reason)} className="rk-btn-danger-outline rk-btn-sm disabled:opacity-60">
-              <X size={14} aria-hidden /> Decline
-            </button>
-          </div>
-        </div>
-      </div>
-    </li>
-  );
-}
-
-function DecisionCard({
-  application,
-  facultyId,
-  busy,
-  canDecide,
-  hasRegisteredSignature,
-  onDecide,
-  onAttach,
-}: {
-  application: WorkflowApplication;
-  facultyId?: number | null;
-  busy: boolean;
-  canDecide: boolean;
-  hasRegisteredSignature: boolean;
-  onDecide: (application: WorkflowApplication, decision: 'approve' | 'reject' | 'revision', reason: string, comments: string, signature: File | null) => void;
-  onAttach: (application: WorkflowApplication, file: File | null) => void;
-}) {
-  const [reason, setReason] = useState('');
-  const [comments, setComments] = useState('');
-  const [localError, setLocalError] = useState<string | null>(null);
-  const [confirmApproveOpen, setConfirmApproveOpen] = useState(false);
-
-  const myPanelIds = new Set(
-    (application.panel || [])
-      .filter((member) => member.faculty_id === facultyId || Boolean((member as any).is_mine))
-      .map((member) => member.faculty_id)
-      .filter((id): id is number => typeof id === 'number')
-  );
-  const myApproval = application.approvals?.find((approval) =>
-    myPanelIds.has(approval.faculty_id) && approval.attempt === application.attempt
-  );
-  const decided = Boolean(myApproval && ['approved', 'rejected', 'revision_required'].includes(myApproval.status));
-
-  return (
-    <li className="px-5 py-5 sm:px-6">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={application.status} />
-            <span className="text-xs font-medium text-mutedSlate">{application.stage_label}</span>
-            <span className="text-xs font-medium text-mutedSlate">attempt {application.attempt}</span>
-          </div>
-          <h3 className="mt-2 font-sans text-[15px] font-bold text-ink">{application.research_title || 'Untitled research'}</h3>
-          <p className="mt-1 text-sm text-mutedSlate">Lead researcher: {application.lead_researcher || '—'}</p>
-          {!!application.decision_reason && (
-            <p className="mt-2 text-xs font-semibold text-[#9c2b2b]">Decision reason: {application.decision_reason}</p>
-          )}
-          {myApproval && (
-            <p className="mt-2 text-xs text-mutedSlate">
-              Your decision: <span className="font-bold text-ink">{myApproval.status.replace('_', ' ')}</span>
-              {myApproval.has_signature ? ' · signature attached' : ' · no signature attached'}
-              {myApproval.reason ? ` · ${myApproval.reason}` : ''}
-            </p>
-          )}
-          {!!application.approvals?.filter((a) => a.attempt === application.attempt && a.status !== 'pending').length && (
-            <div className="mt-3 rounded-lg border border-brandBorder bg-brandSurface/60 px-3.5 py-3">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-mutedSlate">Panel review history (this attempt)</p>
-              <ul className="mt-1.5 space-y-1 text-xs text-mutedSlate">
-                {application.approvals
-                  .filter((a) => a.attempt === application.attempt && a.status !== 'pending')
-                  .map((a) => (
-                    <li key={a.approval_id}>
-                      <span className="font-semibold text-ink">{a.panelist}</span> — {a.status.replace('_', ' ')}
-                      {a.decided_at ? ` · ${new Date(a.decided_at).toLocaleString()}` : ''}
-                      {a.has_signature ? ' · signature attached' : ''}
-                      {a.reason ? ` · ${a.reason}` : ''}
-                      {a.comments ? ` · “${a.comments}”` : ''}
-                    </li>
-                  ))}
-              </ul>
-            </div>
-          )}
-          <details className="group mt-3 rounded-lg border border-brandBorder bg-white px-3.5 py-3">
-            <summary className="cursor-pointer text-xs font-bold text-brandNavy marker:text-brandGold">
-              Full approval timeline — Adviser → Panel → Department Head → Dean
-            </summary>
-            <div className="mt-3">
-              <ApprovalProgress application={application} />
-            </div>
-          </details>
-        </div>
-        <div className="w-full shrink-0 space-y-3 xl:w-96">
-          <div className="rounded-xl border border-brandBorder bg-brandSurface/60 p-3.5">
-            <p className="mb-2.5 flex items-start gap-1.5 rounded-lg border border-warning/40 bg-warning/10 px-2.5 py-2 text-[11px] font-semibold leading-4 text-[#7c4a08]">
-              <AlertTriangle className="mt-0.5 shrink-0" size={12} aria-hidden />
-              <span>{REGISTERED_SIGNATURE_NOTICE}</span>
-            </p>
-            <p className="rk-label">
-              Your signature{' '}
-              <span className="font-normal text-mutedSlate">
-                {myApproval?.has_signature
-                  ? '(attached — snapshotted at approval)'
-                  : hasRegisteredSignature
-                    ? '(saved Profile signature will be snapshotted on approval)'
-                    : '(required to approve — add one in your Profile)'}
-              </span>
-            </p>
-            {!decided && !myApproval?.has_signature && (
-              <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={busy || !hasRegisteredSignature} onClick={() => onAttach(application, null)} className="rk-btn-secondary rk-btn-sm disabled:opacity-50">
-                  Attach my saved signature
-                </button>
-                {!hasRegisteredSignature ? (
-                  <Link href="/profile" className="rk-btn-secondary rk-btn-sm">Add signature in Profile</Link>
-                ) : null}
-              </div>
-            )}
-          </div>
-          {!decided ? (
-            <>
-              <div>
-                <label htmlFor={`decision-reason-${application.application_id}`} className="rk-label">
-                  Reason <span className="font-normal text-mutedSlate">(required for reject / revision)</span>
-                </label>
-                <textarea
-                  id={`decision-reason-${application.application_id}`}
-                  value={reason}
-                  onChange={(event) => setReason(event.target.value)}
-                  rows={2}
-                  className="rk-textarea"
-                  placeholder="Reason for rejection or revision request…"
-                />
-              </div>
-              <div>
-                <label htmlFor={`decision-comments-${application.application_id}`} className="rk-label">
-                  Comments <span className="font-normal text-mutedSlate">(optional)</span>
-                </label>
-                <textarea
-                  id={`decision-comments-${application.application_id}`}
-                  value={comments}
-                  onChange={(event) => setComments(event.target.value)}
-                  rows={2}
-                  className="rk-textarea"
-                  placeholder="Additional remarks for the research group…"
-                />
-              </div>
-              {localError && <p className="text-xs font-semibold text-danger" role="alert">{localError}</p>}
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={busy || !canDecide}
-                  title={canDecide ? undefined : 'Department Head approval of your panel registration is required before you can review defenses.'}
-                  onClick={() => {
-                    if (!myApproval?.has_signature && !hasRegisteredSignature) {
-                      setLocalError('No signature is saved. Add your signature on your Profile page first.');
-                      return;
-                    }
-                    setLocalError(null);
-                    setConfirmApproveOpen(true);
-                  }}
-                  className="rk-btn-success rk-btn-sm disabled:opacity-60"
-                >
-                  <Check size={14} aria-hidden /> Approve with signature
-                </button>
-                <button type="button" disabled={busy || !canDecide || !reason.trim()} onClick={() => onDecide(application, 'revision', reason, comments, null)} className="rk-btn-amber rk-btn-sm disabled:opacity-60">
-                  <PencilLine size={14} aria-hidden /> Request revision
-                </button>
-                <button type="button" disabled={busy || !canDecide || !reason.trim()} onClick={() => onDecide(application, 'reject', reason, comments, null)} className="rk-btn-danger rk-btn-sm disabled:opacity-60">
-                  <X size={14} aria-hidden /> Reject
-                </button>
-              </div>
-            </>
-          ) : (
-            <p className="text-xs leading-5 text-mutedSlate">Your decision for this attempt is final. Prior decisions are preserved in the application history.</p>
-          )}
-        </div>
-      </div>
-      <ConfirmationModal
-        open={confirmApproveOpen}
-        title="Approve this defense?"
-        message={(
-          <>
-            <p>
-              Your e-signature will be attached to the official defense form for{' '}
-              <strong className="text-ink">{application.research_title || 'this application'}</strong>.
-              This decision cannot be changed for this attempt.
-            </p>
-            <p className="mt-2">{REGISTERED_SIGNATURE_NOTICE}</p>
-          </>
-        )}
-        confirmLabel="Yes, approve with my signature"
-        busy={busy}
-        onCancel={() => setConfirmApproveOpen(false)}
-        onConfirm={() => {
-          setConfirmApproveOpen(false);
-          onDecide(application, 'approve', '', comments, null);
-        }}
-      />
-    </li>
-  );
-}
-
+/**
+ * Panel workspace overview. Detailed work lives on dedicated routes:
+ * assigned students, assignments (invitations), schedules, evaluations,
+ * review queue, notifications, and account settings.
+ */
 export default function PanelDashboardPage() {
-  const { data: profile } = useGetUserProfileQuery();
-  const facultyId = profile?.faculty_id ?? null;
-  const { data: panelRegistration } = useGetPanelRegistrationQuery();
-  const { data: invitations = [], refetch: refetchInvitations } = useGetPanelInvitationsQuery();
-  const { data: applications = [], refetch: refetchApplications } = useGetApplicationsQuery({ scope: 'mine' });
-  const { data: schedules = [] } = useGetPanelSchedulesQuery();
+  const { data: studentsPage, isLoading: loadingStudents } = useGetPanelStudentsQuery({ page: 1, page_size: 1 });
+  const { data: invitations = [] } = useGetPanelInvitationsQuery();
+  const { data: schedules = [], isError: schedulesError, error: schedulesErr, refetch: refetchSchedules } = useGetPanelSchedulesQuery();
+  const { data: pendingEvals } = useGetPanelEvaluationsQuery({ tab: 'pending', page: 1, page_size: 1 });
+  const { data: completedEvals } = useGetPanelEvaluationsQuery({ tab: 'completed', page: 1, page_size: 1 });
+  const { data: pendingStudentRegs = [] } = useGetPendingStudentQueueQuery();
+  const { data: notifications = [] } = useGetNotificationsQuery();
 
-  const [respondAssignment, { isLoading: responding }] = useRespondAssignmentMutation();
-  const [attachSignature] = useAttachSignatureMutation();
-  const [decideApplication] = useDecideApplicationMutation();
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const upcoming = [...schedules]
+    .filter((s) => s.date >= todayIso)
+    .sort((a, b) => `${a.date} ${a.start_time}`.localeCompare(`${b.date} ${b.start_time}`));
+  const nextUpcoming = upcoming[0];
+  const pendingStudentCount = pendingStudentRegs.filter((r) => r.status === 'submitted').length;
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
+  const stats = studentsPage?.stats;
 
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-
-  // Backend record_panel_decision only accepts decisions in 'panel_review'
-  // (after Adviser endorsement). Adviser endorsement itself is handled in the
-  // Academic Review Tools below for applications still in 'submitted'.
-  const decisionApps = applications.filter((app) =>
-    app.status === 'panel_review'
-    && app.panel.some((member) => (member.faculty_id === facultyId || Boolean((member as any).is_mine)) && member.response === 'accepted' && member.position !== 'adviser')
-  );
-  const registrationApproved = panelRegistration?.status === 'approved';
-
-  const refreshWorkflow = async () => {
-    await Promise.all([refetchInvitations(), refetchApplications()]);
-  };
-
-  const onRespond = async (invitation: PanelInvitation, accept: boolean, reason: string) => {
-    setBusyId(`invite-${invitation.assignment_id}`);
-    setNotice(null);
-    try {
-      await respondAssignment({ assignmentID: invitation.assignment_id, decision: accept ? 'accept' : 'decline', reason }).unwrap();
-      setNotice({ type: 'ok', text: `Invitation ${accept ? 'accepted' : 'declined'}.` });
-      await refreshWorkflow();
-    } catch (error) {
-      setNotice({ type: 'err', text: errorText(error) });
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const onAttach = async (application: WorkflowApplication, signature: File | null) => {
-    setBusyId(`signature-${application.application_id}`);
-    setNotice(null);
-    try {
-      await attachSignature({ applicationID: application.application_id, signature: signature ?? undefined }).unwrap();
-      setNotice({ type: 'ok', text: 'Signature attached to your approval record.' });
-      await refreshWorkflow();
-    } catch (error) {
-      setNotice({ type: 'err', text: errorText(error) });
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const onDecide = async (application: WorkflowApplication, decision: 'approve' | 'reject' | 'revision', reason: string, note: string, signature: File | null) => {
-    setBusyId(`decision-${application.application_id}`);
-    setNotice(null);
-    try {
-      await decideApplication({ applicationID: application.application_id, decision, reason, comments: note, signature: signature ?? undefined }).unwrap();
-      setNotice({ type: 'ok', text: `Decision recorded: ${decision}.` });
-      await refreshWorkflow();
-    } catch (error) {
-      setNotice({ type: 'err', text: errorText(error) });
-    } finally {
-      setBusyId(null);
-    }
-  };
+  const tasks = [
+    {
+      label: 'Pending evaluations',
+      detail: pendingEvals ? `${pendingEvals.count} defense(s) awaiting your decision` : 'Defenses awaiting your panel decision',
+      href: '/panel/evaluations',
+      icon: ListChecks,
+    },
+    {
+      label: 'Panel invitations',
+      detail: `${invitations.length} invitation(s) awaiting your response`,
+      href: '/panel/assignments',
+      icon: ClipboardList,
+    },
+    {
+      label: 'Student registration reviews',
+      detail: pendingStudentCount ? `${pendingStudentCount} new student registration(s) assigned to you` : 'New student registrations assigned to you',
+      href: '/panel/reviews',
+      icon: ClipboardCheck,
+    },
+    {
+      label: 'Next upcoming defense',
+      detail: nextUpcoming
+        ? `${nextUpcoming.research_title || 'Untitled defense'} · ${nextUpcoming.date} ${nextUpcoming.start_time}`
+        : 'No upcoming defenses scheduled',
+      href: '/panel/schedules',
+      icon: CalendarDays,
+    },
+  ];
 
   return (
-    <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel#notifications" dashboardHref="/panel" maxWidth="max-w-6xl">
+    <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel/notifications" dashboardHref="/panel" maxWidth="max-w-6xl">
       <DashboardHeader
         eyebrow="Panel / Adviser workspace"
-        title="Adviser, Panelist & Committee Review"
-        subtitle="Accept or decline panel invitations, attach your signature before approving a defense application, and review confirmed schedules."
+        title="Panel Dashboard"
+        subtitle="Your assigned students, upcoming defenses, and pending reviews at a glance. Detailed work lives on its own pages."
       />
 
-      <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Panel workload at a glance">
-        <StatCard label="Pending invitations" value={invitations.length} icon={Mail} tone="gold" detail="Accept or decline below" href="#invitations" />
-        <StatCard label="Awaiting your review" value={decisionApps.length} icon={ClipboardCheck} tone="navy" detail="Adviser-endorsed applications" href="#reviews" />
-        <StatCard label="Upcoming schedules" value={schedules.length} icon={CalendarDays} tone="navy" detail="Assigned defenses" href="/panel/schedule" />
-        <StatCard
-          label="Panel registration"
-          value={panelRegistration ? <span className="capitalize">{panelRegistration.status.replace(/_/g, ' ')}</span> : 'Not submitted'}
-          icon={BadgeCheck}
-          tone={registrationApproved ? 'success' : 'warning'}
-          detail={registrationApproved ? 'Eligible to participate' : 'Approval required to participate'}
-          href="/panel/registration"
-        />
+      <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Panel overview statistics">
+        <StatCard label="Assigned students" value={loadingStudents ? '…' : stats?.total_students ?? 0} icon={Users} tone="navy" detail="Students in your groups" href="/panel/students" />
+        <StatCard label="Active research groups" value={loadingStudents ? '…' : stats?.active_research_groups ?? 0} icon={ClipboardList} tone="navy" detail="Advised or panel-assigned" href="/panel/students" />
+        <StatCard label="Upcoming defenses" value={upcoming.length} icon={CalendarDays} tone="gold" detail="Scheduled defenses ahead" href="/panel/schedules" />
+        <StatCard label="Pending evaluations" value={pendingEvals?.count ?? 0} icon={ListChecks} tone="warning" detail="Awaiting your decision" href="/panel/evaluations" />
+        <StatCard label="Completed evaluations" value={completedEvals?.count ?? 0} icon={CheckCircle2} tone="success" detail="Decisions you have recorded" href="/panel/evaluations" />
       </section>
 
-      {notice && (
-        <div className="mb-6">
-          <Notice
-            tone={notice.type === 'ok' ? 'success' : 'error'}
-            title={notice.type === 'ok' ? 'Done' : 'Action needed'}
-            message={notice.text}
-          />
-        </div>
-      )}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel
+          title="Pending tasks"
+          description="Actions that need your attention, each on its dedicated page."
+          actions={unreadCount ? <span className="rounded-md bg-brandSurface px-2 py-0.5 text-xs font-semibold text-mutedSlate ring-1 ring-brandBorder">{unreadCount} unread notification(s)</span> : undefined}
+          padded={false}
+        >
+          <ul className="divide-y divide-brandBorder/70">
+            {tasks.map((task) => {
+              const Icon = task.icon;
+              return (
+                <li key={task.label}>
+                  <Link href={task.href} className="flex items-center gap-3 px-5 py-4 transition hover:bg-brandSurface/70 sm:px-6">
+                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brandNavy-50 text-brandNavy">
+                      <Icon size={17} aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-bold text-ink">{task.label}</span>
+                      <span className="block truncate text-xs text-mutedSlate">{task.detail}</span>
+                    </span>
+                    <ArrowRight size={15} aria-hidden className="shrink-0 text-brandNavy" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </Panel>
 
-      {!registrationApproved && (
-        <div className="mb-6">
-          <Notice
-            tone="warning"
-            title="Panel registration incomplete"
-            message={
-              <>
-                Panel registration {panelRegistration ? `is ${panelRegistration.status.replace('_', ' ')}` : 'has not been submitted yet'}.
-                Department Head approval is required before you can accept panel assignments or record defense approvals.{' '}
-                <Link href="/panel/registration" className="font-bold text-brandNavy underline underline-offset-2">
-                  Open panel registration
-                </Link>
-              </>
-            }
-          />
-        </div>
-      )}
+        <Panel
+          title="Upcoming defenses"
+          description="Your next scheduled defenses."
+          actions={<Link href="/panel/schedules" className="rk-link !text-xs">View schedules</Link>}
+          padded={false}
+        >
+          {schedulesError ? (
+            <div className="p-5">
+              <Notice tone="error" title="Schedules could not be loaded." message={workflowErrorText(schedulesErr)} onRetry={() => void refetchSchedules()} />
+            </div>
+          ) : upcoming.length === 0 ? (
+            <div className="p-5">
+              <EmptyState title="No upcoming defenses" description="Confirmed and proposed defenses assigned to you will appear here." />
+            </div>
+          ) : (
+            <ul className="divide-y divide-brandBorder/70">
+              {upcoming.slice(0, 5).map((schedule) => (
+                <li key={schedule.schedule_id} className="px-5 py-4 sm:px-6">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge status={schedule.status} label={schedule.status === 'confirmed' ? 'Confirmed' : 'Proposed'} />
+                    <span className="text-xs font-medium text-mutedSlate">{schedule.stage_label}</span>
+                  </div>
+                  <Link href={`/panel/students/${schedule.application_id}`} className="mt-1.5 block text-sm font-bold text-brandNavy hover:underline">
+                    {schedule.research_title || 'Untitled defense'}
+                  </Link>
+                  <p className="mt-0.5 text-xs text-mutedSlate">
+                    {schedule.lead_researcher ? `Lead: ${schedule.lead_researcher} · ` : ''}
+                    {schedule.date} · {schedule.start_time}–{schedule.end_time}
+                    {schedule.venue_or_link ? ` · ${schedule.venue_or_link}` : ''}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
 
       <Panel
-        id="invitations"
-        title={
-          <span className="flex items-center gap-2">
-            <Mail size={16} className="text-brandNavy" aria-hidden /> Panel invitations
-          </span>
-        }
-        actions={<span className="rounded-md bg-brandSurface px-2 py-0.5 text-xs font-semibold text-mutedSlate ring-1 ring-brandBorder">{invitations.length} pending</span>}
+        title="Recent activity"
+        description="Latest notifications relevant to your panel work."
+        actions={<Link href="/panel/notifications" className="rk-link !text-xs">View all notifications</Link>}
         padded={false}
-        className="mb-6"
+        className="mt-6"
       >
-        {invitations.length === 0 ? (
-          <p className="px-5 py-10 text-center text-sm text-mutedSlate sm:px-6">
-            No pending panel invitations. New invitations from Department Heads will appear here.
-          </p>
+        {notifications.length === 0 ? (
+          <div className="p-5">
+            <EmptyState title="No notifications yet" description="Invitations, decisions, and schedule updates will appear here." />
+          </div>
         ) : (
           <ul className="divide-y divide-brandBorder/70">
-            {invitations.map((invitation) => (
-              <InvitationCard
-                key={invitation.assignment_id}
-                invitation={invitation}
-                busy={responding && busyId === `invite-${invitation.assignment_id}`}
-                canAccept={registrationApproved}
-                onRespond={(item, accept, reason) => void onRespond(item, accept, reason)}
-              />
+            {notifications.slice(0, 5).map((notification) => (
+              <li key={notification.notification_id} className="flex items-start gap-3 px-5 py-4 sm:px-6">
+                {!notification.is_read ? <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brandGold" /> : <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0" />}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-ink">{notification.title}</span>
+                  {notification.message ? <span className="mt-0.5 line-clamp-2 block text-xs leading-5 text-mutedSlate">{notification.message}</span> : null}
+                  <span className="mt-0.5 block text-[11px] text-mutedSlate/80">{formatDateTime(notification.created_at)}</span>
+                </span>
+              </li>
             ))}
           </ul>
         )}
       </Panel>
 
-      <Panel
-        id="reviews"
-        title={
-          <span className="flex items-center gap-2">
-            <ClipboardCheck size={16} className="text-brandNavy" aria-hidden /> Applications awaiting your decision
-          </span>
-        }
-        actions={<span className="rounded-md bg-brandSurface px-2 py-0.5 text-xs font-semibold text-mutedSlate ring-1 ring-brandBorder">{decisionApps.length} waiting</span>}
-        padded={false}
-        className="mb-6"
-      >
-        {decisionApps.length === 0 ? (
-          <p className="px-5 py-10 text-center text-sm text-mutedSlate sm:px-6">
-            No Adviser-endorsed applications are currently awaiting your panel review.
-          </p>
-        ) : (
-          <ul className="divide-y divide-brandBorder/70">
-            {decisionApps.map((application) => (
-              <DecisionCard
-                key={application.application_id}
-                application={application}
-                facultyId={facultyId}
-                busy={Boolean(busyId?.startsWith(`signature-${application.application_id}`) || busyId?.startsWith(`decision-${application.application_id}`))}
-                canDecide={registrationApproved}
-                hasRegisteredSignature={Boolean(panelRegistration?.has_signature)}
-                onAttach={(app, file) => void onAttach(app, file)}
-                onDecide={(app, decision, reason, note, signature) => void onDecide(app, decision, reason, note, signature)}
-              />
-            ))}
-          </ul>
-        )}
-      </Panel>
-
-      <section id="registration" className="mb-6">
-        <PanelRegistrationCard />
-      </section>
-
-      <section id="student-registrations" className="mb-6">
-        <StudentRegistrationReviewQueue />
-      </section>
-
-      <section id="nomination-reviews" className="mb-6">
-        <AdviserNominationReviews />
-      </section>
-
-      <section id="schedule" className="mb-6">
-        <ScheduleCalendar schedules={schedules} title="My defense schedule" emptyText="No defense schedules assigned to you yet." />
-      </section>
-
-      <Panel
-        id="academic-tools"
-        title="Academic review tools"
-        description="Endorse defenses, score with the published CITC rubric, and verify revisions. Server-side rules limit each action to the assigned reviewer."
-        className="mb-6"
-      >
-        <AcademicReviewTools applications={applications} facultyId={facultyId} />
-      </Panel>
+      {loadingStudents ? (
+        <div className="sr-only" aria-live="polite"><ActionSpinner label="Loading overview" /></div>
+      ) : null}
     </DashboardShell>
   );
 }

@@ -1,18 +1,25 @@
 'use client';
 
 import {
-  BadgeCheck,
+  Bell,
   BookOpen,
   CalendarDays,
   ClipboardCheck,
+  ClipboardList,
   LayoutDashboard,
-  Mail,
+  ListChecks,
+  Settings,
   Users,
 } from 'lucide-react';
 
 import AppSidebar from '@/components/common/workflow/AppSidebar';
 
-/** Panel / adviser workspace sidebar — configuration over the shared AppSidebar. */
+/**
+ * Panel / adviser workspace sidebar — configuration over the shared
+ * AppSidebar. Every item is a real route (no in-page anchors); panel
+ * registration happens before account creation and intentionally has no
+ * entry here.
+ */
 export default function PanelSidebar() {
   return (
     <AppSidebar
@@ -21,14 +28,26 @@ export default function PanelSidebar() {
       navLabel="Panel navigation"
       sections={[
         {
-          label: 'Review workspace',
+          label: 'Workspace',
           items: [
             { name: 'Dashboard', href: '/panel', icon: LayoutDashboard, exact: true },
-            { name: 'My Groups', href: '/panel/groups', icon: Users },
-            { name: 'Panel Invitations', href: '/panel#invitations', icon: Mail },
-            { name: 'Review Queue', href: '/panel#reviews', icon: ClipboardCheck },
-            { name: 'My Registration', href: '/panel/registration', icon: BadgeCheck },
-            { name: 'My Schedule', href: '/panel/schedule', icon: CalendarDays },
+            { name: 'Assigned Students', href: '/panel/students', icon: Users },
+            { name: 'Panel Assignments', href: '/panel/assignments', icon: ClipboardList },
+            { name: 'Defense Schedules', href: '/panel/schedules', icon: CalendarDays },
+          ],
+        },
+        {
+          label: 'Review & Results',
+          items: [
+            { name: 'Review Queue', href: '/panel/reviews', icon: ClipboardCheck },
+            { name: 'Evaluation and Results', href: '/panel/evaluations', icon: ListChecks },
+          ],
+        },
+        {
+          label: 'Account',
+          items: [
+            { name: 'Notifications', href: '/panel/notifications', icon: Bell },
+            { name: 'Profile & Settings', href: '/panel/settings', icon: Settings },
           ],
         },
         {
