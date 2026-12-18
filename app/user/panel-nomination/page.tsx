@@ -1,532 +1,448 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
-  FiArrowLeft,
-  FiDownload,
-  FiFileText,
-  FiInfo,
-  FiPlus,
-  FiSend,
-  FiTrash2,
-  FiUser,
-  FiUsers,
+  FiArrowLeft, FiArrowRight, FiCheck, FiChevronDown, FiClock, FiDownload,
+  FiFileText, FiPlus, FiSend, FiTrash2, FiUser, FiUsers,
 } from 'react-icons/fi';
-
 import { useDepartmentOptions, usePanelGeneration } from '@/hooks';
-
-import Spinner from '@/components/common/Spinner';
-import { NominationStageTracker } from '@/components/common/workflow/NominationReviews';
 import { Notice, StatusBadge } from '@/components/common/Feedback';
+import Sidebar from '@/components/common/Sidebar';
+import Spinner from '@/components/common/Spinner';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 import { FacultySelector } from '@/components/common/workflow/FacultySelector';
-import Sidebar from '@/components/common/Sidebar';
+import { facultyDepartmentValue } from '@/components/common/workflow/facultyGroups';
 import Layout from '@/components/utils/Layout';
+import { completedSteps, stages, submissionEvents } from './progress';
 
-const inputClass = 'rk-input';
+type FormState = ReturnType<typeof usePanelGeneration>;
+const card = 'rk-card p-4 sm:p-6';
+const heading = 'flex items-center gap-2.5 font-sans text-sm font-bold uppercase tracking-wide text-brandNavy before:h-4 before:w-1 before:rounded-full before:bg-brandGold';
+const disclosure = 'flex cursor-pointer list-none items-center justify-between gap-3 rounded focus-visible:outline-brandNavy [&::-webkit-details-marker]:hidden';
+const chevron = 'shrink-0 text-brandNavy transition-transform group-open:rotate-180';
 
-const labelClass = 'rk-label';
+function nextStep(form: FormState) {
+  if (form.registrationLoading || !form.registrationApproved) return '';
+  switch (form.status) {
+    case 'draft': return 'Complete the form and submit it for adviser endorsement.';
+    case 'rejected':
+    case 'revision_required': return form.nomination?.permissions?.can_edit === false
+      ? 'The research group needs to revise the nomination.'
+      : 'Review the feedback, update the form and resubmit for adviser endorsement.';
+    case 'pending':
+    case 'submitted': return 'Panel invitations will be sent once your adviser endorses the nomination.';
+    case 'replacement_required': return form.nomination?.permissions?.can_submit
+      ? 'Replace each declined panelist and resubmit. Your adviser must endorse the new roster and everyone must accept again.'
+      : 'The research group must replace declined panelists and resubmit.';
+    case 'approved': return form.conceptAvailable
+      ? 'You can now open your Concept Defense application.'
+      : 'Download the official form from the Oral Examination Panel below.';
+    default: return form.nomination?.ready_for_department_head
+      ? 'All invitations have been accepted. The Department Head will review your nomination.'
+      : 'Once all panelists accept, the Department Head can give final approval.';
+  }
+}
 
-const FIXED_ROLE_KEYS = ['adviser', 'panel_chair', 'panel1'];
+function NominationStatus({ form }: { form: FormState }) {
+  const { nomination, status, decisionReason, registrationApproved, conceptAvailable } = form;
+  const completed = completedSteps(nomination);
+  const events = nomination ? submissionEvents(nomination) : [];
+  const guidance = nextStep(form);
+  return (
+    <section className={card} aria-labelledby="status-title">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 id="status-title" className={heading}>Nomination Status</h2>
+          <p className="mt-1 text-xs text-mutedSlate">
+            {nomination?.submitted_at
+              ? `Submitted ${new Date(nomination.submitted_at).toLocaleDateString(undefined, { dateStyle: 'long' })}`
+              : 'Not yet submitted'}
+          </p>
+        </div>
+        <StatusBadge status={status} label={nomination?.status_label || (status === 'draft' ? 'Draft' : undefined)} />
+      </div>
+      <ol aria-label="Nomination progress" className="my-5 flex flex-col sm:flex-row">
+        {stages.map((label, index) => {
+          const done = index < completed;
+          const current = index === completed;
+          return (
+            <li key={label} aria-current={current ? 'step' : undefined}
+              className="relative flex flex-1 items-center gap-3 pb-3 last:pb-0 sm:flex-col sm:gap-2 sm:pb-0 sm:text-center">
+              {index < stages.length - 1 && (
+                <span aria-hidden className={`absolute left-[15px] top-4 h-full w-0.5 sm:left-1/2 sm:h-0.5 sm:w-full ${done ? 'bg-brandGold' : 'bg-brandBorder'}`} />
+              )}
+              <span aria-hidden className={`relative grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 ${
+                done ? 'border-brandNavy bg-brandNavy text-white' : current
+                  ? 'border-brandGold bg-white ring-4 ring-brandGold/15' : 'border-brandBorder bg-white'
+              }`}>
+                {done ? <FiCheck strokeWidth={3} /> : current && <span className="h-3 w-3 rounded-full bg-brandGold" />}
+              </span>
+              <span className={`text-xs font-semibold ${done || current ? 'text-brandNavy' : 'text-mutedSlate'}`}>
+                {label}<span className="sr-only">{done ? ', completed' : current ? ', current' : ', upcoming'}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      {guidance && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-brandSurface px-4 py-3 text-[13px] text-ink">
+          <p className="min-w-0 flex-auto"><strong className="text-brandNavy">Next step: </strong>{guidance}</p>
+          {status === 'approved' && registrationApproved && conceptAvailable && (
+            <Link href="/user/defense-application/concept" className="rk-btn-primary rk-btn-sm">
+              Go to Concept Defense <FiArrowRight aria-hidden />
+            </Link>
+          )}
+        </div>
+      )}
+      {decisionReason && <p className="mt-3 break-words text-sm text-danger"><strong>Review comment:</strong> {decisionReason}</p>}
+      {!!events.length && (
+        <details className="group mt-3 border-t border-brandBorder pt-2">
+          <summary className={`${disclosure} py-1.5 text-[13px] font-semibold text-brandNavy`}>
+            <span className="flex items-center gap-2"><FiClock aria-hidden /> Submission History</span>
+            <FiChevronDown aria-hidden className={chevron} />
+          </summary>
+          <ol className="ml-2 mt-3 border-l border-brandBorder pl-5 text-xs">
+            {events.map(({ attempt, time, title, detail }, index) => (
+              <li key={`${time}-${index}`} className="relative break-words pb-4 last:pb-0">
+                <span aria-hidden className="absolute -left-[25px] top-1 h-2 w-2 rounded-full bg-brandGold" />
+                <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
+                  <strong className="text-brandNavy">Attempt {attempt} · <span className="capitalize">{title}</span></strong>
+                  {time && <time dateTime={time} className="text-mutedSlate">{new Date(time).toLocaleString()}</time>}
+                </div>
+                {detail && <p className="mt-1 text-mutedSlate">{detail}</p>}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </section>
+  );
+}
+
+function Table({ title, columns, children }: { title: string; columns: string[]; children: ReactNode }) {
+  return (
+    <table aria-label={title} className="rk-table table-fixed [overflow-wrap:anywhere] max-sm:block max-sm:[&_tbody]:block max-sm:[&_td]:block max-sm:[&_td]:border-0 max-sm:[&_td]:px-0 max-sm:[&_td]:py-0.5 max-sm:[&_tr]:block max-sm:[&_tr]:border-b max-sm:[&_tr]:border-brandBorder max-sm:[&_tr]:py-2">
+      <thead className="max-sm:sr-only">
+        <tr>{columns.map(label => <th key={label} scope="col">{label}</th>)}</tr>
+      </thead>
+      <tbody>{children}</tbody>
+    </table>
+  );
+}
+
+function Cell({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <td>
+      <div className="max-sm:grid max-sm:grid-cols-[6rem_minmax(0,1fr)] max-sm:items-center max-sm:gap-2">
+        <span aria-hidden className="text-xs font-medium text-mutedSlate sm:hidden">{label}</span>
+        <div>{children}</div>
+      </div>
+    </td>
+  );
+}
+
+function Invitations({ form }: { form: FormState }) {
+  const { nomination, registrationApproved, busy, facultyList, facultyLoading, fields, resubmitReplacements } = form;
+  const [choices, setChoices] = useState<Record<number, string>>({});
+  const invitations = nomination?.panel_invitations ?? [];
+  if (!invitations.length) return null;
+  const declined = invitations.filter(member => member.response === 'declined');
+  const replacing = declined.length > 0 && form.status === 'replacement_required'
+    && registrationApproved && nomination?.permissions?.can_submit;
+  const accepted = invitations.filter(member => member.response === 'accepted').length;
+  return (
+    <section className={card} aria-labelledby="invitation-title">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="invitation-title" className={heading}>Panel Invitation Status</h2>
+        <p aria-live="polite" className="text-[13px] font-semibold text-brandNavy">{accepted} of {invitations.length} accepted</p>
+      </div>
+      <Table title="Panel invitations" columns={['Panelist', 'Role', 'Responded', 'Status']}>
+        {invitations.map(member => {
+          const id = member.assignment_id;
+          const change = (value: string) => setChoices(prev => ({ ...prev, [id]: value }));
+          return (
+            <Fragment key={id}>
+              <tr>
+                <Cell label="Panelist"><strong>{member.name || '—'}</strong></Cell>
+                <Cell label="Role">{member.position_label || form.roleLabel(member.position)}</Cell>
+                <Cell label="Responded">{member.responded_at
+                  ? <time dateTime={member.responded_at}>{new Date(member.responded_at).toLocaleDateString(undefined, { dateStyle: 'medium' })}</time>
+                  : '—'}</Cell>
+                <Cell label="Status"><StatusBadge status={member.response} label={member.response === 'accepted' ? 'Accepted' : member.response === 'declined' ? 'Declined' : 'Pending'} /></Cell>
+              </tr>
+              {member.response === 'declined' && (member.response_reason || replacing) && (
+                <tr>
+                  <td colSpan={4}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {member.response_reason && <p className="text-xs text-danger"><strong>Decline reason:</strong> {member.response_reason}</p>}
+                      {replacing && (choices[id] === undefined ? (
+                        <button type="button" className="rk-btn-secondary rk-btn-sm" disabled={busy}
+                          aria-label={`Replace panelist ${member.name}`} onClick={() => change('')}>Replace Panelist</button>
+                      ) : (
+                        <div className="w-full">
+                          <label htmlFor={`replacement-${id}`} className="rk-label">Replacement for {member.name}</label>
+                          <FacultySelector id={`replacement-${id}`} faculty={facultyList} department={fields.department}
+                            isLoading={facultyLoading} disabled={busy} value={choices[id]} onChange={change}
+                            disabledIds={[...form.roster.map(row => row.faculty_id), ...declined
+                              .filter(other => other.assignment_id !== id).map(other => choices[other.assignment_id])].filter(Boolean)} />
+                        </div>
+                      ))}
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </Fragment>
+          );
+        })}
+      </Table>
+      {replacing && (
+        <div className="mt-4 flex justify-end">
+          <button type="button" className="rk-btn-amber disabled:opacity-50"
+            disabled={busy || declined.some(m => !choices[m.assignment_id])}
+            onClick={() => void resubmitReplacements(Object.fromEntries(declined.map(
+              m => [m.assignment_id, Number(choices[m.assignment_id])],
+            )))}>
+            <FiSend aria-hidden /> Resubmit Nomination
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Subheading({ children, icon }: { children: ReactNode; icon: ReactNode }) {
+  return <h3 className="rk-panel-title mb-3 flex items-center gap-2 text-brandNavy">{icon}{children}</h3>;
+}
+
+function SubmittedPanel({ form }: { form: FormState }) {
+  const { fields, nomination, facultyList, proponents, roleLabel, handleOfficialForm, busy } = form;
+  if (!nomination) return null;
+  const lead = fields.lead_researcher.trim();
+  const people = proponents.filter(person => person.name.trim());
+  const leadIndex = people.findIndex(person => person.name.trim().toLowerCase() === lead.toLowerCase());
+  if (lead && leadIndex < 0) people.unshift({ id: 0, name: lead, email: nomination.student_email || '' });
+  return (
+    <details className={`group ${card}`} open>
+      <summary className={disclosure}>
+        <h2 className={heading}>Oral Examination Panel</h2>
+        <FiChevronDown aria-hidden className={chevron} />
+      </summary>
+      <div className="mt-4 space-y-5 border-t border-brandBorder pt-4">
+        <section>
+          <Subheading icon={<FiFileText aria-hidden />}>Thesis Information</Subheading>
+          <p className="rk-section-title mb-4 break-words">{fields.research_title || '—'}</p>
+          <dl className="grid gap-3 text-sm text-ink sm:grid-cols-3">
+            {[['Department', fields.department], ['Lead Researcher', lead], ['Contact Number', fields.lead_contactno]].map(([key, value]) => (
+              <div key={key}>
+                <dt className="mb-1 text-xs font-medium text-mutedSlate">{key}</dt>
+                <dd className="break-words font-semibold">{value || '—'}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+        <section>
+          <Subheading icon={<FiUsers aria-hidden />}>Research Proponents</Subheading>
+          <Table title="Research proponents" columns={['Name', 'Email']}>
+            {people.map((person, index) => (
+              <tr key={person.id}>
+                <Cell label="Name">
+                  <strong>{person.name}</strong>
+                  {lead && index === Math.max(0, leadIndex) && <span className="rk-badge rk-badge--gold ml-2">Lead</span>}
+                </Cell>
+                <Cell label="Email">{person.email || '—'}</Cell>
+              </tr>
+            ))}
+          </Table>
+        </section>
+        <section>
+          <Subheading icon={<FiUser aria-hidden />}>Nominated Adviser and Panel</Subheading>
+          <Table title="Nominated adviser and panel" columns={['Role', 'Faculty Member', 'Department']}>
+            {nomination.faculty_roster.map(member => {
+              const faculty = facultyList.find(person => person.facultyID === member.faculty_id);
+              return (
+                <tr key={member.role}>
+                  <Cell label="Role">{member.label || roleLabel(member.role)}</Cell>
+                  <Cell label="Faculty Member"><strong>{member.name || faculty?.name || '—'}</strong></Cell>
+                  <Cell label="Department">{(faculty && facultyDepartmentValue(faculty)) || '—'}</Cell>
+                </tr>
+              );
+            })}
+          </Table>
+        </section>
+        {nomination.status === 'approved' && (
+          <div className="flex justify-end">
+            <button type="button" onClick={() => void handleOfficialForm()} disabled={busy} className="rk-btn-primary">
+              <FiDownload aria-hidden /> Download Official Form
+            </button>
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
+
+function Editor({ form }: { form: FormState }) {
+  const {
+    fields, changeField, busy, proponents, changeProponent, removeProponent, addProponent,
+    roster, roleLabel, facultyList, facultyLoading, changeFaculty, removePanelMember,
+    addPanelMember, blockers, handleSubmit, needsRevision,
+  } = form;
+  const departments = useDepartmentOptions(fields.department);
+  const canSubmit = form.nomination?.permissions?.can_submit !== false;
+  return (
+    <section className={card} aria-labelledby="panel-title">
+      <h2 id="panel-title" className={heading}>Oral Examination Panel</h2>
+      <form className="mt-4 space-y-5 border-t border-brandBorder pt-4"
+        onSubmit={event => {
+          event.preventDefault();
+          if (canSubmit && !busy && !blockers.length) void handleSubmit();
+        }}>
+        <section>
+          <Subheading icon={<FiFileText aria-hidden />}>Thesis Information</Subheading>
+          <label htmlFor="research_title" className="rk-label">Proposed Thesis Title <span className="text-danger">*</span></label>
+          <input id="research_title" name="research_title" value={fields.research_title} onChange={changeField}
+            required disabled={busy} placeholder="Enter your proposed thesis title" className="rk-input" />
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <div>
+              <label htmlFor="department" className="rk-label">Department</label>
+              <select id="department" name="department" value={fields.department} onChange={changeField} disabled={busy} className="rk-input">
+                <option value="">Select Department</option>
+                {departments.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="lead_researcher" className="rk-label">Lead Researcher <span className="text-danger">*</span></label>
+              <input id="lead_researcher" name="lead_researcher" value={fields.lead_researcher} onChange={changeField}
+                required disabled={busy} placeholder="Full name" className="rk-input" />
+            </div>
+            <div>
+              <label htmlFor="lead_contactno" className="rk-label">Contact Number</label>
+              <input id="lead_contactno" name="lead_contactno" type="tel" value={fields.lead_contactno}
+                onChange={changeField} disabled={busy} className="rk-input" />
+            </div>
+          </div>
+        </section>
+        <section>
+          <Subheading icon={<FiUsers aria-hidden />}>Research Proponents</Subheading>
+          <div className="space-y-3">
+            {proponents.map((row, index) => (
+              <div key={row.id} className="flex items-end gap-2">
+                <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor={`name-${row.id}`} className="rk-label">Proponent {index + 1}</label>
+                    <input id={`name-${row.id}`} value={row.name} onChange={e => changeProponent(row.id, 'name', e.target.value)}
+                      disabled={busy} placeholder="Full name" className="rk-input" />
+                  </div>
+                  <div>
+                    <label htmlFor={`email-${row.id}`} className="rk-label">Email (optional)<span className="sr-only"> for proponent {index + 1}</span></label>
+                    <input id={`email-${row.id}`} value={row.email} onChange={e => changeProponent(row.id, 'email', e.target.value)}
+                      disabled={busy} placeholder="name@example.com" className="rk-input" />
+                  </div>
+                </div>
+                {proponents.length > 1 && (
+                  <button type="button" onClick={() => removeProponent(row.id)} aria-label={`Remove proponent ${index + 1}`}
+                    className="rounded-lg p-3 text-danger hover:bg-danger/10" disabled={busy}><FiTrash2 aria-hidden /></button>
+                )}
+              </div>
+            ))}
+          </div>
+          <button type="button" onClick={addProponent} disabled={busy} className="rk-btn-secondary rk-btn-sm mt-3">
+            <FiPlus aria-hidden /> Add Proponent
+          </button>
+        </section>
+        <section>
+          <Subheading icon={<FiUser aria-hidden />}>Nominated Adviser and Panel</Subheading>
+          <p className="mb-3 text-xs text-mutedSlate">Select an adviser, a chair and at least two other panelists. Changing the adviser here does not affect registration.</p>
+          <div className="space-y-3">
+            {roster.map(row => (
+              <div key={row.id} className="grid grid-cols-[1fr_auto] items-center gap-2 sm:grid-cols-[10rem_minmax(0,1fr)_2.5rem]">
+                <label htmlFor={`faculty-${row.id}`} className="text-xs font-bold text-ink max-sm:col-span-2">{roleLabel(row.role)}</label>
+                <div className="min-w-0">
+                  <FacultySelector id={`faculty-${row.id}`} aria-label={roleLabel(row.role)}
+                    faculty={facultyList} isLoading={facultyLoading} value={row.faculty_id}
+                    onChange={id => changeFaculty(row.id, id)} department={fields.department} disabled={busy}
+                    disabledIds={roster.filter(other => other.id !== row.id && other.faculty_id).map(other => other.faculty_id)}
+                    placeholder={`Select ${roleLabel(row.role)}`} />
+                </div>
+                {!['adviser', 'panel_chair', 'panel1'].includes(row.role) && (
+                  <button type="button" onClick={() => removePanelMember(row.id)} aria-label={`Remove ${roleLabel(row.role)}`}
+                    className="rounded-lg p-3 text-danger hover:bg-danger/10" disabled={busy}><FiTrash2 aria-hidden /></button>
+                )}
+              </div>
+            ))}
+          </div>
+          <button type="button" onClick={addPanelMember} disabled={busy} className="rk-btn-secondary rk-btn-sm mt-3">
+            <FiPlus aria-hidden /> Add Panel Member
+          </button>
+        </section>
+        {!!blockers.length && (
+          <ul className="list-disc space-y-1 rounded-md bg-warning/10 py-3 pl-8 pr-3 text-xs text-[#7c4a08]">
+            {blockers.map(item => <li key={item}>{item}</li>)}
+          </ul>
+        )}
+        {canSubmit && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-brandBorder pt-4">
+            <p className="text-xs text-mutedSlate">Your changes are saved on submission.</p>
+            <button type="submit" disabled={busy || !!blockers.length} className="rk-btn-amber disabled:opacity-50 max-sm:w-full">
+              <FiSend aria-hidden /> {needsRevision ? 'Resubmit' : 'Submit'} Nomination
+            </button>
+          </div>
+        )}
+      </form>
+    </section>
+  );
+}
 
 export default function PanelNominationPage() {
-  const {
-    fields,
-    proponents,
-    roster,
-    nomination,
-    nominationId,
-    status,
-    reason,
-    decisionReason,
-    blockers,
-    editable,
-    locked,
-    needsRevision,
-    busy,
-    preview,
-    notice,
-    facultyList,
-    facultyLoading,
-    registrationLoading,
-    registrationGate,
-    registrationApproved,
-    changeField,
-    changeProponent,
-    addProponent,
-    removeProponent,
-    changeFaculty,
-    addPanelMember,
-    removePanelMember,
-    handleSubmit,
-    resubmitReplacements,
-    handleOfficialForm,
-    clearPreview,
-    roleLabel,
-  } = usePanelGeneration();
-  const departmentOptions = useDepartmentOptions(fields.department);
-  const [choices, setChoices] = useState<Record<number, string>>({});
-  const awaiting = status === 'submitted' || status === 'pending';
-  useEffect(() => { setChoices({}); }, [nomination?.attempt]);
-
-  const declinedInvitations = (nomination?.panel_invitations || []).filter(
-    (member) => member.response === 'declined' && status === 'replacement_required',
-  );
-  const replacing = declinedInvitations.length > 0 && registrationApproved && nomination?.permissions?.can_submit;
-
+  const form = usePanelGeneration();
+  const { busy, notice, registrationApproved, registrationLoading, registrationGate, nomination } = form;
+  const editable = form.editable && nomination?.permissions?.can_edit !== false;
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    if (busy) document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = previousOverflow; };
+    if (!busy) return;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = overflow; };
   }, [busy]);
-
-  const previewHref = preview?.url
-    ? `${preview.url}${preview.isPdf ? '#toolbar=0' : ''}`
-    : null;
-  const previewName = `panel_nomination.${preview?.isPdf ? 'pdf' : 'docx'}`;
 
   return (
     <Layout>
       <DashboardShell sidebar={<Sidebar />} notificationsHref="/user/notifications" dashboardHref="/user" maxWidth="max-w-5xl">
-        <div className="mb-4 flex items-center justify-end">
+        <DashboardHeader eyebrow="Academic workflow · Stage 1" title="Panel Nomination">
           <Link href="/user/defense-application" className="rk-link inline-flex items-center gap-1.5 !text-xs">
-            <FiArrowLeft size={13} aria-hidden /> All applications
+            <FiArrowLeft aria-hidden /> All applications
           </Link>
+        </DashboardHeader>
+        <div className="space-y-4">
+          {registrationLoading ? (
+            <Notice tone="info" title="Checking academic registration" message="Verifying your registration status…" />
+          ) : !registrationApproved && (
+            <Notice tone={registrationGate.tone} title={registrationGate.label} message={(
+              <>
+                <p>{registrationGate.message}</p>
+                {registrationGate.reason && <p>Adviser reason: {registrationGate.reason}</p>}
+                <Link href="/user/academic-registration" className="rk-link mt-2 inline-flex">
+                  {registrationGate.state === 'pending' ? 'View registration status' : 'Complete academic registration'}
+                </Link>
+              </>
+            )} />
+          )}
+          {notice && <Notice tone={notice.type === 'ok' ? 'success' : 'error'}
+            title={notice.type === 'ok' ? 'Saved' : 'Action needed'} message={notice.text} />}
+          <NominationStatus form={form} />
+          <Invitations key={`${nomination?.nomination_id}-${nomination?.attempt}`} form={form} />
+          {registrationApproved && !registrationLoading && (editable ? <Editor form={form} /> : <SubmittedPanel form={form} />)}
         </div>
-        <DashboardHeader
-          eyebrow="Academic workflow · Stage 1"
-          title="Panel Nomination"
-          subtitle="This is the first stage of the defense workflow. Nominate your research adviser and panel, save the record, and submit it for approval before any defense application can be opened."
-        />
-
-        {registrationLoading ? (
-          <div className="mb-6">
-            <Notice tone="info" title="Checking academic registration" message="Verifying your Academic Registration approval status…" />
-          </div>
-        ) : !registrationApproved ? (
-          <section className="rk-card mb-6 space-y-3 p-5 sm:p-6" aria-label="Academic registration approval required">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-sans text-base font-bold text-ink">Academic registration approval required</h2>
-              <StatusBadge status={registrationGate.state === 'pending' ? 'submitted' : registrationGate.state === 'rejected' ? 'rejected' : 'draft'} label={registrationGate.label} />
-            </div>
-            <Notice
-              tone={registrationGate.tone}
-              title={registrationGate.state === 'pending' ? 'Pending adviser approval' : registrationGate.state === 'rejected' ? 'Registration rejected' : 'Not registered'}
-              message={(
-                <>
-                  <p>{registrationGate.message}</p>
-                  {registrationGate.reason ? <p className="mt-1 font-semibold">Adviser reason: {registrationGate.reason}</p> : null}
-                </>
-              )}
-            />
-            <p className="text-xs leading-5 text-mutedSlate">
-              Panel Nomination stays unavailable until your assigned Adviser approves your Academic Registration.
-              The backend enforces the same rule, so this cannot be bypassed from the address bar or an API request.
-            </p>
-            <Link href="/user/academic-registration" className="rk-btn-primary inline-flex">
-              {registrationGate.state === 'pending' ? 'View registration status' : 'Complete academic registration'}
-            </Link>
-          </section>
-        ) : null}
-
-        {notice && (
-          <div className="mb-6">
-            <Notice
-              tone={notice.type === 'ok' ? 'success' : 'error'}
-              title={notice.type === 'ok' ? 'Saved' : 'Action needed'}
-              message={notice.text}
-            />
-          </div>
-        )}
-
-              <section className="rk-card mb-6 p-5 sm:p-6">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="font-sans text-base font-bold text-ink">Nomination status</h2>
-                    <p className="mt-1 text-xs text-mutedSlate">
-                      {nomination?.submitted_at
-                        ? `Submitted ${new Date(nomination.submitted_at).toLocaleDateString()}`
-                        : nominationId
-                          ? 'Draft — not yet submitted'
-                          : 'No nomination submitted yet'}
-                    </p>
-                  </div>
-                  <StatusBadge status={status} label={awaiting ? nomination?.status_label || 'Pending Adviser Endorsement' : undefined} />
-                </div>
-                {!!reason && !awaiting && (
-                  <p className="mt-4 rounded-xl bg-warning/10 px-4 py-3 text-xs font-semibold text-[#7c4a08]">{reason}</p>
-                )}
-                {!!decisionReason && (
-                  <p className="mt-3 rounded-xl bg-danger/10 px-4 py-3 text-xs font-semibold text-[#9c2b2b]">
-                    Review comment: {decisionReason}
-                  </p>
-                )}
-                {nomination && (
-                  <div className="mt-4 space-y-2">
-                    <NominationStageTracker nomination={nomination} />
-                    <div className="grid gap-2 text-xs text-mutedSlate sm:grid-cols-2">
-                      <p className="rounded-lg bg-brandSurface px-3 py-2">
-                        Adviser approval:{' '}
-                        <strong className="text-ink">
-                          {nomination.adviser_approved_at
-                            ? `${new Date(nomination.adviser_approved_at).toLocaleString()}${nomination.adviser_approved_by ? ` by ${nomination.adviser_approved_by}` : ''}`
-                            : 'Pending'}
-                        </strong>
-                      </p>
-                      <p className="rounded-lg bg-brandSurface px-3 py-2">
-                        Department Head final approval:{' '}
-                        <strong className="text-ink">
-                          {nomination.department_head_approved_at
-                            ? `${new Date(nomination.department_head_approved_at).toLocaleString()}${nomination.department_head_approved_by ? ` by ${nomination.department_head_approved_by}` : ''}`
-                            : awaiting ? 'Pending Adviser Endorsement' : 'Pending panel responses / Department Head action'}
-                        </strong>
-                      </p>
-                    </div>
-                    {!!nomination.submission_history?.length && (
-                      <details className="rounded-lg bg-brandSurface px-3 py-2 text-xs text-mutedSlate">
-                        <summary className="cursor-pointer font-bold text-ink">Submission history</summary>
-                        <ul className="mt-2 space-y-1">
-                          {nomination.submission_history.map((item, index) => (
-                            <li key={index}>
-                              Attempt {item.attempt} · {item.reviewer} ({item.role.replaceAll('_', ' ')}) — {item.decision.replaceAll('_', ' ')}
-                              {' · '}{new Date(item.decided_at).toLocaleString()}
-                              {item.comments && ` — ${item.comments}`}{item.has_signature && ' · Signed'}
-                            </li>
-                          ))}
-                        </ul>
-                      </details>
-                    )}
-                    {!!nomination.reviews?.length && (
-                      <div className="rounded-lg bg-brandSurface px-3 py-2">
-                        <p className="font-bold text-ink">Review history</p>
-                        <ul className="mt-1 space-y-1">
-                          {nomination.reviews.map((review) => (
-                            <li key={review.review_id}>
-                              {review.reviewer || 'Reviewer'} — {(review.status || 'pending').replace('_', ' ')}
-                              {review.reviewed_at ? ` · ${new Date(review.reviewed_at).toLocaleString()}` : ''}
-                              {review.comments ? ` — “${review.comments}”` : ''}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                )}
-                {locked && (
-                  <p className="mt-3 flex items-start gap-2 text-xs text-mutedSlate">
-                    <FiInfo className="mt-0.5 shrink-0 text-brandNavy" />
-                    {replacing ? 'Only declined positions can be changed.' : 'This nomination is read-only.'}{' '}
-                    {status === 'approved'
-                      ? 'The official form is available for download below.'
-                      : 'The official form unlocks once the nomination is approved.'}
-                  </p>
-                )}
-              </section>
-
-              {nomination && (awaiting || !!nomination.panel_invitations?.length) && (
-                <section className="rk-card mb-6 p-5 sm:p-6">
-                  <h2 className="font-sans text-base font-bold text-ink">Panel invitation status</h2>
-                  <p className="mt-1 text-xs text-mutedSlate">
-                    {awaiting ? 'Everyone will receive a new invitation after Adviser endorsement.'
-                      : 'See which nominated panelists have accepted and who still needs to respond.'}
-                  </p>
-                  <ul className="mt-4 space-y-2">
-                    {awaiting ? nomination.faculty_roster.map(member => (
-                      <li key={member.faculty_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brandBorder bg-brandSurface/70 px-4 py-3 text-sm">
-                        <div>
-                          <p className="font-semibold text-ink">{member.name}</p>
-                          <p className="text-xs text-mutedSlate">{member.label || roleLabel(member.role)}</p>
-                        </div>
-                        <StatusBadge status="pending" label="Awaiting Endorsement" />
-                      </li>
-                    )) : nomination.panel_invitations?.map((member) => (
-                      <li key={member.assignment_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brandBorder bg-brandSurface/70 px-4 py-3 text-sm">
-                        <div>
-                          <p className="font-semibold text-ink">{member.name || 'Unknown panelist'}</p>
-                          <p className="text-xs text-mutedSlate">{member.position_label}</p>
-                          {member.response_reason ? (
-                            <p className="mt-0.5 text-xs font-semibold text-[#9c2b2b]">Decline reason: {member.response_reason}</p>
-                          ) : null}
-                          {member.responded_at ? (
-                            <p className="mt-0.5 text-[11px] text-mutedSlate/70">Responded {new Date(member.responded_at).toLocaleString()}</p>
-                          ) : null}
-                        </div>
-                        <StatusBadge
-                          status={member.response}
-                          label={member.response === 'accepted' ? 'Accepted' : member.response === 'declined' ? 'Declined' : 'Pending'}
-                        />
-                        {replacing && member.response === 'declined' && (
-                          choices[member.assignment_id] === undefined ? (
-                            <button type="button" className="rk-btn-secondary rk-btn-sm" disabled={busy}
-                              onClick={() => setChoices(prev => ({ ...prev, [member.assignment_id]: '' }))}>
-                              Replace Panelist
-                            </button>
-                          ) : (
-                            <div className="w-full">
-                              <label htmlFor={`replacement-${member.assignment_id}`} className="rk-label">Replacement for {member.name}</label>
-                              <FacultySelector id={`replacement-${member.assignment_id}`} faculty={facultyList}
-                                department={fields.department} isLoading={facultyLoading} disabled={busy}
-                                disabledIds={[...roster.map(r => r.faculty_id), ...declinedInvitations
-                                  .filter(other => other.assignment_id !== member.assignment_id)
-                                  .map(other => choices[other.assignment_id])].filter(Boolean)}
-                                value={choices[member.assignment_id]}
-                                onChange={value => setChoices(prev => ({ ...prev, [member.assignment_id]: value }))} />
-                            </div>
-                          )
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                  {replacing && (
-                    <button type="button" className="rk-btn-amber mt-4 disabled:opacity-50"
-                      disabled={busy || declinedInvitations.some(m => !choices[m.assignment_id])}
-                      onClick={() => void resubmitReplacements(Object.fromEntries(declinedInvitations.map(
-                        m => [m.assignment_id, Number(choices[m.assignment_id])],
-                      )))}>
-                      <FiSend size={16} aria-hidden /> Resubmit Nomination
-                    </button>
-                  )}
-                </section>
-              )}
-
-              {registrationApproved && !registrationLoading ? (
-              <div className="rk-card overflow-hidden">
-                <div className="flex items-center gap-4 border-b border-brandBorder bg-brandSurface/50 px-5 py-5 sm:px-6">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brandNavy-50 text-brandNavy">
-                    <FiUsers size={22} aria-hidden />
-                  </div>
-                  <div>
-                    <h2 className="font-sans text-lg font-bold text-ink">
-                      {preview ? 'Panel Nomination Preview' : 'Oral Examination Panel'}
-                    </h2>
-                    <p className="mt-0.5 text-xs text-mutedSlate">
-                      {preview
-                        ? 'Review the generated document or download it.'
-                        : editable
-                          ? 'Complete the nomination form below.'
-                          : 'Submitted values are shown for reference.'}
-                    </p>
-                  </div>
-                </div>
-
-                {preview && previewHref ? (
-                  <div className="p-5 sm:p-8">
-                    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <h3 className="font-bold text-ink">Generated Nomination Document</h3>
-                        <p className="mt-1 text-xs text-mutedSlate">Saved before this preview was shown.</p>
-                      </div>
-                      <StatusBadge status="approved" label="Document ready" withDot={false} />
-                    </div>
-                    {preview.isPdf ? (
-                      <iframe src={previewHref} title="Panel Nomination document preview" className="h-[650px] w-full rounded-xl border border-brandBorder bg-brandSurface" />
-                    ) : (
-                      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-brandBorder bg-brandSurface px-6 py-16 text-center">
-                        <FiFileText size={36} className="text-mutedSlate/70" aria-hidden />
-                        <p className="mt-3 text-sm font-semibold text-ink">Word document generated</p>
-                        <p className="mt-1 text-xs text-mutedSlate">Your browser cannot preview DOCX files. Download it to review.</p>
-                      </div>
-                    )}
-                    <div className="mt-6 flex flex-wrap justify-end gap-3">
-                      <button type="button" onClick={clearPreview} className="rk-btn-secondary">
-                        <FiArrowLeft size={16} aria-hidden /> Back to edit
-                      </button>
-                      <a href={previewHref} download={previewName} className="rk-btn-primary">
-                        <FiDownload size={17} aria-hidden /> Download nomination
-                      </a>
-                    </div>
-                  </div>
-                ) : (
-                  <form onSubmit={(event) => { event.preventDefault(); void handleSubmit(); }} className="space-y-10 p-5 sm:p-8">
-                    <section className="space-y-5">
-                      <div className="flex items-center gap-3 border-b border-brandBorder pb-4">
-                        <FiFileText size={20} className="text-brandNavy" />
-                        <h3 className="font-sans text-lg font-bold text-ink">Thesis Information</h3>
-                      </div>
-                      <div>
-                        <label htmlFor="department" className={labelClass}>Department</label>
-                        <select id="department" name="department" value={fields.department} onChange={changeField} disabled={!editable || busy} className={inputClass}>
-                          <option value="">Select Department</option>
-                          {departmentOptions.map((department) => (
-                            <option key={department.value} value={department.value}>{department.label}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label htmlFor="research_title" className={labelClass}>
-                          Proposed Thesis Title <span className="ml-1 text-danger">*</span>
-                        </label>
-                        <input id="research_title" name="research_title" value={fields.research_title} onChange={changeField} required disabled={!editable || busy} placeholder="Enter your proposed thesis title" className={inputClass} />
-                      </div>
-                      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                        <div>
-                          <label htmlFor="lead_researcher" className={labelClass}>
-                            Lead Researcher <span className="ml-1 text-danger">*</span>
-                          </label>
-                          <input id="lead_researcher" name="lead_researcher" value={fields.lead_researcher} onChange={changeField} required disabled={!editable || busy} placeholder="Full name" className={inputClass} />
-                        </div>
-                        <div>
-                          <label htmlFor="lead_contactno" className={labelClass}>Contact Number</label>
-                          <input id="lead_contactno" name="lead_contactno" type="tel" value={fields.lead_contactno} onChange={changeField} disabled={!editable || busy} placeholder="09XXXXXXXXX" className={inputClass} />
-                        </div>
-                      </div>
-                    </section>
-
-                    <section className="space-y-5">
-                      <div className="flex items-center gap-3 border-b border-brandBorder pb-4">
-                        <FiUsers size={20} className="text-brandNavy" />
-                        <h3 className="font-sans text-lg font-bold text-ink">Research Proponents</h3>
-                      </div>
-                      <p className="text-sm leading-6 text-mutedSlate">
-                        Working solo? List only yourself. For group research, add each member below.
-                      </p>
-                      <div className="grid grid-cols-1 gap-3">
-                        {proponents.map((row, index) => (
-                          <div key={row.id} className="flex items-start gap-4 rounded-xl border border-brandBorder bg-brandSurface/70 p-3">
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brandNavy-50 text-sm font-bold text-brandNavy">
-                              {index + 1}
-                            </div>
-                            <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
-                              <div>
-                                <label htmlFor={`proponent-name-${row.id}`} className="rk-label">Proponent {index + 1}</label>
-                                <input id={`proponent-name-${row.id}`} value={row.name} onChange={(event) => changeProponent(row.id, 'name', event.target.value)} disabled={!editable || busy} placeholder={`Proponent ${index + 1} full name`} className={inputClass} />
-                              </div>
-                              <div>
-                                <label htmlFor={`proponent-email-${row.id}`} className="rk-label">Email (optional)</label>
-                                <input id={`proponent-email-${row.id}`} value={row.email} onChange={(event) => changeProponent(row.id, 'email', event.target.value)} disabled={!editable || busy} placeholder="name@example.com" className={inputClass} />
-                              </div>
-                            </div>
-                            {proponents.length > 1 && editable && (
-                              <button type="button" onClick={() => removeProponent(row.id)} aria-label={`Remove proponent ${index + 1}`} className="rounded-lg p-2 text-danger hover:bg-danger/10" disabled={busy}>
-                                <FiTrash2 size={16} />
-                              </button>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                      {editable && <button type="button" onClick={addProponent} disabled={busy} className="rk-btn-secondary rk-btn-sm">
-                        <FiPlus size={14} aria-hidden /> Add Proponent
-                      </button>}
-                    </section>
-
-                    <section className="space-y-5">
-                      <div className="flex items-center gap-3 border-b border-brandBorder pb-4">
-                        <FiUser size={20} className="text-brandNavy" />
-                        <h3 className="font-sans text-lg font-bold text-ink">Nominated Panel / Adviser Members</h3>
-                      </div>
-                      <p className="text-sm leading-6 text-mutedSlate">
-                        Choose a research adviser, a panel chair, and at least two other panel members.
-                        {editable && ' You can change the adviser for this nomination without changing your registration.'}
-                      </p>
-                      <div className="grid grid-cols-1 gap-4">
-                        {roster.map((row, index) => {
-                          const fixed = FIXED_ROLE_KEYS.includes(row.role);
-                          return (
-                            <div key={row.id} className="grid grid-cols-1 items-center gap-3 rounded-xl border border-brandBorder bg-brandSurface/70 p-4 sm:grid-cols-[190px_1fr_auto]">
-                              <div className="flex items-center gap-3">
-                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brandNavy-50 text-xs font-bold text-brandNavy">
-                                  {index + 1}
-                                </div>
-                                <span className="text-xs font-bold text-ink">{roleLabel(row.role)}</span>
-                              </div>
-                              <FacultySelector
-                                id={`faculty-${row.id}`}
-                                aria-label={roleLabel(row.role)}
-                                faculty={facultyList}
-                                isLoading={facultyLoading}
-                                value={row.faculty_id}
-                                onChange={(facultyId) => changeFaculty(row.id, facultyId)}
-                                department={fields.department}
-                                disabled={!editable || busy}
-                                disabledIds={roster.filter((other) => other.id !== row.id && other.faculty_id).map((other) => other.faculty_id)}
-                                placeholder={`Select ${roleLabel(row.role)}`}
-                              />
-                              {!fixed && editable && (
-                                <button type="button" onClick={() => removePanelMember(row.id)} aria-label={`Remove ${roleLabel(row.role)}`} className="justify-self-end rounded-lg p-2 text-danger hover:bg-danger/10" disabled={busy}>
-                                  <FiTrash2 size={16} />
-                                </button>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                      {editable && <button type="button" onClick={addPanelMember} disabled={busy} className="rk-btn-secondary rk-btn-sm">
-                        <FiPlus size={14} aria-hidden /> Add Panel Member
-                      </button>}
-                    </section>
-
-                    {!!blockers.length && editable && (
-                      <div className="rounded-xl border border-warning/40 bg-warning/10 p-5">
-                        <p className="text-sm font-bold text-[#7c4a08]">Complete these items before submitting:</p>
-                        <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[#7c4a08]">
-                          {blockers.map((item) => <li key={item}>{item}</li>)}
-                        </ul>
-                      </div>
-                    )}
-
-                    <div className="flex items-start gap-3 rounded-xl border border-brandNavy-100 bg-brandNavy-50/60 p-5">
-                      <FiInfo size={19} className="mt-0.5 shrink-0 text-brandNavy" aria-hidden />
-                      <div>
-                        <p className="text-sm font-bold text-brandNavy">Before submitting</p>
-                        <p className="mt-1 text-xs leading-6 text-mutedSlate">
-                          Exact sequence: you submit → your Adviser reviews and approves → panel
-                          invitations are sent → panelists accept or decline → the Department Head gives
-                          final approval. Accepting an invitation is not final approval. After approval,
-                          this roster is copied into every defense form and cannot be replaced there.
-                          If a panelist declines, select a replacement and resubmit. Your Adviser must
-                          endorse the revised roster before everyone is invited to accept again. The official form unlocks after
-                          the nomination is approved.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col items-center justify-between gap-4 border-t border-brandBorder pt-7 sm:flex-row">
-                      <p className="text-xs text-mutedSlate/70">
-                        {editable ? 'Your changes are saved when you submit.' : ''}
-                      </p>
-                      <div className="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
-                        {nominationId && status === 'approved' && (
-                          <button type="button" onClick={() => void handleOfficialForm()} disabled={busy} className="rk-btn-secondary disabled:opacity-50">
-                            <FiDownload size={16} aria-hidden /> Official form
-                          </button>
-                        )}
-                        {nominationId && ['submitted', 'pending'].includes(status) && (
-                          <p className="w-full text-right text-xs font-semibold text-[#7c4a08] sm:w-auto">
-                            The official form unlocks once the nomination is approved.
-                          </p>
-                        )}
-                        {editable ? (
-                          <button type="submit" disabled={busy || blockers.length > 0} className="rk-btn-amber w-full px-8 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
-                            {busy ? <Spinner sm /> : <><FiSend size={16} aria-hidden /> Submit nomination</>}
-                          </button>
-                        ) : status !== 'approved' && !replacing && (
-                          <p className={`w-full text-right text-xs font-semibold sm:w-auto ${needsRevision ? 'text-[#7c4a08]' : 'text-mutedSlate'}`}>
-                            {status === 'submitted' || status === 'pending'
-                              ? 'Your Panel Nomination has been submitted and is awaiting Adviser review.'
-                              : status === 'adviser_approved' || status === 'panel_invited'
-                                ? 'Adviser approved and invitations sent. Waiting for panel responses and Department Head final approval.'
-                                : 'Nomination submitted. Waiting for every nominated panelist to accept.'}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </form>
-                )}
-              </div>
-              ) : null}
       </DashboardShell>
-
-        {busy && (
-          <div role="status" aria-live="polite" aria-label="Saving panel nomination" className="fixed inset-0 z-[100] flex items-center justify-center bg-brandNavy/50 p-4 backdrop-blur-sm">
-            <div className="flex flex-col items-center gap-3 rounded-xl bg-white px-8 py-6 shadow-rk-lg">
-              <Spinner />
-              <p className="text-sm font-bold text-ink">Saving nomination…</p>
-              <p className="text-center text-xs text-mutedSlate">Please wait while your record is written.</p>
-            </div>
+      {busy && (
+        <div role="status" className="fixed inset-0 z-[100] flex items-center justify-center bg-brandNavy/50 p-4 backdrop-blur-sm">
+          <div className="flex flex-col items-center gap-3 rounded-xl bg-white px-8 py-6 shadow-rk-lg">
+            <Spinner />
+            <p className="text-sm font-bold text-ink">{form.status === 'approved' ? 'Preparing official form…' : 'Saving nomination…'}</p>
           </div>
-        )}
+        </div>
+      )}
     </Layout>
   );
 }

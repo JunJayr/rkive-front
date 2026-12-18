@@ -101,7 +101,7 @@ export default function usePanelGeneration() {
   const { data: profile } = useGetUserProfileQuery();
   const { leadResearcher, department: registeredDepartment, proponents: registeredProponents, registration: studentRegistration, isLoading: registrationLoading } = useRegisteredStudentInfo();
   const { data: facultyList = [], isLoading: facultyLoading } = useGetFacultyQuery();
-  const { data: workflowStatus } = useGetWorkflowStatusQuery();
+  const { data: workflowStatus } = useGetWorkflowStatusQuery(undefined, { pollingInterval: 30000 });
   const registrationApproved = Boolean(
     studentRegistration?.legacy_exempt || studentRegistration?.status === 'approved'
   );
@@ -514,6 +514,7 @@ export default function usePanelGeneration() {
 
   return {
     fields,
+    conceptAvailable: workflowStatus?.stages.some(item => item.key === 'concept' && item.available),
     proponents,
     roster,
     nomination,
