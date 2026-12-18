@@ -3,10 +3,7 @@
 import PanelSidebar from '@/components/common/panel/Sidebar';
 import PanelBreadcrumbs from '@/components/common/panel/PanelBreadcrumbs';
 import { AdviserNominationReviews } from '@/components/common/workflow/NominationReviews';
-import {
-  PendingStudentRegistrationQueue,
-  StudentRegistrationReviewQueue,
-} from '@/components/common/workflow/Registrations';
+import { StudentRegistrationReviewQueue } from '@/components/common/workflow/Registrations';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 
@@ -22,12 +19,11 @@ export default function PanelReviewsPage() {
       <DashboardHeader
         eyebrow="Panel / Adviser workspace"
         title="Review Queue"
-        subtitle="Registrations and nominations assigned to you for review. Only the assigned Adviser may decide each item."
+        subtitle="Review student registrations and panel nominations assigned to you as Adviser."
       />
 
       <div className="space-y-6">
-        <PendingStudentRegistrationQueue />
-        <StudentRegistrationReviewQueue />
+        <StudentRegistrationReviewQueue includeApplications />
         <AdviserNominationReviews />
       </div>
     </DashboardShell>

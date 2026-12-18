@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import PasswordReset from './PasswordResetForm';
 
 export const metadata: Metadata = {
-  title: 'Rkive | Password Reset',
-  description: 'Register to your Rkive account',
+  title: 'Reset password | RKIVE',
+  description: 'Request a password reset link for your account or registration.',
 };
 
 export default function Page() {

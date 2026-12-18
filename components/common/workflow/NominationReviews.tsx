@@ -1,7 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { FiCheckCircle, FiUsers } from 'react-icons/fi';
+import { FiUsers } from 'react-icons/fi';
+import Panel from './Panel';
+import ReviewControls from './DecisionButtons';
 
 import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import {
@@ -86,26 +88,10 @@ function InvitationList({ nomination }: { nomination: PanelNomination }) {
   );
 }
 
-function ReviewControls({
-  busy,
-  onDecide,
-}: {
-  busy: boolean;
-  onDecide: (decision: RegistrationDecision) => void;
-}) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      <button type="button" disabled={busy} onClick={() => onDecide('approved')} className="rk-btn-success rk-btn-sm disabled:opacity-50">Approve</button>
-      <button type="button" disabled={busy} onClick={() => onDecide('revision_required')} className="rk-btn-amber rk-btn-sm disabled:opacity-50">Request revision</button>
-      <button type="button" disabled={busy} onClick={() => onDecide('rejected')} className="rk-btn-danger-outline rk-btn-sm disabled:opacity-50">Reject</button>
-    </div>
-  );
-}
-
 /** Adviser step (step 2 of the nomination sequence). Backend enforces that
  * only the nominated Adviser may submit this review. */
 export function AdviserNominationReviews() {
-  const { data: nominations = [], isLoading, refetch } = useGetPanelNominationsQuery();
+  const { data: nominations = [], isLoading, isError, refetch } = useGetPanelNominationsQuery();
   const [review, { isLoading: reviewing }] = useReviewNominationAsAdviserMutation();
   const [comments, setComments] = useState<Record<number, string>>({});
   const [notice, setNotice] = useState<NoticeState>(null);
@@ -129,16 +115,13 @@ export function AdviserNominationReviews() {
   };
 
   return (
-    <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Adviser nomination reviews">
-      <div>
-        <h3 className="flex items-center gap-2 font-sans text-base font-bold text-ink"><FiUserCheckIcon aria-hidden /> Nominations awaiting Adviser review</h3>
-        <p className="mt-1 text-xs leading-5 text-mutedSlate">
-          Step 2 of the nomination sequence. Approving sends panel invitations (step 3); the
-          Department Head gives final approval (step 4) after panelists respond.
-        </p>
-      </div>
-      {isLoading ? <ActionSpinner label="Loading nominations" /> : pending.length === 0 ? (
-        <EmptyState title="No nominations awaiting your review" description="Nominations where you are the nominated Adviser will appear here." />
+    <Panel ariaLabel="Adviser nomination reviews"
+      title={<span className="flex items-center gap-2"><FiUsers aria-hidden /> Panel nominations</span>}
+      description="Approving a nomination sends invitations to the proposed panel. The Department Head gives final approval."
+    >
+      {isError ? <Notice tone="error" title="Could not load nominations" onRetry={refetch} /> :
+      isLoading ? <ActionSpinner label="Loading nominations" /> : pending.length === 0 ? (
+        <p className="flex items-center gap-2 text-sm text-mutedSlate"><FiUsers aria-hidden /> No nominations awaiting your review.</p>
       ) : (
         <ul className="space-y-3">
           {pending.map((nomination) => (
@@ -174,12 +157,8 @@ export function AdviserNominationReviews() {
         </ul>
       )}
       {notice ? <Notice tone={notice.tone} title="Adviser nomination review" message={notice.text} /> : null}
-    </section>
+    </Panel>
   );
-}
-
-function FiUserCheckIcon() {
-  return <FiCheckCircle />;
 }
 
 /** Department Head final step (step 4). Backend only accepts final approval

@@ -68,7 +68,7 @@ export default function RequireAuth({ children, allow }: RequireAuthProps) {
   }, []);
 
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted || auth.isLoading) return;
     if (isAuthenticated === false) {
       router.replace('/auth/login');
       return;
@@ -80,9 +80,9 @@ export default function RequireAuth({ children, allow }: RequireAuthProps) {
       else if (role === 'panel') router.replace('/panel');
       else router.replace('/user');
     }
-  }, [mounted, isAuthenticated, allow, role, router]);
+  }, [mounted, auth.isLoading, isAuthenticated, allow, role, router]);
 
-  if (!mounted || isAuthenticated !== true) {
+  if (!mounted || auth.isLoading || isAuthenticated !== true) {
     return (
       <div
         role="status"

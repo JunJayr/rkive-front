@@ -4,7 +4,7 @@ import type {
 	FetchArgs,
 	FetchBaseQueryError,
 } from '@reduxjs/toolkit/query';
-import { setAuth, logout } from '../features/authSlice';
+import { logout } from '../features/authSlice';
 import { Mutex } from 'async-mutex';
 
 const mutex = new Mutex();
@@ -20,7 +20,7 @@ const baseQueryWithReauth: BaseQueryFn<
 	await mutex.waitForUnlock();
 	let result = await baseQuery(args, api, extraOptions);
 
-	if (result.error && result.error.status === 401) {
+	if (result.error?.status === 401 && !['getPublicAdvisers', 'getPublicDepartments', 'logout'].includes(api.endpoint)) {
 		if (!mutex.isLocked()) {
 			const release = await mutex.acquire();
 			try {
@@ -34,10 +34,10 @@ const baseQueryWithReauth: BaseQueryFn<
 				);
 				
 				if (refreshResult.data) {
-					api.dispatch(setAuth());
-
 					result = await baseQuery(args, api, extraOptions);
-				} else {
+				}
+				if (!refreshResult.data || result.error?.status === 401) {
+					sessionStorage.setItem('rkive-expired', '1');
 					api.dispatch(logout());
 				}
 			} finally {
@@ -55,5 +55,5 @@ export const apiSlice = createApi({
 	reducerPath: 'api',
 	baseQuery: baseQueryWithReauth,
 	tagTypes: ['Workflow', 'Notifications', 'Accounts', 'Academic', 'Registrations'],
-	endpoints: builder => ({}),
+	endpoints: () => ({}),
 });

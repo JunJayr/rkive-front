@@ -137,6 +137,12 @@ export function EmptyState({
 
 type BadgeTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'gold';
 
+// Keep complete class names visible to Tailwind's production scanner.
+const badgeClasses: Record<BadgeTone, string> = {
+  success: 'rk-badge--success', warning: 'rk-badge--warning', danger: 'rk-badge--danger',
+  info: 'rk-badge--info', neutral: 'rk-badge--neutral', gold: 'rk-badge--gold',
+};
+
 const STATUS_TONES: Record<string, BadgeTone> = {
   approved: 'success',
   accepted: 'success',
@@ -200,7 +206,7 @@ export function StatusBadge({
 }) {
   const tone = statusTone(status);
   return (
-    <span className={`rk-badge rk-badge--${tone}`}>
+    <span className={`rk-badge ${badgeClasses[tone]}`}>
       {withDot ? (
         <span
           aria-hidden="true"

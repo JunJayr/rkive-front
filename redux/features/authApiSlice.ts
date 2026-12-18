@@ -668,20 +668,6 @@ export interface PendingRegistrationRecord {
   updated_at?: string | null;
 }
 
-/** Submission responses additionally carry the one-time edit_token. */
-export type PendingRegistrationSubmission = PendingRegistrationRecord & { edit_token: string };
-
-export interface PendingStudentRegistrationInput {
-  first_name: string;
-  last_name: string;
-  email: string;
-  password?: string;
-  re_password?: string;
-  department: string;
-  adviser_id?: number;
-  proponents: PendingProponent[];
-}
-
 /** GET/POST /registration/panel/ — serialize_panel_registration(). */
 export interface PanelRegistrationRecord {
   registration_id: number;
@@ -894,13 +880,6 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  retrieveUser: builder.query<User, void>({
 		query: () => '/users/me/',
 	  }),
-	  login: builder.mutation({
-		query: ({ email, password }) => ({
-		  url: '/jwt/create/',
-		  method: 'POST',
-		  body: { email, password },
-		}),
-	  }),
 	  getUserRole: builder.mutation<
 		{
 		  account_type?: AccountType;
@@ -934,41 +913,6 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: () => ({
 		  url: '/user-role/',
 		  method: 'GET',
-		}),
-	  }),
-	  register: builder.mutation({
-		query: ({ first_name, last_name, email, password, re_password }) => ({
-		  url: '/users/',
-		  method: 'POST',
-		  body: { first_name, last_name, email, password, re_password },
-		}),
-	  }),
-	  verify: builder.mutation({
-		query: (token: string) => ({
-		  url: '/jwt/verify/',
-		  method: 'POST',
-		  body: { token },
-		}),
-	  }),
-	  activation: builder.mutation({
-		query: ({ uid, token }) => ({
-		  url: '/users/activation/',
-		  method: 'POST',
-		  body: { uid, token },
-		}),
-	  }),
-	  resetPassword: builder.mutation({
-		query: (email) => ({
-		  url: '/users/reset_password/',
-		  method: 'POST',
-		  body: { email },
-		}),
-	  }),
-	  resetPasswordConfirm: builder.mutation({
-		query: ({ uid, token, new_password, re_new_password }) => ({
-		  url: '/users/reset_password_confirm/',
-		  method: 'POST',
-		  body: { uid, token, new_password, re_new_password },
 		}),
 	  }),
 	  logout: builder.mutation({
@@ -1470,26 +1414,6 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  getPublicAdvisers: builder.query<PublicAdviserOption[], void>({
 		query: () => '/registration/public/advisers/',
 	  }),
-	  submitPendingStudentRegistration: builder.mutation<PendingRegistrationSubmission, PendingStudentRegistrationInput>({
-		query: (body) => ({ url: '/registration/public/student/', method: 'POST', body }),
-	  }),
-	  submitPendingPanelRegistration: builder.mutation<PendingRegistrationSubmission, FormData>({
-		query: (body) => ({ url: '/registration/public/panel/', method: 'POST', body }),
-	  }),
-	  lookupPendingRegistration: builder.mutation<PendingRegistrationRecord, { email: string; edit_token: string }>({
-		query: (body) => ({ url: '/registration/public/lookup/', method: 'POST', body }),
-	  }),
-	  resubmitPendingStudentRegistration: builder.mutation<PendingRegistrationRecord, { pending_id: number; edit_token: string; body: PendingStudentRegistrationInput }>({
-		query: ({ pending_id, edit_token, body }) => ({
-		  url: `/registration/public/student/${pending_id}/resubmit/`, method: 'POST',
-		  body: { ...body, edit_token },
-		}),
-	  }),
-	  resubmitPendingPanelRegistration: builder.mutation<PendingRegistrationRecord, { pending_id: number; body: FormData }>({
-		query: ({ pending_id, body }) => ({
-		  url: `/registration/public/panel/${pending_id}/resubmit/`, method: 'POST', body,
-		}),
-	  }),
 	  getPendingStudentQueue: builder.query<PendingRegistrationRecord[], void>({
 		query: () => '/registration/public/student/queue/',
 		providesTags: ['Registrations'],
@@ -1791,14 +1715,8 @@ const authApiSlice = apiSlice.injectEndpoints({
   
   export const {
 	useRetrieveUserQuery,
-	useLoginMutation,
 	useGetUserRoleMutation,
-	useRegisterMutation,
-	useVerifyMutation,
 	useLogoutMutation,
-	useActivationMutation,
-	useResetPasswordMutation,
-	useResetPasswordConfirmMutation,
 	
 	useGetFacultyQuery,
 	useGetAdminFacultyQuery,
@@ -1874,11 +1792,6 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useLazyGetPanelRegistrationSignatureQuery,
 	useGetPublicDepartmentsQuery,
 	useGetPublicAdvisersQuery,
-	useSubmitPendingStudentRegistrationMutation,
-	useSubmitPendingPanelRegistrationMutation,
-	useLookupPendingRegistrationMutation,
-	useResubmitPendingStudentRegistrationMutation,
-	useResubmitPendingPanelRegistrationMutation,
 	useGetPendingStudentQueueQuery,
 	useReviewPendingStudentRegistrationMutation,
 	useGetPendingPanelQueueQuery,

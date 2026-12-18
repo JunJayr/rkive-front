@@ -1,69 +1,65 @@
 'use client';
 
+import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { FiMail, FiArrowLeft } from 'react-icons/fi';
-import Spinner from '@/components/common/Spinner';
-import Footer from '@/components/common/Footer';
-import { useResetPassword } from '@/hooks';
+import AuthLayout, { AuthAlert, AuthHeading, BackToLogin } from '@/components/common/auth/AuthLayout';
+import { Field, PasswordPair } from '@/components/common/auth/AuthFields';
+import { authMessage, authRequest } from '@/components/common/auth/request';
 
-export default function PasswordResetForm() {
-  const { email, isLoading, onChange, onSubmit } = useResetPassword();
-
+export default function PasswordResetForm({ link }: { link?: { uid: string; token: string } }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    if (link && form.get('password') !== form.get('re_password')) {
+      setError('The passwords do not match.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      if (link) {
+        await authRequest('users/reset_password_confirm/', {
+          ...link, new_password: form.get('password'), re_new_password: form.get('re_password'),
+        });
+        localStorage.removeItem('rkive-status-start');
+      } else {
+        await authRequest('users/reset_password/', { email: String(form.get('email')).trim().toLowerCase() });
+      }
+      setDone(true);
+    } catch (err) {
+      setError(authMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
-    <div className="relative flex min-h-screen flex-col">
-      <div
-        className="absolute inset-0 bg-cover bg-center"
-        style={{ backgroundImage: "url('https://pbs.twimg.com/media/Egbd8bVWAAEtEzP?format=jpg&name=4096x4096')" }}
-        aria-hidden="true"
-      />
-      <div className="absolute inset-0 bg-gradient-to-br from-[#142F63]/85 via-[#142F63]/65 to-slate-900/70" aria-hidden="true" />
-
-      <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-12 sm:px-6">
-        <div className="w-full max-w-md">
-          <div className="mb-6 text-center text-white">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img alt="RKIVE logo" src="/logo.png" className="mx-auto h-16 w-auto drop-shadow-sm" />
-            <p className="mt-4 text-xs font-bold uppercase tracking-[0.22em] text-amber-300">Account Recovery</p>
-            <h1 className="mt-2 text-2xl font-extrabold tracking-tight">Reset your password</h1>
-            <p className="mt-2 text-sm text-blue-100/90">Enter your email and we&apos;ll send a reset link.</p>
-          </div>
-
-          <div className="rounded-3xl border border-white/20 bg-white/95 p-6 shadow-2xl shadow-slate-900/20 backdrop-blur sm:p-8">
-            <form onSubmit={onSubmit} className="space-y-4">
-              <div>
-                <label htmlFor="email" className="mb-1.5 block text-sm font-semibold text-slate-700">Email address</label>
-                <div className="relative">
-                  <FiMail className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
-                  <input
-                    id="email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="name@university.edu"
-                    value={email}
-                    onChange={onChange}
-                    className="block w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#142F63] focus:ring-2 focus:ring-[#142F63]/15"
-                    required
-                  />
-                </div>
-              </div>
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#142F63] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#1D407B] disabled:opacity-60"
-              >
-                {isLoading ? <Spinner sm className="text-white" /> : 'Send reset link'}
-              </button>
-            </form>
-            <div className="mt-6 text-center">
-              <Link href="/auth/login" className="inline-flex items-center gap-2 text-sm font-semibold text-[#142F63] hover:underline">
-                <FiArrowLeft size={15} /> Back to sign in
-              </Link>
-            </div>
-          </div>
+    <AuthLayout>
+      {done ? (
+        <div role="status">
+          <AuthHeading title={link ? 'Password updated' : 'Check your email'}>
+            {link ? 'Sign in with your new password to continue.' :
+              'If an account or registration matches your email, you’ll receive a reset link. Check your spam folder if it doesn’t arrive.'}
+          </AuthHeading>
         </div>
-      </main>
-      <div className="relative z-10"><Footer /></div>
-    </div>
+      ) : <>
+        <AuthHeading title={link ? 'Set a new password' : 'Forgot your password?'}>
+          {link ? 'Choose a password you haven’t used before.' :
+            'Enter the email you used to register. We’ll send you a link to reset your password.'}
+        </AuthHeading>
+        <AuthAlert message={error} />
+        <form method="post" className="auth-stack" onSubmit={onSubmit}>
+          {link ? <PasswordPair /> :
+            <Field name="email" type="email" label="Email address" autoComplete="email" placeholder="name@university.edu" required />}
+          <button className="auth-button" disabled={busy} aria-busy={busy}>
+            {link ? (busy ? 'Updating…' : 'Update password') : (busy ? 'Sending…' : 'Send reset link')}
+          </button>
+          {link && error && <Link className="auth-link text-center" href="/password-reset">Request a new link</Link>}
+        </form>
+      </>}
+      <BackToLogin />
+    </AuthLayout>
   );
 }

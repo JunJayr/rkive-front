@@ -1,132 +1,75 @@
-import { useState, ChangeEvent, FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAppDispatch } from '@/redux/hooks';
-import {
-  useLoginMutation,
-  useGetUserRoleMutation,
-  normalizeAccountType,
-} from '@/redux/features/authApiSlice';
-import { setAuthLogin } from '@/redux/features/authSlice';
-import { apiSlice } from '@/redux/services/apiSlice';
-import { toast } from 'react-toastify';
+import { normalizeAccountType, useGetUserRoleMutation } from '@/redux/features/authApiSlice';
+import { logout, setAuthLogin } from '@/redux/features/authSlice';
+import { authMessage, authRequest } from '@/components/common/auth/request';
+
+const dashboards = {
+  student: '/user', admin: '/admin', dean: '/dean', department_head: '/department-head', panel: '/panel',
+};
+
+export function useServerRole() {
+  const [getRole] = useGetUserRoleMutation();
+  const dispatch = useAppDispatch();
+  return useCallback(async () => {
+    const role = await getRole({}).unwrap();
+    if (!role.is_active) throw new Error('Inactive session');
+    const accountType = normalizeAccountType(role.role || role.account_type);
+    const admin = accountType === 'admin';
+    const head = accountType === 'department_head';
+    const panel = accountType === 'panel';
+    dispatch(setAuthLogin({
+      accountType, isActive: true, isStaff: admin, isSuperuser: admin,
+      isDean: accountType === 'dean', isHeadDept: head, isDepartmentHead: head,
+      isFaculty: panel, isPanel: panel, isStudent: accountType === 'student',
+      department: role.department || '', programScope: role.program_scope || [],
+      canCreateAccounts: Boolean(role.can_create_accounts),
+      canManageAccounts: Boolean(role.can_manage_accounts),
+      canImportAccounts: Boolean(role.can_import_accounts),
+      canAssignPanels: Boolean(role.can_assign_panels),
+      canManageSettings: Boolean(role.can_manage_settings),
+    }));
+    return dashboards[accountType];
+  }, [dispatch, getRole]);
+}
 
 export default function useLogin() {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const [login, { isLoading }] = useLoginMutation();
-  const [getUserRole] = useGetUserRoleMutation();
+  const loadRole = useServerRole();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (sessionStorage.getItem('rkive-expired')) {
+      sessionStorage.removeItem('rkive-expired');
+      setError('Your session has expired. Sign in again to continue.');
+    }
+  }, []);
 
-  const [formData, setFormData] = useState({
-    email: '',
-    password: '',
-  });
-
-  const { email, password } = formData;
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
-  const [submitError, setSubmitError] = useState<string | null>(null);
-
-  const onChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = event.target;
-    setFormData({ ...formData, [name]: value });
-    setSubmitError(null);
-  };
-
-  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setErrors({});
-    setSubmitError(null);
-
+    if (busy) return;
+    const form = new FormData(event.currentTarget);
+    setError('');
+    setBusy(true);
+    dispatch(logout());
     try {
-      await login({ email, password }).unwrap();
-      const roleResponse = await getUserRole({}).unwrap();
-
-      const accountType = normalizeAccountType(
-        roleResponse.role || roleResponse.account_type
-      );
-      // Exactly five roles. Canonical accountType wins; legacy flags are
-      // fallbacks only, and a canonical Admin is never treated as Dean or
-      // Department Head from stale flags.
-      const isDepartmentHead = accountType === 'department_head'
-        || (accountType !== 'admin' && Boolean(roleResponse.is_department_head));
-      const isAdmin = accountType === 'admin'
-        || Boolean(roleResponse.is_admin ?? roleResponse.is_research_admin)
-        || Boolean(roleResponse.is_superuser);
-      const isPanel = accountType === 'panel'
-        || Boolean(roleResponse.is_panel ?? roleResponse.is_faculty);
-      const isDean = accountType === 'dean'
-        || (accountType !== 'admin' && Boolean(roleResponse.is_dean));
-
-      // Identity just changed: drop any cached queries from a previous
-      // account in this SPA session (e.g. switching accounts without
-      // logging out first) so the new workspace refetches its own data.
-      // The role result above came from a mutation and is unaffected.
-      dispatch(apiSlice.util.resetApiState());
-
-      dispatch(setAuthLogin({
-        isActive: roleResponse.is_active,
-        isStaff: isAdmin,
-        isSuperuser: isAdmin,
-        isDean,
-        isHeadDept: isDepartmentHead,
-        isDepartmentHead,
-        isFaculty: isPanel,
-        isPanel,
-        isStudent: accountType === 'student',
-        accountType,
-        department: roleResponse.department || '',
-        programScope: roleResponse.program_scope || [],
-        canCreateAccounts: Boolean(roleResponse.can_create_accounts),
-        canManageAccounts: Boolean(roleResponse.can_manage_accounts),
-        canImportAccounts: Boolean(roleResponse.can_import_accounts),
-        canAssignPanels: Boolean(roleResponse.can_assign_panels),
-        canManageSettings: Boolean(roleResponse.can_manage_settings),
-      }));
-
-      toast.success('Logged in');
-
-      if (!roleResponse.is_active) {
-        toast.error('Your account is not active.');
+      const result = await authRequest<{ registration?: boolean }>('jwt/create/', {
+        email: String(form.get('email')).trim(), password: form.get('password'),
+      });
+      if (result.registration) {
+        localStorage.setItem('rkive-status-start', String(Date.now()));
+        router.replace('/auth/register/status');
         return;
       }
-
-      if (accountType === 'admin' || isAdmin) {
-        router.push('/admin');
-      } else if (isDean) {
-        router.push('/dean');
-      } else if (isDepartmentHead) {
-        router.push('/department-head');
-      } else if (isPanel) {
-        router.push('/panel');
-      } else {
-        router.push('/user');
-      }
-    } catch (error: any) {
-      const messages: string[] = [];
-      if (error.data) {
-        Object.keys(error.data).forEach((field) => {
-          const value = error.data[field];
-          if (Array.isArray(value)) {
-            value.forEach((message) => messages.push(`${message}`));
-          } else {
-            messages.push(`${value}`);
-          }
-        });
-      }
-      const message = messages.length
-        ? messages.join(' ')
-        : 'Failed to log in. Please try again later.';
-      setSubmitError(message);
-      toast.error(message);
+      const dashboard = await loadRole();
+      localStorage.setItem('authState', String(Date.now()));
+      router.replace(dashboard);
+    } catch (err) {
+      setError(authMessage(err));
+      setBusy(false);
     }
-  };
-
-  return {
-    email,
-    password,
-    isLoading,
-    errors,
-    submitError,
-    onChange,
-    onSubmit,
-  };
+  }
+  return { error, busy, onSubmit };
 }

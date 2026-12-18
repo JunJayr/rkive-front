@@ -79,54 +79,6 @@ const authSlice = createSlice({
   initialState,
 
   reducers: {
-    restoreAuth: (
-      state,
-      action: PayloadAction<Partial<AuthState>>
-    ) => {
-      const saved = action.payload;
-
-      state.isAuthenticated = saved.isAuthenticated === true;
-      state.isSuperuser = saved.isSuperuser === true;
-      state.isStaff = saved.isStaff === true;
-      state.isActive = saved.isActive === true;
-      state.isDean = saved.isDean === true || saved.accountType === 'dean';
-      state.isHeadDept = saved.isHeadDept === true || saved.isDepartmentHead === true;
-      state.isDepartmentHead = saved.isDepartmentHead === true || state.isHeadDept;
-      state.isFaculty = saved.isFaculty === true || saved.accountType === 'panel';
-      state.isPanel = saved.isPanel === true || state.isFaculty;
-      state.isStudent = saved.isStudent === true;
-      state.accountType = saved.accountType || (state.isDepartmentHead ? 'department_head' : state.accountType);
-      // Heal sessions persisted before the accountType normalization fix:
-      // panel accounts were stored with the default 'student' accountType
-      // alongside isPanel/isFaculty flags. 'student' is the fallback role,
-      // so explicit academic/admin flags win over a stored 'student'.
-      const savedType = (saved.accountType || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-      if (savedType === 'faculty' || savedType === 'panelist' || savedType === 'adviser' || savedType === 'panel_adviser') {
-        state.accountType = 'panel';
-      }
-      if (state.accountType === 'student') {
-        if (state.isDepartmentHead) state.accountType = 'department_head';
-        else if (state.isDean) state.accountType = 'dean';
-        else if (state.isPanel) state.accountType = 'panel';
-        else if (state.isStaff || state.isSuperuser) state.accountType = 'admin';
-      }
-      if (state.accountType !== 'student') state.isStudent = false;
-      state.department = saved.department || '';
-      state.programScope = saved.programScope || [];
-      state.canCreateAccounts = saved.canCreateAccounts === true;
-      state.canManageAccounts = saved.canManageAccounts === true;
-      state.canImportAccounts = saved.canImportAccounts === true;
-      state.canAssignPanels = saved.canAssignPanels === true;
-      state.canManageSettings = saved.canManageSettings === true;
-
-      state.isLoading = false;
-    },
-
-    setAuth: (state) => {
-      state.isAuthenticated = true;
-      state.isLoading = false;
-    },
-
     setAuthLogin: (
       state,
       action: PayloadAction<LoginRoles>
@@ -153,27 +105,7 @@ const authSlice = createSlice({
       state.canManageSettings = action.payload.canManageSettings;
     },
 
-    logout: (state) => {
-      state.isAuthenticated = false;
-      state.isLoading = false;
-      state.isSuperuser = false;
-      state.isStaff = false;
-      state.isActive = false;
-      state.isDean = false;
-      state.isHeadDept = false;
-      state.isDepartmentHead = false;
-      state.isFaculty = false;
-      state.isPanel = false;
-      state.isStudent = false;
-      state.accountType = 'student';
-      state.department = '';
-      state.programScope = [];
-      state.canCreateAccounts = false;
-      state.canManageAccounts = false;
-      state.canImportAccounts = false;
-      state.canAssignPanels = false;
-      state.canManageSettings = false;
-    },
+    logout: () => ({ ...initialState, isLoading: false }),
 
     finishInitialLoad: (state) => {
       state.isLoading = false;
@@ -182,8 +114,6 @@ const authSlice = createSlice({
 });
 
 export const {
-  restoreAuth,
-  setAuth,
   setAuthLogin,
   logout,
   finishInitialLoad,

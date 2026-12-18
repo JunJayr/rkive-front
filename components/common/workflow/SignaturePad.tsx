@@ -5,6 +5,7 @@ import { FiTrash2 } from 'react-icons/fi';
 
 interface SignaturePadProps {
   disabled?: boolean;
+  hint?: string;
   /** Called with a PNG file after each stroke completes, or null when cleared. */
   onChange?: (file: File | null) => void;
 }
@@ -17,7 +18,7 @@ const PAD_HEIGHT = 180;
  * component). Emits a PNG `File` on stroke completion for the centralized
  * profile-signature upload; callers may also offer a file-upload alternative.
  */
-export default function SignaturePad({ disabled, onChange }: SignaturePadProps) {
+export default function SignaturePad({ disabled, onChange, hint }: SignaturePadProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
@@ -114,7 +115,7 @@ export default function SignaturePad({ disabled, onChange }: SignaturePadProps) 
         ) : null}
       </div>
       <div className="mt-2 flex items-center justify-between gap-3">
-        <p className="text-xs text-mutedSlate">Sign with mouse, finger, or stylus. Saving replaces your profile signature for future approvals only.</p>
+        <p className="text-xs text-mutedSlate">{hint ?? 'Sign with mouse, finger, or stylus. Saving replaces your profile signature for future approvals only.'}</p>
         <button
           type="button"
           onClick={clear}
