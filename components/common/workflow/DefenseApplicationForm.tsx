@@ -118,7 +118,7 @@ function errorText(error: unknown): string {
 
 export default function DefenseApplicationForm({ stage }: { stage: DefenseStage }) {
   const { data: profile } = useGetUserProfileQuery();
-  const { leadResearcher: registeredLead, department: registeredDepartment, proponents: registeredProponents } = useRegisteredStudentInfo();
+  const { leadResearcher: registeredLead, department: registeredDepartment, proponents: registeredProponents, isLoading: registrationLoading } = useRegisteredStudentInfo();
   const { data: workflowStatus, isLoading: statusLoading } = useGetWorkflowStatusQuery();
   const { data: applications, isLoading: appsLoading, refetch: refetchApplications } = useGetApplicationsQuery({ stage });
 
@@ -162,10 +162,8 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
   const departmentOptions = useDepartmentOptions(form.department);
   const [proponents, setProponents] = useState<ProponentRow[]>(() => [
     { id: 1, name: '', email: '' },
-    { id: 2, name: '', email: '' },
-    { id: 3, name: '', email: '' },
   ]);
-  const nextProponentId = useRef(4);
+  const nextProponentId = useRef(2);
   const loadedRef = useRef('');
   const seededRegistrationRef = useRef(false);
   const seededProponentsRef = useRef(false);
@@ -203,17 +201,14 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       const record = raw as { name?: string; email?: string };
       return { id: nextProponentId.current++, name: record.name || '', email: record.email || '' };
     });
-    setProponents(saved.length >= 3 ? saved : [
-      ...saved,
-      ...Array.from({ length: 3 - saved.length }, () => ({ id: nextProponentId.current++, name: '', email: '' })),
-    ]);
+    setProponents(saved.length ? saved : [{ id: nextProponentId.current++, name: '', email: '' }]);
   }, [application]);
 
   // Prefill from the student's approved academic registration for NEW
   // applications only. Never overwrite values loaded from an existing
   // application, and never write these edits back to registration records.
   useEffect(() => {
-    if (application || applicationId || seededRegistrationRef.current) return;
+    if (registrationLoading || application || applicationId || seededRegistrationRef.current) return;
     if (!registeredLead && !registeredDepartment) return;
     seededRegistrationRef.current = true;
     setForm((prev) => ({
@@ -221,7 +216,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       department: prev.department || registeredDepartment || '',
       lead_researcher: prev.lead_researcher || registeredLead || '',
     }));
-  }, [application, applicationId, registeredLead, registeredDepartment]);
+  }, [registrationLoading, application, applicationId, registeredLead, registeredDepartment]);
 
   useEffect(() => {
     if (application || applicationId || seededProponentsRef.current) return;
@@ -238,13 +233,8 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
         name: item.name || '',
         email: item.email || '',
       }));
-      nextProponentId.current = Math.max(seeded.length + 1, 4);
-      return seeded.length >= 3
-        ? seeded
-        : [
-            ...seeded,
-            ...Array.from({ length: 3 - seeded.length }, () => ({ id: nextProponentId.current++, name: '', email: '' })),
-          ];
+      nextProponentId.current = seeded.length + 1;
+      return seeded;
     });
   }, [application, applicationId, registeredProponents]);
 
@@ -266,7 +256,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
   };
 
   const removeProponent = (id: number) => {
-    setProponents((prev) => (prev.length <= 3 ? prev : prev.filter((row) => row.id !== id)));
+    setProponents((prev) => (prev.length <= 1 ? prev : prev.filter((row) => row.id !== id)));
   };
 
   const applicantProponents: Proponent[] = proponents
@@ -388,7 +378,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       && form.datetime_defense
       && form.place_defense.trim()
       && form.documenter.trim()
-      && applicantProponents.length >= 3
+      && applicantProponents.length >= 1
   );
   const signedFormReady = Boolean(application?.signed_form_ready);
   const confirmations = application?.panel_confirmations;
@@ -663,7 +653,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                             <FiPlus size={13} aria-hidden /> Add proponent
                           </button>
                         </div>
-                        <p className="mb-3 text-xs text-mutedSlate">Three rows are provided by default. Add more when your research group has additional proponents.</p>
+                        <p className="mb-3 text-xs text-mutedSlate">List yourself for solo research or include all members of your research group.</p>
                         <div className="grid grid-cols-1 gap-3">
                           {proponents.map((row, index) => (
                             <div key={row.id} className="flex items-start gap-3 rounded-xl border border-brandBorder bg-brandSurface/60 p-3">
@@ -674,7 +664,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                                 <label htmlFor={`proponent-email-${row.id}`} className="rk-label mt-2">Email (optional)</label>
                                 <input id={`proponent-email-${row.id}`} value={row.email} onChange={(e) => changeProponent(row.id, 'email', e.target.value)} disabled={!editable || busy} className={inputClass} placeholder="name@example.com" />
                               </div>
-                              {proponents.length > 3 && (
+                              {proponents.length > 1 && (
                                 <button type="button" onClick={() => removeProponent(row.id)} aria-label={`Remove proponent ${index + 1}`} className="rounded-lg p-2 text-danger hover:bg-danger/10" disabled={!editable || busy}>
                                   <FiTrash2 size={16} />
                                 </button>

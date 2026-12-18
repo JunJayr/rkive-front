@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Archive, ChevronDown, UserCheck, Users } from 'lucide-react';
+import { Archive, ChevronDown, Trash2, UserCheck, Users } from 'lucide-react';
 import type { PendingRegistrationRecord, RegistrationDecision, StudentRegistration } from '@/redux/features/authApiSlice';
 import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import DecisionButtons from './DecisionButtons';
@@ -39,7 +39,9 @@ function decisionKey(row: Registration) {
     ? `${row.pending_id}:${row.attempts}:${row.reviewed_at ?? row.submitted_at}` : null;
 }
 
-function RegistrationRow({ row, busy, decide }: { row: Registration } & Pick<Props, 'busy' | 'decide'>) {
+function RegistrationRow({ row, busy, decide, selected, toggle }: {
+  row: Registration; selected: boolean; toggle?: () => void;
+} & Pick<Props, 'busy' | 'decide'>) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
@@ -67,6 +69,9 @@ function RegistrationRow({ row, busy, decide }: { row: Registration } & Pick<Pro
     <li className="[overflow-wrap:anywhere]">
       <div className={`${columns} flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 text-xs text-slate-600 sm:px-6`}>
         <div className="flex w-full min-w-0 items-center gap-3">
+          {toggle && <input type="checkbox" checked={selected} onChange={toggle}
+            aria-label={`Select ${name}, ${formatDateTime(row.submitted_at)}`}
+            className="h-4 w-4 shrink-0 cursor-pointer accent-brandNavy" />}
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brandNavy-50 font-bold uppercase text-brandNavy" aria-hidden>
             {name.split(/\s+/).slice(0, 2).map(part => part[0]).join('')}
           </span>
@@ -131,18 +136,21 @@ export default function RegistrationInbox({ registrations, loading, failed, retr
   const adviser = registrations.find(row => 'pending_id' in row)?.adviser_id;
   const storageKey = adviser ? `rkive:review-queue:${adviser}` : '';
   const [cleared, setCleared] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
 
   useEffect(() => {
     const load = () => {
       try {
         const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
         setCleared(Array.isArray(saved) ? saved : []);
+        setSelected([]);
       } catch { setCleared([]); }
     };
     if (!storageKey) return;
     load();
-    window.addEventListener('storage', load);
-    return () => window.removeEventListener('storage', load);
+    const sync = (event: StorageEvent) => { if (!event.key || event.key === storageKey) load(); };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
   }, [storageKey]);
 
   const pending = registrations.filter(row => row.status === 'submitted');
@@ -150,19 +158,29 @@ export default function RegistrationInbox({ registrations, loading, failed, retr
   const archived: Registration[] = [];
   for (const row of registrations) {
     const key = decisionKey(row);
-    if (key) (cleared.includes(key) ? archived : reviewed).push(row);
+    if (key && !cleared.includes(`removed:${key}`)) (cleared.includes(key) ? archived : reviewed).push(row);
   }
   const groups = { Queue: [...pending, ...reviewed], Pending: pending, Reviewed: reviewed, Cleared: archived };
   const rows = groups[filter];
-  const clear = () => {
-    const keys = [...archived, ...reviewed].map(decisionKey).filter((key): key is string => !!key);
+  const saveQueue = (keys: string[], text: string, tab: Filter) => {
     try {
       localStorage.setItem(storageKey, JSON.stringify(keys));
       setCleared(keys);
+      setSelected([]);
       setStorageError(false);
-      setFilter('Queue');
-      setMessage('Reviewed registrations moved to Cleared in this browser. Academic records are unchanged.');
+      setFilter(tab);
+      setMessage(text);
     } catch { setStorageError(true); }
+  };
+  const clear = () => {
+    const keys = reviewed.map(decisionKey).filter((key): key is string => !!key);
+    saveQueue([...cleared, ...keys], 'Reviewed registrations moved to Cleared in this browser. Academic records are unchanged.', 'Queue');
+  };
+  const chosen = archived.map(decisionKey).filter((key): key is string => !!key && selected.includes(key));
+  const remove = () => {
+    if (!chosen.length || !window.confirm(`Delete ${chosen.length} selected ${chosen.length === 1 ? 'entry' : 'entries'} from this browser’s review queue? Student accounts, groups and academic records will stay unchanged.`)) return;
+    saveQueue(cleared.map(key => chosen.includes(key) ? `removed:${key}` : key),
+      'Selected entries removed from this browser’s review queue.', 'Cleared');
   };
   const review: Props['decide'] = async (row, decision, reason) => {
     await decide(row, decision, reason);
@@ -173,26 +191,36 @@ export default function RegistrationInbox({ registrations, loading, failed, retr
     <Panel title={<span className="flex items-center gap-2"><UserCheck size={18} aria-hidden /> Student registrations</span>}
       ariaLabel="Student registrations" padded={false}
       description="Open a registration to check the research group and review its details."
-      actions={allowClear && <button type="button" className="rk-btn-secondary rk-btn-sm" disabled={!reviewed.length || busy || failed || filter === 'Cleared' || filter === 'Pending'}
-        onClick={clear}><Archive size={15} aria-hidden /> Clear reviewed{reviewed.length > 0 && ` (${reviewed.length})`}</button>}>
+      actions={allowClear && (filter === 'Cleared' ?
+        <button type="button" className="rk-btn-danger-outline rk-btn-sm" disabled={!chosen.length || busy || failed} onClick={remove}>
+          <Trash2 size={15} aria-hidden /> Delete selected ({chosen.length})
+        </button> :
+        <button type="button" className="rk-btn-secondary rk-btn-sm" disabled={!reviewed.length || busy || failed || filter === 'Pending'}
+          onClick={clear}><Archive size={15} aria-hidden /> Clear reviewed{reviewed.length > 0 && ` (${reviewed.length})`}</button>)}>
       {allowClear && <div className="grid grid-cols-2 gap-x-4 border-b border-brandBorder px-5 sm:flex sm:gap-x-5 sm:px-6" role="group" aria-label="Filter registrations">
         {(['Queue', 'Pending', 'Reviewed', 'Cleared'] as const).map(tab => (
           <button key={tab} type="button" aria-pressed={tab === filter}
-            onClick={() => { setFilter(tab); setMessage(''); }}
+            onClick={() => { setFilter(tab); setSelected([]); setMessage(''); }}
             className={`flex min-h-11 items-center justify-between gap-1 border-b-2 py-2 text-xs font-bold sm:gap-2 ${tab === filter ? 'border-brandGold text-brandNavy' : 'border-transparent text-slate-600 hover:text-brandNavy'}`}>
             {tab}<span className={`rounded-full px-2 py-0.5 ${tab === filter ? 'bg-brandNavy text-white' : 'bg-brandSurface'}`}>{groups[tab].length}</span>
           </button>
         ))}
       </div>}
       {failed && <div className="p-4"><Notice title="Some registrations could not be loaded" tone="error" onRetry={retry} /></div>}
-      {storageError && <div className="p-4"><Notice title="Allow browser storage to clear reviewed registrations." tone="error" /></div>}
+      {storageError && <div className="p-4"><Notice title="Allow browser storage to update your review queue." tone="error" /></div>}
       {message && <p role="status" className="bg-success/10 px-5 py-3 text-xs font-semibold text-[#0c5c3f] sm:px-6">{message}</p>}
       {loading ? <div className="p-5"><ActionSpinner label="Loading registrations" /></div> : rows.length ? <>
         <div aria-hidden className={`${columns} hidden border-b border-brandBorder bg-brandSurface px-6 py-3 text-[11px] font-bold uppercase tracking-wide text-slate-600`}>
           <span>Student</span><span>Department</span><span>Submitted</span><span>Status</span><span className="text-right">Action</span>
         </div>
         <ul className="divide-y divide-brandBorder">
-          {rows.map(row => <RegistrationRow key={`${rowId(row)}:${row.attempts}:${row.status}`} row={row} busy={busy} decide={review} />)}
+          {rows.map(row => {
+            const key = decisionKey(row);
+            return <RegistrationRow key={`${rowId(row)}:${row.attempts}:${row.status}`} row={row} busy={busy} decide={review}
+              selected={!!key && selected.includes(key)}
+              toggle={filter === 'Cleared' && key ? () => setSelected(prev =>
+                prev.includes(key) ? prev.filter(item => item !== key) : [...prev, key]) : undefined} />;
+          })}
         </ul>
       </> : !failed && <div className="p-4">
         <EmptyState title={filter === 'Queue' ? 'Your registration queue is empty' : `No ${filter.toLowerCase()} registrations`}

@@ -123,8 +123,6 @@ export default function usePanelGeneration() {
   const [fields, setFields] = useState<NominationFields>(emptyFields);
   const [proponents, setProponents] = useState<ProponentRow[]>(() => [
     { id: 1, name: '', email: '' },
-    { id: 2, name: '', email: '' },
-    { id: 3, name: '', email: '' },
   ]);
   const [roster, setRoster] = useState<RosterRow[]>(() =>
     FIXED_ROLES.map((item, index) => ({ id: index + 1, role: item.role, faculty_id: '' }))
@@ -132,7 +130,8 @@ export default function usePanelGeneration() {
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const nextProponentId = useRef(4);
+  const nextProponentId = useRef(2);
+  const adviserEdited = useRef(false);
   const nextRosterId = useRef(FIXED_ROLES.length + 1);
   const loadedMarker = useRef('');
   const seededProfile = useRef(false);
@@ -172,15 +171,8 @@ export default function usePanelGeneration() {
       name: typeof item === 'string' ? item : item?.name || '',
       email: typeof item === 'string' ? '' : item?.email || '',
     }));
-    nextProponentId.current = Math.max(savedProponents.length + 1, 4);
-    setProponents([
-      ...savedProponents,
-      ...Array.from({ length: Math.max(0, 3 - savedProponents.length) }, () => ({
-        id: nextProponentId.current++,
-        name: '',
-        email: '',
-      })),
-    ]);
+    nextProponentId.current = Math.max(savedProponents.length + 1, 2);
+    setProponents(savedProponents.length ? savedProponents : [{ id: 1, name: '', email: '' }]);
 
     const savedRoster: RosterRow[] = (nomination.faculty_roster || []).map((item, index) => ({
       id: index + 1,
@@ -192,7 +184,7 @@ export default function usePanelGeneration() {
   }, [nomination]);
 
   useEffect(() => {
-    if (nomination) return;
+    if (nomination || registrationLoading) return;
     const hasAnySource = Boolean(registeredDepartment || leadResearcher);
     if (!hasAnySource || seededProfile.current) return;
     seededProfile.current = true;
@@ -201,7 +193,7 @@ export default function usePanelGeneration() {
       department: previous.department || registeredDepartment || '',
       lead_researcher: previous.lead_researcher || leadResearcher || '',
     }));
-  }, [nomination, registeredDepartment, leadResearcher]);
+  }, [nomination, registrationLoading, registeredDepartment, leadResearcher]);
 
   useEffect(() => {
     if (nomination || seededProponentsRef.current) return;
@@ -218,16 +210,8 @@ export default function usePanelGeneration() {
         name: item.name || '',
         email: item.email || '',
       }));
-      nextProponentId.current = Math.max(seeded.length + 1, 4);
-      const minRows = 3;
-      return [
-        ...seeded,
-        ...Array.from({ length: Math.max(0, minRows - seeded.length) }, () => ({
-          id: nextProponentId.current++,
-          name: '',
-          email: '',
-        })),
-      ];
+      nextProponentId.current = seeded.length + 1;
+      return seeded;
     });
   }, [nomination, registeredProponents]);
 
@@ -249,6 +233,18 @@ export default function usePanelGeneration() {
   // handleSubmit records a new revision attempt before resubmitting.
   const editable = !locked;
 
+  const registeredAdviser = studentRegistration?.adviser_id;
+  useEffect(() => {
+    if (!registrationApproved || !registeredAdviser || !editable || adviserEdited.current) return;
+    const id = String(registeredAdviser);
+    // A saved nomination takes precedence. Never put one faculty member
+    // in two roles, or undo a student's explicit change or removal.
+    setRoster(rows => {
+      if (rows.some(row => row.faculty_id === id || (row.role === 'adviser' && row.faculty_id))) return rows;
+      return rows.map(row => row.role === 'adviser' ? { ...row, faculty_id: id } : row);
+    });
+  }, [registeredAdviser, registrationApproved, editable, nomination]);
+
   const cleanedProponents: Proponent[] = proponents
     .map((row) => ({ name: row.name.trim(), email: row.email.trim() }))
     .filter((row) => row.name);
@@ -265,7 +261,7 @@ export default function usePanelGeneration() {
     }
     if (!fields.research_title.trim()) reasons.push('Research title is required.');
     if (!fields.lead_researcher.trim()) reasons.push('Lead researcher is required.');
-    if (cleanedProponents.length < 3) reasons.push('At least three research proponents are required.');
+    if (!cleanedProponents.length) reasons.push('Enter at least one research proponent.');
     const byRole = new Map(roster.map((row) => [row.role, row.faculty_id]));
     for (const item of FIXED_ROLES) {
       if (!byRole.get(item.role)) reasons.push(`${item.label} is required.`);
@@ -276,7 +272,7 @@ export default function usePanelGeneration() {
         .map((row) => row.faculty_id)
     );
     if (panelIds.size < 3) {
-      reasons.push(`At least three distinct nominated faculty members are required (currently ${panelIds.size}).`);
+      reasons.push(`Select three different panelists, including the chair (${panelIds.size} selected).`);
     }
     return reasons;
   }, [cleanedProponents.length, fields.lead_researcher, fields.research_title, roster, registrationApproved, registrationGate.message]);
@@ -327,10 +323,11 @@ export default function usePanelGeneration() {
   };
 
   const removeProponent = (id: number) => {
-    setProponents((previous) => (previous.length <= 3 ? previous : previous.filter((row) => row.id !== id)));
+    setProponents((previous) => (previous.length <= 1 ? previous : previous.filter((row) => row.id !== id)));
   };
 
   const changeFaculty = (id: number, facultyId: string) => {
+    if (roster.some(row => row.id === id && row.role === 'adviser')) adviserEdited.current = true;
     setRoster((previous) => previous.map((row) => (row.id === id ? { ...row, faculty_id: facultyId } : row)));
   };
 

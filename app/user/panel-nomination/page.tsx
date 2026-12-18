@@ -328,14 +328,9 @@ export default function PanelNominationPage() {
                         <FiUsers size={20} className="text-brandNavy" />
                         <h3 className="font-sans text-lg font-bold text-ink">Research Proponents</h3>
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <p className="text-sm leading-6 text-mutedSlate">
-                          Three proponents are required. Add more when your group has additional members.
-                        </p>
-                        <button type="button" onClick={addProponent} disabled={!editable || busy} className="rk-btn-secondary rk-btn-sm disabled:opacity-50">
-                          <FiPlus size={14} /> Add Proponent
-                        </button>
-                      </div>
+                      <p className="text-sm leading-6 text-mutedSlate">
+                        Working solo? List only yourself. For group research, add each member below.
+                      </p>
                       <div className="grid grid-cols-1 gap-3">
                         {proponents.map((row, index) => (
                           <div key={row.id} className="flex items-start gap-4 rounded-xl border border-brandBorder bg-brandSurface/70 p-3">
@@ -352,7 +347,7 @@ export default function PanelNominationPage() {
                                 <input id={`proponent-email-${row.id}`} value={row.email} onChange={(event) => changeProponent(row.id, 'email', event.target.value)} disabled={!editable || busy} placeholder="name@example.com" className={inputClass} />
                               </div>
                             </div>
-                            {proponents.length > 3 && editable && (
+                            {proponents.length > 1 && editable && (
                               <button type="button" onClick={() => removeProponent(row.id)} aria-label={`Remove proponent ${index + 1}`} className="rounded-lg p-2 text-danger hover:bg-danger/10" disabled={busy}>
                                 <FiTrash2 size={16} />
                               </button>
@@ -360,6 +355,9 @@ export default function PanelNominationPage() {
                           </div>
                         ))}
                       </div>
+                      {editable && <button type="button" onClick={addProponent} disabled={busy} className="rk-btn-secondary rk-btn-sm">
+                        <FiPlus size={14} aria-hidden /> Add Proponent
+                      </button>}
                     </section>
 
                     <section className="space-y-5">
@@ -367,15 +365,10 @@ export default function PanelNominationPage() {
                         <FiUser size={20} className="text-brandNavy" />
                         <h3 className="font-sans text-lg font-bold text-ink">Nominated Panel / Adviser Members</h3>
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <p className="text-sm leading-6 text-mutedSlate">
-                          Adviser, Panel Chair, and Panel Member 1 are required. At least three distinct
-                          non-adviser panel members must be nominated.
-                        </p>
-                        <button type="button" onClick={addPanelMember} disabled={!editable || busy} className="rk-btn-secondary rk-btn-sm disabled:opacity-50">
-                          <FiPlus size={14} /> Add Panel Member
-                        </button>
-                      </div>
+                      <p className="text-sm leading-6 text-mutedSlate">
+                        Choose a research adviser, a panel chair, and at least two other panel members.
+                        {editable && ' You can change the adviser for this nomination without changing your registration.'}
+                      </p>
                       <div className="grid grid-cols-1 gap-4">
                         {roster.map((row, index) => {
                           const fixed = FIXED_ROLE_KEYS.includes(row.role);
@@ -397,7 +390,7 @@ export default function PanelNominationPage() {
                                 department={fields.department}
                                 disabled={!editable || busy}
                                 disabledIds={roster.filter((other) => other.id !== row.id && other.faculty_id).map((other) => other.faculty_id)}
-                                placeholder="Select Panel / Adviser Member"
+                                placeholder={`Select ${roleLabel(row.role)}`}
                               />
                               {!fixed && editable && (
                                 <button type="button" onClick={() => removePanelMember(row.id)} aria-label={`Remove ${roleLabel(row.role)}`} className="justify-self-end rounded-lg p-2 text-danger hover:bg-danger/10" disabled={busy}>
@@ -408,6 +401,9 @@ export default function PanelNominationPage() {
                           );
                         })}
                       </div>
+                      {editable && <button type="button" onClick={addPanelMember} disabled={busy} className="rk-btn-secondary rk-btn-sm">
+                        <FiPlus size={14} aria-hidden /> Add Panel Member
+                      </button>}
                     </section>
 
                     {!!blockers.length && editable && (
