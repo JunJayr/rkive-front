@@ -1,0 +1,24 @@
+.drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: min(640px, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  box-shadow: -12px 0 48px rgb(10 28 55 / 16%);
+}
+.drawer::backdrop { background: rgb(9 23 46 / 42%); }
+@media (max-width: 767px) { .drawer { width: 100vw; } }
+@media (prefers-reduced-motion: no-preference) {
+  .drawer[open] { animation: enter 220ms ease-out; }
+  .drawer[open]::backdrop { animation: fade 200ms ease-out; }
+  .drawer[data-closing="true"] { animation: leave 160ms ease-in forwards; }
+  .drawer[data-closing="true"]::backdrop { animation: fadeOut 160ms ease-in forwards; }
+}
+@keyframes enter { from { transform: translateX(100%); } }
+@keyframes leave { to { transform: translateX(100%); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes fadeOut { to { opacity: 0; } }

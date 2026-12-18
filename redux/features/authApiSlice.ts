@@ -129,6 +129,7 @@ export interface PanelNominationInput {
 }
 
 export interface PanelNomination {
+  review_token?: string;
   student_email?: string;
   my_reviews?: PersonalReview[];
   my_approval?: boolean | null;
@@ -447,6 +448,8 @@ export interface StageGate {
 }
 
 export interface WorkflowApplication {
+  adviser_name?: string;
+  review_token?: string;
   student_email?: string;
   my_reviews?: PersonalReview[];
   application_id: number;
@@ -570,6 +573,7 @@ export interface PanelRegistrationEligibility {
 }
 
 export interface PanelInvitation extends PanelAssignment {
+  review_token?: string;
   previous_attempt?: boolean;
   nomination_status?: NominationStatus | null;
   nomination_id?: number | null;
@@ -653,6 +657,7 @@ export interface StudentProponentRecord {
 
 /** GET/POST /registration/student/ — serialize_student_registration(). */
 export interface StudentRegistration {
+  review_token?: string;
   my_review?: boolean;
   my_reviews?: PersonalReview[];
   user_id?: number;
@@ -691,6 +696,7 @@ export interface PublicAdviserOption {
 /** Pre-account registration application — serialize_pending_registration().
  * No UserAccount exists for these records until approval. */
 export interface PendingRegistrationRecord {
+  review_token?: string;
   my_review?: boolean;
   my_reviews?: PersonalReview[];
   pending_id: number;
@@ -938,6 +944,7 @@ export interface PanelEvaluationPendingRow {
 }
 
 export interface PanelEvaluationCompletedRow {
+  review_token?: string;
   student_email?: string;
   status: string;
   evaluation_id: number;
@@ -1684,6 +1691,28 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: (arg) => `/panel/invitations/${arg?.include_history ? '?include_history=1' : ''}`,
 		providesTags: ['Workflow'],
 	  }),
+	  getReviewVisibility: builder.query<Record<string, 'archive' | 'delete'>, void>({
+		query: () => '/review-visibility/',
+		keepUnusedDataFor: 0,
+	  }),
+	  setReviewVisibility: builder.mutation<Record<string, 'archive' | 'delete'>, {
+		token: string; action: 'archive' | 'restore' | 'delete';
+	  }>({
+		query: body => ({ url: '/review-visibility/', method: 'POST', body }),
+		async onQueryStarted(_, { dispatch, queryFulfilled }) {
+		  try {
+			const { data } = await queryFulfilled;
+			dispatch(authApiSlice.util.updateQueryData('getReviewVisibility', undefined, () => data));
+		  } catch { /* The row menu displays the error. */ }
+		},
+	  }),
+	  getReviewDocument: builder.query<Blob | { text: string }, { path: string; preview: boolean }>({
+		query: ({ path, preview }) => ({
+		  url: `/review-document/${path}/${preview ? '?preview=1' : ''}`,
+		  responseHandler: (res: Response) => res.headers.get('content-type')?.includes('application/json') ? res.json() : res.blob(),
+		}),
+		keepUnusedDataFor: 0,
+	  }),
 	  getReviewQueueCounts: builder.query<ReviewCounts, void>({
 		query: () => '/review-queue-counts/',
 		providesTags: ['Workflow', 'Registrations'],
@@ -1946,6 +1975,9 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useUnlockPanelCorrectionMutation,
 	useGetPanelInvitationsQuery,
 	useGetReviewQueueCountsQuery,
+	useGetReviewVisibilityQuery,
+	useSetReviewVisibilityMutation,
+	useLazyGetReviewDocumentQuery,
 	useGetPanelRegistrationReconciliationQuery,
 	useApplyPanelRegistrationReconciliationMutation,
 	useRespondAssignmentMutation,

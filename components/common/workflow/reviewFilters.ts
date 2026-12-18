@@ -4,6 +4,12 @@ export const tabs = ['Needs Review', 'Approved', 'Declined', 'All Submissions'] 
 export type Tab = typeof tabs[number];
 export type Outcome = Exclude<Tab, 'All Submissions'> | 'Waiting';
 export type ReviewItem = {
+  id: string;
+  title: string;
+  subtitle?: string;
+  role?: string;
+  token?: string;
+  status?: string;
   outcome: Outcome;
   kind?: string;
   department: string;
@@ -39,6 +45,7 @@ export function researchFields(row: {
   student_email?: string; proponents?: {name: string; email?: string}[]; submitted_at?: string | null;
 }) {
   return {
+    title: row.research_title || 'Untitled research', subtitle: row.lead_researcher,
     department: row.department, date: row.submitted_at,
     search: [row.research_title, row.lead_researcher, row.student_email, row.adviser_name,
       ...(row.proponents ?? []).flatMap(person => [person.name, person.email])].join(' '),
@@ -50,6 +57,8 @@ export function invitationItem(invitation: PanelInvitation) {
     ? 'Needs Review' : decisionOutcome(invitation.response);
   return {
     ...researchFields(invitation.application), date: invitation.created_at, outcome,
+    token: invitation.review_token, role: 'Panel invitation',
+    status: invitation.nomination_status || invitation.application.status,
     kind: 'invitation' as const, id: `invitation-${invitation.assignment_id}`, invitation,
   };
 }

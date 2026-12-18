@@ -1,0 +1,110 @@
+'use client';
+
+import { useEffect, useState, type ReactNode } from 'react';
+import { Download, Eye, FileText } from 'lucide-react';
+import { StatusBadge } from '@/components/common/Feedback';
+import {
+  useLazyGetReviewDocumentQuery, useLazyGetSignedFormQuery,
+  type ApprovalRecord, type PanelNomination, type Proponent,
+} from '@/redux/features/authApiSlice';
+import { Section } from './ReviewDrawer';
+import { formatDateTime, workflowErrorText } from './errors';
+
+export function Submission({ title, department, adviser, date, attempt, children }: {
+  title: string; department: string; adviser?: string; date?: string | null; attempt?: number; children?: ReactNode;
+}) {
+  return <Section title="Submission information">
+    <p className="text-base font-bold leading-6 text-ink">{title}</p>
+    <dl className="grid gap-3 sm:grid-cols-2">
+      {[['Department', department], ['Assigned adviser', adviser], ['Submitted', date && formatDateTime(date)], ['Attempt', attempt]]
+        .map(([label, value]) => value ? <div key={label}><dt className="text-xs text-mutedSlate">{label}</dt>
+          <dd className="mt-0.5 font-semibold text-ink">{value}</dd></div> : null)}
+    </dl>
+    {children}
+  </Section>;
+}
+
+export function Team({ leader, email, people = [] }: {
+  leader?: string; email?: string; people?: (Proponent & { is_lead?: boolean })[];
+}) {
+  const lead = people.find(p => p.is_lead) ?? people.find(p => p.name === leader) ?? people.find(p => email && p.email === email);
+  const members = people.filter(p => p !== lead);
+  if (!leader && !people.length) return null;
+  return <Section title="Research team">
+    <ul className="divide-y divide-brandBorder">
+      {[{ ...lead, name: lead?.name || leader, email: lead?.email || email }, ...members].map((person, index) => person.name && (
+        <li key={index} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
+          <div><p className="font-semibold text-ink">{person.name}</p>
+            <p className="text-xs">{[person.email, person.student_number].filter(Boolean).join(' · ')}</p></div>
+          <span className="text-xs font-medium text-brandNavy">{index ? 'Proponent' : 'Leader'}</span>
+        </li>
+      ))}
+    </ul>
+  </Section>;
+}
+
+export function Members({ members, decisions, children }: {
+  members?: PanelNomination['panel_invitations']; decisions?: ApprovalRecord[]; children?: ReactNode;
+}) {
+  if (!members?.length) return null;
+  return <Section title={decisions ? 'Panel members & decisions' : 'Panel invitations'}>
+    <ul className="divide-y divide-brandBorder">{members.map(member => {
+      const decision = decisions?.find(d => d.faculty_id === member.faculty_id);
+      const reason = decision?.reason || member.response_reason;
+      return <li key={member.assignment_id} className="py-3 first:pt-0 last:pb-0">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><p className="font-semibold text-ink">{member.name}</p>
+            <span className="text-xs">{member.position_label}</span></div>
+          <StatusBadge status={decision?.status || member.response} label={!decision && decisions && member.response === 'accepted' ? 'Invitation accepted' : undefined} />
+        </div>
+        {(decision?.decided_at || member.responded_at) && <p className="text-xs">{formatDateTime(decision?.decided_at || member.responded_at)}</p>}
+        {reason && <p className="mt-1 whitespace-pre-wrap text-danger">Reason: {reason}</p>}
+        {decision?.comments && <p className="mt-1 whitespace-pre-wrap">{decision.comments}</p>}
+        {decision?.has_signature && <span className="text-xs text-success">Signed</span>}
+      </li>;
+    })}</ul>
+    {children}
+  </Section>;
+}
+
+export function Documents({ path, file, signed }: { path: string; file?: string; signed?: number }) {
+  const [getDocument, { isFetching }] = useLazyGetReviewDocumentQuery();
+  const [getSigned, { isFetching: signing }] = useLazyGetSignedFormQuery();
+  const [preview, setPreview] = useState<Blob | { text: string }>();
+  const [url, setUrl] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!(preview instanceof Blob)) return;
+    const src = URL.createObjectURL(preview);
+    setUrl(src);
+    return () => URL.revokeObjectURL(src);
+  }, [preview]);
+  if (!file && !signed) return null;
+  const load = async (action: 'preview' | 'download' | 'signed') => {
+    setError('');
+    try {
+      const data = action === 'signed' && signed ? await getSigned(signed).unwrap()
+        : await getDocument({ path, preview: action === 'preview' }).unwrap();
+      if (action === 'preview') { setPreview(data); return; }
+      if (!(data instanceof Blob)) return;
+      const url = URL.createObjectURL(data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = action === 'signed' ? 'signed-defense.docx' : file!.split('/').pop()!;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) { setError(workflowErrorText(err)); }
+  };
+  return <Section title="Documents">
+    {file && <div className="flex flex-wrap items-center gap-2">
+      <FileText size={17} /><span className="mr-auto">Submitted form · {file.split('.').pop()?.toUpperCase()}</span>
+      <button className="rk-btn-secondary rk-btn-sm" disabled={isFetching} onClick={() => preview ? setPreview(undefined) : load('preview')}>
+        <Eye size={14} />{preview ? 'Hide preview' : 'Preview'}</button>
+      <button className="rk-btn-secondary rk-btn-sm" disabled={isFetching} onClick={() => load('download')}><Download size={14} /> Download</button>
+    </div>}
+    {preview instanceof Blob ? url && <iframe title="Document preview" className="h-[55dvh] w-full rounded-lg border" src={url} />
+      : preview && <p className="whitespace-pre-line rounded-lg bg-brandSurface p-4">{preview.text || 'No text preview available.'}</p>}
+    {signed && <button disabled={signing} className="rk-link" onClick={() => load('signed')}>Download signed defense form</button>}
+    {error && <p role="alert" className="text-danger">{error}</p>}
+  </Section>;
+}
