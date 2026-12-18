@@ -42,7 +42,7 @@ const STAGE_COPY: Record<string, { description: string; cta: string }> = {
 };
 
 export default function DefenseApplicationHub() {
-  const { data: workflowStatus, isLoading } = useGetWorkflowStatusQuery();
+  const { data: workflowStatus, isLoading } = useGetWorkflowStatusQuery(undefined, { pollingInterval: 30000 });
   const { data: applications = [] } = useGetApplicationsQuery({ scope: 'mine' });
   const { data: registration } = useGetStudentRegistrationQuery();
   const registrationGate = getRegistrationGate(registration);
@@ -113,7 +113,7 @@ export default function DefenseApplicationHub() {
                           <p className="mt-1 text-xs font-medium text-[#7c4a08]">{lockedReason}</p>
                         )}
                       </div>
-                      <StatusBadge status={stage.status || 'draft'} label={stage.status ? stage.status.replace(/_/g, ' ') : 'not started'} />
+                      <StatusBadge status={stage.status || 'draft'} label={stage.status_label || (stage.status ? stage.status.replace(/_/g, ' ') : 'not started')} />
                       {stageAvailable ? (
                         <Link href={href} className="rk-btn-secondary rk-btn-sm">
                           {copy.cta} <ArrowRight size={13} aria-hidden />

@@ -147,6 +147,11 @@ export interface PanelNomination {
   faculty_roster: FacultyRosterEntry[];
   form_data: Record<string, unknown>;
   status: NominationStatus;
+  status_label?: string;
+  submission_history?: Array<{
+    attempt: number; role: string; reviewer: string; decision: string; comments: string;
+    decided_at: string; has_signature: boolean;
+  }>;
   decision_reason: string;
   submitted_at?: string | null;
   approved_at?: string | null;
@@ -553,6 +558,7 @@ export interface WorkflowStatus {
     requires: WorkflowStage[];
     available: boolean;
     status: string;
+    status_label?: string | null;
     reason?: string;
     application_id?: number | null;
     nomination_id?: number | null;
@@ -1438,11 +1444,11 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  }),
 	  submitPanelNomination: builder.mutation<PanelNomination, { nomination_id: number; replacements?: Record<number, number> }>({
 		query: ({ nomination_id, ...body }) => ({ url: `/panel-nominations/${nomination_id}/submit/`, method: 'POST', body }),
-		invalidatesTags: ['Workflow'],
+		invalidatesTags: ['Workflow', 'Notifications'],
 	  }),
 	  revisePanelNomination: builder.mutation<PanelNomination, number>({
 		query: (nomination_id) => ({ url: `/panel-nominations/${nomination_id}/revise/`, method: 'POST', body: {} }),
-		invalidatesTags: ['Workflow'],
+		invalidatesTags: ['Workflow', 'Notifications'],
 	  }),
 	  // Exact nomination sequence: student submit -> adviser review ->
 	  // invitations -> panelist responses -> Department Head final review.
@@ -1453,15 +1459,16 @@ const authApiSlice = apiSlice.injectEndpoints({
 	    comments?: string;
 	  }>({
 		query: ({ nomination_id, ...body }) => ({ url: `/panel-nominations/${nomination_id}/adviser-review/`, method: 'POST', body }),
-		invalidatesTags: ['Workflow'],
+		invalidatesTags: ['Workflow', 'Notifications'],
 	  }),
 	  reviewNominationAsDepartmentHead: builder.mutation<PanelNomination, {
 	    nomination_id: number;
+	    attempt?: number;
 	    decision: RegistrationDecision;
 	    comments?: string;
 	  }>({
 		query: ({ nomination_id, ...body }) => ({ url: `/panel-nominations/${nomination_id}/department-head-review/`, method: 'POST', body }),
-		invalidatesTags: ['Workflow'],
+		invalidatesTags: ['Workflow', 'Notifications'],
 	  }),
 
 	  // --- Academic registration (separate from login-account activation) --
@@ -1732,7 +1739,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  }),
 	  respondAssignment: builder.mutation<any, { assignmentID: number; decision: 'accept' | 'decline'; reason?: string }>({
 		query: ({ assignmentID, ...body }) => ({ url: `/panel/assignments/${assignmentID}/respond/`, method: 'POST', body }),
-		invalidatesTags: ['Workflow'],
+		invalidatesTags: ['Workflow', 'Notifications'],
 	  }),
 	  attachSignature: builder.mutation<any, { applicationID: number; signature?: File | null }>({
 		query: ({ applicationID, signature }) => {

@@ -87,7 +87,7 @@ export function NominationReviewQueue() {
       const members = row.panel_invitations;
       return <ReviewDrawer item={item} category="Panel Nomination" close={close}
         decide={(decision, comments) => (head ? reviewHead : reviewAdviser)({
-          nomination_id: row.nomination_id, decision, comments, ...(!head && { attempt: row.attempt }),
+          nomination_id: row.nomination_id, decision, comments, attempt: row.attempt,
         }).unwrap()}>
         <Submission title={item.title} department={item.department} adviser={row.adviser_name} date={item.date} attempt={row.attempt} />
         <Team leader={row.lead_researcher} email={row.student_email} people={row.proponents} />
@@ -95,7 +95,8 @@ export function NominationReviewQueue() {
         {!!row.faculty_roster?.some(m => m.role !== 'adviser' && !members?.some(a => a.faculty_id === m.faculty_id)) &&
           <Section title={members?.length ? 'Awaiting endorsement before invitation' : 'Nominated panel'}>
           {row.faculty_roster.filter(m => m.role !== 'adviser' && !members?.some(a => a.faculty_id === m.faculty_id)).map(m =>
-            <p key={m.faculty_id}><strong>{m.name}</strong> · {m.label || m.role}</p>)}
+            <p key={m.faculty_id}><strong>{m.name}</strong> · {m.label || m.role}
+              {['submitted', 'pending'].includes(row.status) && ' · Awaiting Endorsement'}</p>)}
         </Section>}
         <Documents file={row.pdf_file || row.docx_file} path={`nomination/${row.nomination_id}/${row.attempt}`} />
         <Section title="Approval timeline">

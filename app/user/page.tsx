@@ -49,7 +49,7 @@ const quickActions = [
 
 export default function UserDashboardPage() {
   const { data, isLoading } = useSearchManuscriptsQuery({ sort: 'newest' } as any);
-  const { data: workflowStatus, isLoading: workflowLoading } = useGetWorkflowStatusQuery();
+  const { data: workflowStatus, isLoading: workflowLoading } = useGetWorkflowStatusQuery(undefined, { pollingInterval: 30000 });
   const { data: me } = useRetrieveUserQuery();
   const { data: registration } = useGetStudentRegistrationQuery();
   const { data: myApplications = [] } = useGetApplicationsQuery({ scope: 'mine' });
@@ -251,7 +251,7 @@ export default function UserDashboardPage() {
                         <p className="mt-0.5 text-xs text-[#7c4a08]">{lockedByRegistration ? registrationGate.message : stage.reason}</p>
                       )}
                     </div>
-                    <StatusBadge status={stage.status || 'draft'} label={stage.status ? stage.status.replace(/_/g, ' ') : 'not started'} />
+                    <StatusBadge status={stage.status || 'draft'} label={stage.status_label || (stage.status ? stage.status.replace(/_/g, ' ') : 'not started')} />
                     {stageAvailable ? (
                       <Link href={workflowHref(stage)} className="rk-link inline-flex items-center gap-1 !text-xs">
                         Open stage <ArrowUpRight size={13} aria-hidden />

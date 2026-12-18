@@ -20,7 +20,8 @@ export function InvitationDrawer({ invitation, busy, canAccept, onRespond, close
   const { currentData } = useGetApplicationQuery(app.application_id, {
     skip: !invitation.is_active || !!invitation.previous_attempt || invitation.response === 'declined',
   });
-  const detail = currentData?.attempt === app.attempt ? currentData : undefined;
+  const detail = invitation.is_active && !invitation.previous_attempt && currentData?.attempt === app.attempt
+    ? currentData : undefined;
   return <ReviewDrawer item={item} category={invitation.nomination_id ? 'Panel Nomination' : app.stage_label || `${app.stage} defense`}
     close={close} busy={busy} blockApproval={(canAccept ?? invitation.can_accept) ? undefined :
       invitation.panel_eligibility?.message || 'An approved panel registration is required to accept.'}

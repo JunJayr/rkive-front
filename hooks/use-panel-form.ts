@@ -157,6 +157,7 @@ export default function usePanelGeneration() {
     if (!nomination) return;
     const marker = `${nomination.nomination_id}:${nomination.attempt}`;
     if (loadedMarker.current === marker) return;
+    if (loadedMarker.current) setPreview(null);
     loadedMarker.current = marker;
     setNominationId(nomination.nomination_id);
 

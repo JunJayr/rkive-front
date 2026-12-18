@@ -68,6 +68,8 @@ export default function PanelNominationPage() {
   } = usePanelGeneration();
   const departmentOptions = useDepartmentOptions(fields.department);
   const [choices, setChoices] = useState<Record<number, string>>({});
+  const awaiting = status === 'submitted' || status === 'pending';
+  useEffect(() => { setChoices({}); }, [nomination?.attempt]);
 
   const declinedInvitations = (nomination?.panel_invitations || []).filter(
     (member) => member.response === 'declined' && status === 'replacement_required',
@@ -151,9 +153,9 @@ export default function PanelNominationPage() {
                           : 'No nomination submitted yet'}
                     </p>
                   </div>
-                  <StatusBadge status={status} />
+                  <StatusBadge status={status} label={awaiting ? nomination?.status_label || 'Pending Adviser Endorsement' : undefined} />
                 </div>
-                {!!reason && (
+                {!!reason && !awaiting && (
                   <p className="mt-4 rounded-xl bg-warning/10 px-4 py-3 text-xs font-semibold text-[#7c4a08]">{reason}</p>
                 )}
                 {!!decisionReason && (
@@ -178,10 +180,24 @@ export default function PanelNominationPage() {
                         <strong className="text-ink">
                           {nomination.department_head_approved_at
                             ? `${new Date(nomination.department_head_approved_at).toLocaleString()}${nomination.department_head_approved_by ? ` by ${nomination.department_head_approved_by}` : ''}`
-                            : 'Pending panel responses / Department Head action'}
+                            : awaiting ? 'Pending Adviser Endorsement' : 'Pending panel responses / Department Head action'}
                         </strong>
                       </p>
                     </div>
+                    {!!nomination.submission_history?.length && (
+                      <details className="rounded-lg bg-brandSurface px-3 py-2 text-xs text-mutedSlate">
+                        <summary className="cursor-pointer font-bold text-ink">Submission history</summary>
+                        <ul className="mt-2 space-y-1">
+                          {nomination.submission_history.map((item, index) => (
+                            <li key={index}>
+                              Attempt {item.attempt} · {item.reviewer} ({item.role.replaceAll('_', ' ')}) — {item.decision.replaceAll('_', ' ')}
+                              {' · '}{new Date(item.decided_at).toLocaleString()}
+                              {item.comments && ` — ${item.comments}`}{item.has_signature && ' · Signed'}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
                     {!!nomination.reviews?.length && (
                       <div className="rounded-lg bg-brandSurface px-3 py-2">
                         <p className="font-bold text-ink">Review history</p>
@@ -209,14 +225,23 @@ export default function PanelNominationPage() {
                 )}
               </section>
 
-              {!!nomination?.panel_invitations?.length && (
+              {nomination && (awaiting || !!nomination.panel_invitations?.length) && (
                 <section className="rk-card mb-6 p-5 sm:p-6">
                   <h2 className="font-sans text-base font-bold text-ink">Panel invitation status</h2>
                   <p className="mt-1 text-xs text-mutedSlate">
-                    See which nominated panelists have accepted and who still needs to respond.
+                    {awaiting ? 'Everyone will receive a new invitation after Adviser endorsement.'
+                      : 'See which nominated panelists have accepted and who still needs to respond.'}
                   </p>
                   <ul className="mt-4 space-y-2">
-                    {nomination.panel_invitations.map((member) => (
+                    {awaiting ? nomination.faculty_roster.map(member => (
+                      <li key={member.faculty_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brandBorder bg-brandSurface/70 px-4 py-3 text-sm">
+                        <div>
+                          <p className="font-semibold text-ink">{member.name}</p>
+                          <p className="text-xs text-mutedSlate">{member.label || roleLabel(member.role)}</p>
+                        </div>
+                        <StatusBadge status="pending" label="Awaiting Endorsement" />
+                      </li>
+                    )) : nomination.panel_invitations?.map((member) => (
                       <li key={member.assignment_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brandBorder bg-brandSurface/70 px-4 py-3 text-sm">
                         <div>
                           <p className="font-semibold text-ink">{member.name || 'Unknown panelist'}</p>
@@ -451,7 +476,7 @@ export default function PanelNominationPage() {
                           final approval. Accepting an invitation is not final approval. After approval,
                           this roster is copied into every defense form and cannot be replaced there.
                           If a panelist declines, select a replacement and resubmit. Your Adviser must
-                          endorse the revised roster before replacements are invited. The official form unlocks after
+                          endorse the revised roster before everyone is invited to accept again. The official form unlocks after
                           the nomination is approved.
                         </p>
                       </div>
