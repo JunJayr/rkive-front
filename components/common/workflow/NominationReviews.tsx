@@ -1,21 +1,18 @@
 'use client';
 
-import { useState } from 'react';
 import { Users } from 'lucide-react';
-import { toast } from 'react-toastify';
 import { InvitationDrawer } from '@/components/common/panel/InvitationCard';
 import {
-  useAssignPanelistMutation, useGetFacultyQuery, useGetPanelInvitationsQuery, useGetPanelNominationsQuery,
+  useGetPanelInvitationsQuery, useGetPanelNominationsQuery,
   useReviewNominationAsAdviserMutation, useReviewNominationAsDepartmentHeadMutation, type PanelNomination,
 } from '@/redux/features/authApiSlice';
 import { useAppSelector } from '@/redux/hooks';
-import { FacultySelector } from './FacultySelector';
 import ReviewQueue, { DecisionHistory } from './ReviewQueue';
 import ReviewDrawer, { Section } from './ReviewDrawer';
 import { Documents, Members, Submission, Team } from './ReviewContent';
 import { invitationItem, nominationOutcome, researchFields } from './reviewFilters';
 import StageStepper, { type StageStep } from './StageStepper';
-import { formatDateTime, workflowErrorText } from './errors';
+import { formatDateTime } from './errors';
 
 const refresh = { refetchOnMountOrArgChange: true, pollingInterval: 30000 };
 
@@ -28,11 +25,13 @@ export const NOMINATION_STAGE_LABELS: Array<{ status: string; label: string }> =
 
 export function NominationStageTracker({ nomination }: { nomination: PanelNomination }) {
   const order = ['draft', 'submitted', 'pending', 'adviser_approved', 'panel_invited', 'approved'];
-  const currentRank = order.indexOf(nomination.status);
+  const currentRank = order.indexOf(nomination.status === 'replacement_required' ? 'panel_invited' : nomination.status);
   const declined = nomination.panel_invitations?.some((i) => i.response === 'declined');
   const steps: StageStep[] = NOMINATION_STAGE_LABELS.map((stage) => {
     const rank = order.indexOf(stage.status);
-    const state: StageStep['state'] = nomination.status === 'approved' || currentRank > rank
+    const state: StageStep['state'] = nomination.ready_for_department_head
+      ? stage.status === 'approved' ? 'current' : 'done'
+      : nomination.status === 'approved' || currentRank > rank
       ? 'done'
       : currentRank === rank
         ? 'current'
@@ -63,26 +62,6 @@ export function NominationStageTracker({ nomination }: { nomination: PanelNomina
   );
 }
 
-function Replacement({ nomination, member }: { nomination: PanelNomination; member: NonNullable<PanelNomination['panel_invitations']>[number] }) {
-  const { data: faculty = [] } = useGetFacultyQuery();
-  const [replacement, setReplacement] = useState('');
-  const [assign, { isLoading, error }] = useAssignPanelistMutation();
-  const assigned = new Set(nomination.panel_invitations?.map(m => m.faculty_id));
-  const send = async () => {
-    if (!nomination.seeded_application_id || !replacement) return;
-    const response = await assign({ applicationID: nomination.seeded_application_id, faculty_id: Number(replacement),
-      position: member.position, replace_assignment_id: member.assignment_id });
-    if (!response.error) toast.success('Replacement panelist invited.');
-  };
-  return <div className="space-y-2 border-t border-brandBorder pt-3">
-    <label className="rk-label" htmlFor={`replace-${member.assignment_id}`}>Replacement for {member.name}</label>
-    <FacultySelector id={`replace-${member.assignment_id}`} faculty={faculty.filter(f => !assigned.has(f.facultyID))}
-      department={nomination.department} value={replacement} onChange={setReplacement} />
-    <button className="rk-btn-secondary rk-btn-sm" disabled={isLoading || !replacement} onClick={send}>Send replacement invitation</button>
-    {error && <p role="alert" className="text-danger">{workflowErrorText(error)}</p>}
-  </div>;
-}
-
 export function NominationReviewQueue() {
   const head = useAppSelector(state => state.auth.accountType === 'department_head');
   const nominations = useGetPanelNominationsQuery({ scope: head ? 'department' : 'adviser' }, refresh);
@@ -107,14 +86,15 @@ export function NominationReviewQueue() {
       const row = item.nomination;
       const members = row.panel_invitations;
       return <ReviewDrawer item={item} category="Panel Nomination" close={close}
-        decide={(decision, comments) => (head ? reviewHead : reviewAdviser)({ nomination_id: row.nomination_id, decision, comments }).unwrap()}>
+        decide={(decision, comments) => (head ? reviewHead : reviewAdviser)({
+          nomination_id: row.nomination_id, decision, comments, ...(!head && { attempt: row.attempt }),
+        }).unwrap()}>
         <Submission title={item.title} department={item.department} adviser={row.adviser_name} date={item.date} attempt={row.attempt} />
         <Team leader={row.lead_researcher} email={row.student_email} people={row.proponents} />
-        {members?.length ? <Members members={members}>
-          {head && item.outcome === 'Needs Review' && members.filter(m => m.response === 'declined').map(member =>
-            <Replacement key={member.assignment_id} member={member} nomination={row} />)}
-        </Members> : !!row.faculty_roster?.length && <Section title="Nominated panel">
-          {row.faculty_roster.filter(m => m.role !== 'adviser').map(m =>
+        {!!members?.length && <Members members={members} />}
+        {!!row.faculty_roster?.some(m => m.role !== 'adviser' && !members?.some(a => a.faculty_id === m.faculty_id)) &&
+          <Section title={members?.length ? 'Awaiting endorsement before invitation' : 'Nominated panel'}>
+          {row.faculty_roster.filter(m => m.role !== 'adviser' && !members?.some(a => a.faculty_id === m.faculty_id)).map(m =>
             <p key={m.faculty_id}><strong>{m.name}</strong> · {m.label || m.role}</p>)}
         </Section>}
         <Documents file={row.pdf_file || row.docx_file} path={`nomination/${row.nomination_id}/${row.attempt}`} />

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   FiArrowLeft,
@@ -61,15 +61,18 @@ export default function PanelNominationPage() {
     addPanelMember,
     removePanelMember,
     handleSubmit,
+    resubmitReplacements,
     handleOfficialForm,
     clearPreview,
     roleLabel,
   } = usePanelGeneration();
   const departmentOptions = useDepartmentOptions(fields.department);
+  const [choices, setChoices] = useState<Record<number, string>>({});
 
   const declinedInvitations = (nomination?.panel_invitations || []).filter(
-    (member) => member.response === 'declined',
+    (member) => member.response === 'declined' && status === 'replacement_required',
   );
+  const replacing = declinedInvitations.length > 0 && registrationApproved && nomination?.permissions?.can_submit;
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -198,7 +201,7 @@ export default function PanelNominationPage() {
                 {locked && (
                   <p className="mt-3 flex items-start gap-2 text-xs text-mutedSlate">
                     <FiInfo className="mt-0.5 shrink-0 text-brandNavy" />
-                    This nomination is read-only.{' '}
+                    {replacing ? 'Only declined positions can be changed.' : 'This nomination is read-only.'}{' '}
                     {status === 'approved'
                       ? 'The official form is available for download below.'
                       : 'The official form unlocks once the nomination is approved.'}
@@ -212,11 +215,6 @@ export default function PanelNominationPage() {
                   <p className="mt-1 text-xs text-mutedSlate">
                     See which nominated panelists have accepted and who still needs to respond.
                   </p>
-                  {declinedInvitations.length ? (
-                    <p className="mt-3 rounded-xl bg-danger/10 px-4 py-3 text-xs font-semibold text-[#9c2b2b]">
-                      Replacement needed for {declinedInvitations.map((member) => member.position_label).join(', ')} — that panelist declined. The Department Head will assign a replacement, who must accept independently before final approval.
-                    </p>
-                  ) : null}
                   <ul className="mt-4 space-y-2">
                     {nomination.panel_invitations.map((member) => (
                       <li key={member.assignment_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brandBorder bg-brandSurface/70 px-4 py-3 text-sm">
@@ -234,9 +232,37 @@ export default function PanelNominationPage() {
                           status={member.response}
                           label={member.response === 'accepted' ? 'Accepted' : member.response === 'declined' ? 'Declined' : 'Pending'}
                         />
+                        {replacing && member.response === 'declined' && (
+                          choices[member.assignment_id] === undefined ? (
+                            <button type="button" className="rk-btn-secondary rk-btn-sm" disabled={busy}
+                              onClick={() => setChoices(prev => ({ ...prev, [member.assignment_id]: '' }))}>
+                              Replace Panelist
+                            </button>
+                          ) : (
+                            <div className="w-full">
+                              <label htmlFor={`replacement-${member.assignment_id}`} className="rk-label">Replacement for {member.name}</label>
+                              <FacultySelector id={`replacement-${member.assignment_id}`} faculty={facultyList}
+                                department={fields.department} isLoading={facultyLoading} disabled={busy}
+                                disabledIds={[...roster.map(r => r.faculty_id), ...declinedInvitations
+                                  .filter(other => other.assignment_id !== member.assignment_id)
+                                  .map(other => choices[other.assignment_id])].filter(Boolean)}
+                                value={choices[member.assignment_id]}
+                                onChange={value => setChoices(prev => ({ ...prev, [member.assignment_id]: value }))} />
+                            </div>
+                          )
+                        )}
                       </li>
                     ))}
                   </ul>
+                  {replacing && (
+                    <button type="button" className="rk-btn-amber mt-4 disabled:opacity-50"
+                      disabled={busy || declinedInvitations.some(m => !choices[m.assignment_id])}
+                      onClick={() => void resubmitReplacements(Object.fromEntries(declinedInvitations.map(
+                        m => [m.assignment_id, Number(choices[m.assignment_id])],
+                      )))}>
+                      <FiSend size={16} aria-hidden /> Resubmit Nomination
+                    </button>
+                  )}
                 </section>
               )}
 
@@ -424,8 +450,8 @@ export default function PanelNominationPage() {
                           invitations are sent → panelists accept or decline → the Department Head gives
                           final approval. Accepting an invitation is not final approval. After approval,
                           this roster is copied into every defense form and cannot be replaced there.
-                          If a panelist declines, the Department Head must select a replacement before
-                          final approval. The official nomination form becomes downloadable only after
+                          If a panelist declines, select a replacement and resubmit. Your Adviser must
+                          endorse the revised roster before replacements are invited. The official form unlocks after
                           the nomination is approved.
                         </p>
                       </div>
@@ -450,7 +476,7 @@ export default function PanelNominationPage() {
                           <button type="submit" disabled={busy || blockers.length > 0} className="rk-btn-amber w-full px-8 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
                             {busy ? <Spinner sm /> : <><FiSend size={16} aria-hidden /> Submit nomination</>}
                           </button>
-                        ) : status !== 'approved' && (
+                        ) : status !== 'approved' && !replacing && (
                           <p className={`w-full text-right text-xs font-semibold sm:w-auto ${needsRevision ? 'text-[#7c4a08]' : 'text-mutedSlate'}`}>
                             {status === 'submitted' || status === 'pending'
                               ? 'Your Panel Nomination has been submitted and is awaiting Adviser review.'

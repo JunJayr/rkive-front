@@ -25,7 +25,8 @@ export function decisionOutcome(decision?: string): Outcome {
 
 export function nominationOutcome(row: PanelNomination, head: boolean): Outcome {
   if (['submitted', 'pending'].includes(row.status)) return head ? 'Waiting' : 'Needs Review';
-  if (head && ['adviser_approved', 'panel_invited'].includes(row.status)) return 'Needs Review';
+  if (head && ['adviser_approved', 'panel_invited'].includes(row.status)) return row.ready_for_department_head ? 'Needs Review' : 'Waiting';
+  if (row.status === 'replacement_required' && (head || !row.adviser_approved_at)) return 'Waiting';
   if (row.my_approval === false) return 'Waiting';
   if (!head && (row.adviser_approved_at || ['adviser_approved', 'panel_invited', 'approved'].includes(row.status))) return 'Approved';
   if (head && row.status === 'approved') return 'Approved';

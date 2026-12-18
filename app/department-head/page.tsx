@@ -106,6 +106,8 @@ export default function DepartmentHeadPage() {
   };
 
   const activePanel = selected?.panel || [];
+  const awaitingNomination = selected?.nomination_id && selected.stage === 'concept'
+    && selected.stage_gate?.missing?.includes('panel_nomination');
   const availableFaculty = faculty?.filter((f) => !activePanel.some((a) => a.faculty_id === f.facultyID)) || [];
 
   const assign = () => {
@@ -253,6 +255,9 @@ export default function DepartmentHeadPage() {
 
                 <DhRecommendCard application={selected} />
 
+                {awaitingNomination ? <p className="text-sm text-mutedSlate">
+                  Students replace declined nominees and resubmit for Adviser endorsement. Final review opens once everyone accepts.
+                </p> : <>
                 <p className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-xs leading-5 text-[#7c4a08]">
                   Panel replacement: declined invitations above must be replaced before final approval.
                   Changing the panel after Adviser endorsement invalidates that endorsement — the
@@ -295,6 +300,7 @@ export default function DepartmentHeadPage() {
                   </div>
                 </div>
 
+                </>}
                 <AssignmentManager
                   mode="application"
                   applicationId={selected.application_id}
@@ -308,8 +314,8 @@ export default function DepartmentHeadPage() {
                     response: a.response,
                     note: a.response_reason || undefined,
                   }))}
-                  canDirectReplace
-                  canReplaceAdviser
+                  canDirectReplace={!awaitingNomination}
+                  canReplaceAdviser={!awaitingNomination}
                   canRequest={false}
                   onChanged={() => refetchApps()}
                 />

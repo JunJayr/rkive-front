@@ -105,7 +105,9 @@ export default function usePanelGeneration() {
   const registrationApproved = Boolean(
     studentRegistration?.legacy_exempt || studentRegistration?.status === 'approved'
   );
-  const { data: nominations = [], refetch: refetchNominations } = useGetPanelNominationsQuery();
+  const { data: nominations = [], refetch: refetchNominations } = useGetPanelNominationsQuery(undefined, {
+    refetchOnMountOrArgChange: true, pollingInterval: 15000,
+  });
   const [panelGenerate, { isLoading: generating }] = usePanelGenerateMutation();
   const [createNomination, { isLoading: creating }] = useCreatePanelNominationMutation();
   const [updateNomination, { isLoading: updating }] = useUpdatePanelNominationMutation();
@@ -222,7 +224,7 @@ export default function usePanelGeneration() {
   }, [preview]);
 
   const status = nomination?.status ?? 'draft';
-  const locked = ['submitted', 'pending', 'adviser_approved', 'panel_invited', 'approved'].includes(status);
+  const locked = ['submitted', 'pending', 'adviser_approved', 'panel_invited', 'replacement_required', 'approved'].includes(status);
   const needsRevision = status === 'rejected' || status === 'revision_required';
   const canManageDepartment = Boolean(
     profile?.account_type === 'department_head'
@@ -429,7 +431,7 @@ export default function usePanelGeneration() {
         loadedMarker.current = '';
       }
       const id = await persistNomination();
-      const result = await submitNomination(id).unwrap();
+      const result = await submitNomination({ nomination_id: id }).unwrap();
       await refreshAll();
       if (result.already_submitted) {
         setNotice({ type: 'ok', text: 'This nomination was already submitted and is under review.' });
@@ -441,6 +443,21 @@ export default function usePanelGeneration() {
     } catch (error) {
       setNotice({ type: 'err', text: await readError(error) });
       toast.error('Unable to submit the nomination.');
+    } finally {
+      submitLock.current = false;
+    }
+  };
+
+  const resubmitReplacements = async (replacements: Record<number, number>) => {
+    if (!nominationId || submitLock.current) return;
+    submitLock.current = true;
+    setNotice(null);
+    try {
+      await submitNomination({ nomination_id: nominationId, replacements }).unwrap();
+      await refreshAll();
+      toast.success('Nomination resubmitted for Adviser endorsement.');
+    } catch (error) {
+      toast.error(await readError(error));
     } finally {
       submitLock.current = false;
     }
@@ -530,6 +547,7 @@ export default function usePanelGeneration() {
     removePanelMember,
     handleGenerate,
     handleSaveDraft,
+    resubmitReplacements,
     handleSubmit,
     handleRevision,
     handleOfficialForm,

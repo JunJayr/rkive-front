@@ -179,6 +179,7 @@ export interface PanelNomination {
   reviews?: Array<{ review_id: number; reviewer: string; status: string; comments: string; reviewed_at?: string | null }>;
   already_submitted?: boolean;
   seeded_application_id?: number | null;
+  ready_for_department_head?: boolean;
   review_key?: string | null;
 }
 
@@ -358,7 +359,7 @@ export type ApplicationStatus =
   | 'recommended' | 'approved' | 'rejected' | 'revision_required';
 /** Panel nomination statuses (backend PanelApplication.STATUS_CHOICES). */
 export type NominationStatus =
-  | 'draft' | 'submitted' | 'pending' | 'adviser_approved' | 'panel_invited'
+  | 'draft' | 'submitted' | 'pending' | 'adviser_approved' | 'panel_invited' | 'replacement_required'
   | 'approved' | 'rejected' | 'revision_required';
 export type RegistrationStatus = 'draft' | 'submitted' | 'approved' | 'rejected' | 'revision_required';
 export type RegistrationDecision = 'approved' | 'rejected' | 'revision_required';
@@ -1435,8 +1436,8 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: ({ nomination_id, data }) => ({ url: `/panel-nominations/${nomination_id}/`, method: 'PATCH', body: data }),
 		invalidatesTags: ['Workflow'],
 	  }),
-	  submitPanelNomination: builder.mutation<PanelNomination, number>({
-		query: (nomination_id) => ({ url: `/panel-nominations/${nomination_id}/submit/`, method: 'POST', body: {} }),
+	  submitPanelNomination: builder.mutation<PanelNomination, { nomination_id: number; replacements?: Record<number, number> }>({
+		query: ({ nomination_id, ...body }) => ({ url: `/panel-nominations/${nomination_id}/submit/`, method: 'POST', body }),
 		invalidatesTags: ['Workflow'],
 	  }),
 	  revisePanelNomination: builder.mutation<PanelNomination, number>({
@@ -1447,6 +1448,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  // invitations -> panelist responses -> Department Head final review.
 	  reviewNominationAsAdviser: builder.mutation<PanelNomination, {
 	    nomination_id: number;
+	    attempt?: number;
 	    decision: RegistrationDecision;
 	    comments?: string;
 	  }>({

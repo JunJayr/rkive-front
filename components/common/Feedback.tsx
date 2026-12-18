@@ -160,6 +160,7 @@ const STATUS_TONES: Record<string, BadgeTone> = {
   adviser_approved: 'info',
   panel_review: 'info',
   panel_invited: 'info',
+  replacement_required: 'warning',
   enrolled: 'info',
   invited: 'info',
 
