@@ -19,6 +19,7 @@ export default function ConfirmationModal({
   cancelLabel = 'Cancel',
   danger = false,
   busy = false,
+  confirmDisabled = false,
   onConfirm,
   onCancel,
 }: {
@@ -29,6 +30,7 @@ export default function ConfirmationModal({
   cancelLabel?: string;
   danger?: boolean;
   busy?: boolean;
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -75,7 +77,7 @@ export default function ConfirmationModal({
           <button
             type="button"
             onClick={onConfirm}
-            disabled={busy}
+            disabled={busy || confirmDisabled}
             className={`${danger ? 'rk-btn-danger' : 'rk-btn-primary'} inline-flex items-center gap-2 disabled:opacity-50`}
           >
             {busy ? <Spinner sm /> : confirmLabel}

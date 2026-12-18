@@ -38,7 +38,7 @@ export default function PanelEvaluationDetailPage() {
   const [decideApplication] = useDecideApplicationMutation();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const registrationApproved = panelRegistration?.status === 'approved';
+  const registrationApproved = panelRegistration?.eligible ?? panelRegistration?.status === 'approved';
 
   const onAttach = async (app: WorkflowApplication, signature: File | null) => {
     setBusyId(`signature-${app.application_id}`);

@@ -320,7 +320,7 @@ export const REGISTERED_SIGNATURE_NOTICE =
 
 export function PanelRegistrationCard() {
   const { data: registration, isLoading, refetch } = useGetPanelRegistrationQuery();
-  const { data: profile } = useGetProfileQuery();
+  const { data: profile, isLoading: profileLoading } = useGetProfileQuery();
   const [submitRegistration, { isLoading: submitting }] = useSubmitPanelRegistrationMutation();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -338,6 +338,30 @@ export function PanelRegistrationCard() {
   }, [registration, profile, isLoading]);
 
   const hasSignature = Boolean(profile?.has_signature || registration?.has_signature);
+  // The backend is authoritative for effective registration status: an
+  // Admin-provisioned account is approved without a Department Head warning,
+  // while a suspended account is never reported as eligible.
+  const eligibility = registration
+    ? {
+      state: registration.effective_status ?? registration.status,
+      eligible: registration.eligible ?? registration.status === 'approved',
+      message: registration.eligibility_message ?? '',
+      isAdminCreated: Boolean(registration.is_admin_created),
+      decisionReason: registration.decision_reason ?? '',
+    }
+    : profile?.panel_registration_eligibility
+      ? {
+        state: profile.panel_registration_eligibility.state,
+        eligible: profile.panel_registration_eligibility.eligible,
+        message: profile.panel_registration_eligibility.message,
+        isAdminCreated: profile.panel_registration_eligibility.is_admin_created,
+        decisionReason: profile.panel_registration_eligibility.decision_reason ?? '',
+      }
+      : null;
+  const effectiveState = eligibility?.state ?? 'incomplete';
+  const eligible = Boolean(eligibility?.eligible);
+  const formVisible = !eligible && effectiveState !== 'suspended'
+    && !['submitted', 'pending'].includes(effectiveState);
 
   const submit = async () => {
     setNotice(null);
@@ -361,15 +385,13 @@ export function PanelRegistrationCard() {
     }
   };
 
-  if (isLoading) {
+  if (isLoading || (!registration && profileLoading)) {
     return (
       <section className="rk-card p-5 sm:p-6" aria-label="Panel registration">
         <ActionSpinner label="Loading panel registration" />
       </section>
     );
   }
-
-  const status = registration?.status;
 
   return (
     <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Panel registration">
@@ -382,7 +404,10 @@ export function PanelRegistrationCard() {
             e-signature is affixed to the official defense application form.
           </p>
         </div>
-        {status ? <StatusBadge status={status} /> : null}
+        {eligibility
+          ? <StatusBadge status={eligible ? 'approved' : effectiveState}
+            label={eligible ? 'Approved' : effectiveState === 'suspended' ? 'Inactive' : undefined} />
+          : null}
       </div>
 
       {registration && (
@@ -408,16 +433,28 @@ export function PanelRegistrationCard() {
         </dl>
       )}
 
-      {status === 'submitted' && (
-        <Notice tone="warning" title="Pending Department Head approval" message="You cannot accept panel assignments until your registration is approved." />
+      {eligible && (
+        <Notice tone="success" title="Panel registration approved"
+          message={eligibility?.isAdminCreated
+            ? 'Your account was provisioned by the administrator and is approved. You may accept panel invitations and review defenses.'
+            : 'You are eligible to accept panel invitations and review defenses.'} />
       )}
-      {status === 'approved' && (
-        <Notice tone="success" title="Panel registration approved" message="You are eligible to accept panel invitations and review defenses." />
+      {!eligible && ['submitted', 'pending'].includes(effectiveState) && (
+        <Notice tone="warning" title="Pending Department Head approval"
+          message={eligibility?.message || 'You cannot accept panel assignments until your registration is approved.'} />
+      )}
+      {!eligible && effectiveState === 'suspended' && (
+        <Notice tone="error" title="Account inactive"
+          message={eligibility?.message || 'Your account is inactive. Contact your Department Head or the administrator.'} />
+      )}
+      {!eligible && ['rejected', 'revision_required'].includes(effectiveState) && (
+        <Notice tone="error" title="Panel registration returned"
+          message={`${eligibility?.message || 'Update and resubmit your panel registration.'}${eligibility?.decisionReason ? ` Reason: ${eligibility.decisionReason}` : ''}`} />
       )}
       {!registration && (
         <Notice tone="info" title="Registration required" message="Complete the form below to register as a panel member. Your saved Profile signature will be used for this registration." />
       )}
-      {status !== 'submitted' && status !== 'approved' && <>
+      {formVisible && <>
       <Notice tone="warning" title="How your signature is used" message={REGISTERED_SIGNATURE_NOTICE} />
 
       <div className="space-y-4 border-t border-brandBorder pt-4">

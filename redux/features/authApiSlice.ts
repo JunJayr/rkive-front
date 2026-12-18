@@ -138,6 +138,7 @@ export interface PanelNomination {
   research_title: string;
   lead_researcher: string;
   lead_contactno: string;
+  adviser_name?: string;
   proponents: Proponent[];
   faculty_roster: FacultyRosterEntry[];
   form_data: Record<string, unknown>;
@@ -174,6 +175,7 @@ export interface PanelNomination {
   reviews?: Array<{ review_id: number; reviewer: string; status: string; comments: string; reviewed_at?: string | null }>;
   already_submitted?: boolean;
   seeded_application_id?: number | null;
+  review_key?: string | null;
 }
 
 interface RepositoryManuscript {
@@ -342,6 +344,7 @@ export interface ProfileRecord {
   role: AccountType;
   is_active: boolean;
   has_signature: boolean;
+  panel_registration_eligibility?: PanelRegistrationEligibility;
 }
 
 export type WorkflowStage = 'panel_nomination' | 'concept' | 'proposal' | 'final' | 'manuscript';
@@ -378,6 +381,8 @@ export interface PanelAssignment {
   attempt: number;
   can_respond: boolean;
   superseded_by?: number | null;
+  /** Stable per-reviewer key once this reviewer's history item is decided. */
+  review_key?: string | null;
 }
 
 export interface ApprovalRecord {
@@ -513,6 +518,13 @@ export interface WorkflowApplication {
   form_url: string;
   signed_form_ready?: boolean;
   signed_form_reason?: string;
+  review_key?: string | null;
+  approval_stage?: string;
+  approval_stage_label?: string;
+  stage_chain?: string[];
+  responsibility?: string;
+  action?: string;
+  action_label?: string;
   permissions?: {
     can_view: boolean;
     can_edit: boolean;
@@ -538,16 +550,41 @@ export interface WorkflowStatus {
   }>;
 }
 
+export interface PanelRegistrationEligibility {
+  applicable: boolean;
+  eligible: boolean;
+  state: string;
+  has_registration: boolean;
+  registration_id?: number | null;
+  registration_status?: RegistrationStatus | null;
+  registration_source?: 'SELF_REGISTERED' | 'ADMIN_CREATED' | null;
+  is_admin_created: boolean;
+  requires_approval: boolean;
+  decision_reason?: string;
+  message: string;
+}
+
 export interface PanelInvitation extends PanelAssignment {
   nomination_id?: number | null;
+  can_respond: boolean;
+  can_accept?: boolean;
+  can_decline?: boolean;
+  panel_eligibility?: PanelRegistrationEligibility;
+  registration_approved?: boolean;
+  is_history?: boolean;
+  created_at?: string | null;
   application: {
     application_id: number;
     stage: WorkflowStage;
+    stage_label?: string;
     research_title: string;
     lead_researcher: string;
+    proponents?: Proponent[];
+    adviser_name?: string;
     department: string;
     status: ApplicationStatus;
     attempt: number;
+    submitted_at?: string | null;
   };
 }
 
@@ -622,6 +659,7 @@ export interface StudentRegistration {
   proponents: StudentProponentRecord[];
   legacy_exempt?: boolean;
   attempts?: number;
+  review_key?: string | null;
 }
 
 /** One proponent as stored on a pending (pre-account) registration. */
@@ -667,6 +705,7 @@ export interface PendingRegistrationRecord {
   created_user_id?: number | null;
   created_at?: string | null;
   updated_at?: string | null;
+  review_key?: string | null;
 }
 
 /** GET/POST /registration/panel/ — serialize_panel_registration(). */
@@ -677,11 +716,18 @@ export interface PanelRegistrationRecord {
   email: string;
   department: string;
   status: RegistrationStatus;
+  registration_source?: 'SELF_REGISTERED' | 'ADMIN_CREATED';
+  effective_status?: string;
+  eligible?: boolean;
+  is_admin_created?: boolean;
+  requires_approval?: boolean;
+  eligibility_message?: string;
   submitted_at?: string | null;
   reviewed_at?: string | null;
   decision_reason: string;
   has_signature: boolean;
   signature_url?: string | null;
+  review_key?: string | null;
 }
 
 /** Shared server-pagination envelope (panel workspace listings). */
@@ -699,6 +745,7 @@ export interface PanelListParams {
   q?: string;
   page?: number;
   page_size?: number;
+  full?: string;
   department?: string;
   stage?: string;
   status?: string;
@@ -710,6 +757,38 @@ export interface PanelListParams {
   category?: string;
   from?: string;
   to?: string;
+}
+
+export type ReviewQueueName =
+  | 'student_registrations' | 'panel_nominations'
+  | 'concept_defense' | 'proposal_defense' | 'final_defense';
+
+export interface ReviewQueueClearRecord {
+  queue: ReviewQueueName;
+  count: number;
+  keys: string[];
+  cleared: Array<{ item_key: string; cleared_at?: string | null }>;
+}
+
+export interface PanelRegistrationReconciliationReport {
+  dry_run: boolean;
+  summary: {
+    would_create: number;
+    created: number;
+    already_registered: number;
+    skipped: number;
+    ambiguous: number;
+  };
+  candidates: Array<{
+    user_id: number;
+    email: string;
+    department: string;
+    faculty_id?: number | null;
+    evidence_log_id?: number;
+    registration_id?: number;
+  }>;
+  skipped: Array<{ user_id: number; email: string; reason: string; pending_id?: number }>;
+  ambiguous: Array<{ user_id: number; email: string; reason: string }>;
 }
 
 export interface PanelNextDefense {
@@ -834,6 +913,8 @@ export interface PanelEvaluationPendingRow {
   application_id: number;
   research_title: string;
   lead_researcher: string;
+  proponents?: Proponent[];
+  adviser_name?: string;
   department: string;
   stage: string;
   stage_label: string;
@@ -842,6 +923,12 @@ export interface PanelEvaluationPendingRow {
   position_label: string;
   next_defense: PanelNextDefense | null;
   submitted_at?: string | null;
+  review_key?: string | null;
+  approval_stage?: string;
+  approval_stage_label?: string;
+  responsibility?: string;
+  action?: string;
+  action_label?: string;
 }
 
 export interface PanelEvaluationCompletedRow {
@@ -849,6 +936,8 @@ export interface PanelEvaluationCompletedRow {
   application_id: number | null;
   research_title: string;
   lead_researcher: string;
+  proponents?: Proponent[];
+  adviser_name?: string;
   department: string;
   stage: string;
   stage_label: string;
@@ -857,8 +946,15 @@ export interface PanelEvaluationCompletedRow {
   comments: string;
   has_signature: boolean;
   attempt: number;
+  submitted_at?: string | null;
   decided_at?: string | null;
   created_at?: string | null;
+  review_key?: string | null;
+  approval_stage?: string;
+  approval_stage_label?: string;
+  responsibility?: string;
+  action?: string;
+  action_label?: string;
 }
 
 export type PanelEvaluationsEnvelope =
@@ -1576,9 +1672,36 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: (applicationID) => ({ url: `/applications/${applicationID}/panel/unlock-correction/`, method: 'POST', body: {} }),
 		invalidatesTags: ['Workflow'],
 	  }),
-	  getPanelInvitations: builder.query<PanelInvitation[], void>({
-		query: () => '/panel/invitations/',
+	  getPanelInvitations: builder.query<PanelInvitation[], { include_history?: boolean } | void>({
+		query: (arg) => `/panel/invitations/${arg?.include_history ? '?include_history=1' : ''}`,
 		providesTags: ['Workflow'],
+	  }),
+	  getReviewQueueClears: builder.query<ReviewQueueClearRecord, ReviewQueueName>({
+		query: (queue) => `/review-queue-clear/?queue=${queue}`,
+		providesTags: ['Workflow'],
+	  }),
+	  clearReviewQueueItems: builder.mutation<ReviewQueueClearRecord, {
+		queue: ReviewQueueName;
+		keys: string[];
+		action?: 'clear' | 'restore';
+	  }>({
+		query: ({ queue, keys, action = 'clear' }) => ({
+		  url: `/review-queue-clear/?queue=${queue}`,
+		  method: 'POST',
+		  body: { action, keys },
+		}),
+		invalidatesTags: ['Workflow'],
+	  }),
+	  getPanelRegistrationReconciliation: builder.query<PanelRegistrationReconciliationReport, void>({
+		query: () => '/panel-registrations/reconcile/',
+	  }),
+	  applyPanelRegistrationReconciliation: builder.mutation<PanelRegistrationReconciliationReport, { user_ids?: number[] } | void>({
+		query: (body) => ({
+		  url: '/panel-registrations/reconcile/',
+		  method: 'POST',
+		  body: { apply: true, ...(body || {}) },
+		}),
+		invalidatesTags: ['Accounts'],
 	  }),
 	  respondAssignment: builder.mutation<any, { assignmentID: number; decision: 'accept' | 'decline'; reason?: string }>({
 		query: ({ assignmentID, ...body }) => ({ url: `/panel/assignments/${assignmentID}/respond/`, method: 'POST', body }),
@@ -1826,6 +1949,10 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useReplaceNominationAssignmentMutation,
 	useUnlockPanelCorrectionMutation,
 	useGetPanelInvitationsQuery,
+	useGetReviewQueueClearsQuery,
+	useClearReviewQueueItemsMutation,
+	useGetPanelRegistrationReconciliationQuery,
+	useApplyPanelRegistrationReconciliationMutation,
 	useRespondAssignmentMutation,
 	useAttachSignatureMutation,
 	useDecideApplicationMutation,

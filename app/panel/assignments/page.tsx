@@ -42,7 +42,7 @@ export default function PanelAssignmentsPage() {
   const [respondAssignment, { isLoading: responding }] = useRespondAssignmentMutation();
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const registrationApproved = panelRegistration?.status === 'approved';
+  const registrationApproved = panelRegistration?.eligible ?? panelRegistration?.status === 'approved';
 
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
@@ -77,8 +77,10 @@ export default function PanelAssignmentsPage() {
       await respondAssignment({ assignmentID: invitation.assignment_id, decision: accept ? 'accept' : 'decline', reason }).unwrap();
       setNotice({ type: 'ok', text: `Invitation ${accept ? 'accepted' : 'declined'}.` });
       await Promise.all([refetchInvitations(), refetch()]);
+      return true;
     } catch (err) {
       setNotice({ type: 'err', text: workflowErrorText(err) });
+      return false;
     } finally {
       setBusyId(null);
     }
@@ -130,8 +132,8 @@ export default function PanelAssignmentsPage() {
                 key={invitation.assignment_id}
                 invitation={invitation}
                 busy={responding && busyId === `invite-${invitation.assignment_id}`}
-                canAccept={registrationApproved}
-                onRespond={(item, accept, reason) => void onRespond(item, accept, reason)}
+                canAccept={invitation.can_accept ?? registrationApproved}
+                onRespond={onRespond}
               />
             ))}
           </ul>

@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import PanelSidebar from '@/components/common/panel/Sidebar';
-import { DefenseReviews, ReviewInvitations } from './ReviewTasks';
+import { DefenseReviews } from './ReviewTasks';
 import PanelBreadcrumbs from '@/components/common/panel/PanelBreadcrumbs';
-import { AdviserNominationReviews } from '@/components/common/workflow/NominationReviews';
+import { NominationReviewQueue } from '@/components/common/workflow/NominationReviews';
 import { StudentRegistrationReviewQueue } from '@/components/common/workflow/Registrations';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
@@ -30,10 +30,9 @@ function ReviewQueues() {
           </Link>
         ))}
       </nav>
-      {queue === 'registrations' ? <StudentRegistrationReviewQueue includeApplications /> : <>
-        {queue === 'nominations' ? <AdviserNominationReviews /> : <DefenseReviews key={queue} stage={queue} label={label} />}
-        <ReviewInvitations key={`invites-${queue}`} queue={queue} label={label} />
-      </>}
+      {queue === 'registrations' ? <StudentRegistrationReviewQueue includeApplications />
+        : queue === 'nominations' ? <NominationReviewQueue />
+          : <DefenseReviews key={queue} stage={queue} label={label} />}
     </div>
   );
 }
@@ -48,7 +47,7 @@ export default function PanelReviewsPage() {
         subtitle="Choose a queue to review submissions and respond to your invitations."
       />
 
-      <Suspense fallback={<p>Loading review queues…</p>}><ReviewQueues /></Suspense>
+      <Suspense fallback={<p>Loading review queues.</p>}><ReviewQueues /></Suspense>
     </DashboardShell>
   );
 }
