@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 
 import AppSidebar from '@/components/common/workflow/AppSidebar';
+import { OutstandingBadge, useReviewCounts } from './ReviewCounts';
 
 /**
  * Panel / adviser workspace sidebar — configuration over the shared
@@ -20,6 +21,8 @@ import AppSidebar from '@/components/common/workflow/AppSidebar';
  * duplicated as sidebar entries.
  */
 export default function PanelSidebar() {
+  const counts = useReviewCounts();
+  const total = counts && Object.values(counts).reduce((sum, count) => sum + count, 0);
   return (
     <AppSidebar
       workspaceLabel="Panel workspace"
@@ -38,7 +41,8 @@ export default function PanelSidebar() {
         {
           label: 'Review & Results',
           items: [
-            { name: 'Review Queue', href: '/panel/reviews', icon: ClipboardCheck },
+            { name: 'Review Queue', href: '/panel/reviews', icon: ClipboardCheck,
+              badge: total ? <OutstandingBadge count={total} /> : null },
             { name: 'Evaluation and Results', href: '/panel/evaluations', icon: ListChecks },
           ],
         },

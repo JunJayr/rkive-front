@@ -129,6 +129,9 @@ export interface PanelNominationInput {
 }
 
 export interface PanelNomination {
+  student_email?: string;
+  my_reviews?: PersonalReview[];
+  my_approval?: boolean | null;
   nomination_id: number;
   id: number;
   panelID: number;
@@ -444,6 +447,8 @@ export interface StageGate {
 }
 
 export interface WorkflowApplication {
+  student_email?: string;
+  my_reviews?: PersonalReview[];
   application_id: number;
   id: number;
   stage: WorkflowStage;
@@ -565,6 +570,8 @@ export interface PanelRegistrationEligibility {
 }
 
 export interface PanelInvitation extends PanelAssignment {
+  previous_attempt?: boolean;
+  nomination_status?: NominationStatus | null;
   nomination_id?: number | null;
   can_respond: boolean;
   can_accept?: boolean;
@@ -574,6 +581,7 @@ export interface PanelInvitation extends PanelAssignment {
   is_history?: boolean;
   created_at?: string | null;
   application: {
+    student_email?: string;
     application_id: number;
     stage: WorkflowStage;
     stage_label?: string;
@@ -645,6 +653,8 @@ export interface StudentProponentRecord {
 
 /** GET/POST /registration/student/ — serialize_student_registration(). */
 export interface StudentRegistration {
+  my_review?: boolean;
+  my_reviews?: PersonalReview[];
   user_id?: number;
   email?: string;
   first_name?: string;
@@ -681,6 +691,8 @@ export interface PublicAdviserOption {
 /** Pre-account registration application — serialize_pending_registration().
  * No UserAccount exists for these records until approval. */
 export interface PendingRegistrationRecord {
+  my_review?: boolean;
+  my_reviews?: PersonalReview[];
   pending_id: number;
   id?: number;
   kind: 'student' | 'panel';
@@ -759,16 +771,9 @@ export interface PanelListParams {
   to?: string;
 }
 
-export type ReviewQueueName =
-  | 'student_registrations' | 'panel_nominations'
-  | 'concept_defense' | 'proposal_defense' | 'final_defense';
+export type ReviewCounts = Record<'registrations' | 'nominations' | 'concept' | 'proposal' | 'final', number>;
+export type PersonalReview = { decision: string; reason: string; date: string; attempt?: number };
 
-export interface ReviewQueueClearRecord {
-  queue: ReviewQueueName;
-  count: number;
-  keys: string[];
-  cleared: Array<{ item_key: string; cleared_at?: string | null }>;
-}
 
 export interface PanelRegistrationReconciliationReport {
   dry_run: boolean;
@@ -910,6 +915,7 @@ export interface PanelAssignmentRow {
 }
 
 export interface PanelEvaluationPendingRow {
+  student_email?: string;
   application_id: number;
   research_title: string;
   lead_researcher: string;
@@ -932,6 +938,8 @@ export interface PanelEvaluationPendingRow {
 }
 
 export interface PanelEvaluationCompletedRow {
+  student_email?: string;
+  status: string;
   evaluation_id: number;
   application_id: number | null;
   research_title: string;
@@ -1676,21 +1684,9 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: (arg) => `/panel/invitations/${arg?.include_history ? '?include_history=1' : ''}`,
 		providesTags: ['Workflow'],
 	  }),
-	  getReviewQueueClears: builder.query<ReviewQueueClearRecord, ReviewQueueName>({
-		query: (queue) => `/review-queue-clear/?queue=${queue}`,
-		providesTags: ['Workflow'],
-	  }),
-	  clearReviewQueueItems: builder.mutation<ReviewQueueClearRecord, {
-		queue: ReviewQueueName;
-		keys: string[];
-		action?: 'clear' | 'restore';
-	  }>({
-		query: ({ queue, keys, action = 'clear' }) => ({
-		  url: `/review-queue-clear/?queue=${queue}`,
-		  method: 'POST',
-		  body: { action, keys },
-		}),
-		invalidatesTags: ['Workflow'],
+	  getReviewQueueCounts: builder.query<ReviewCounts, void>({
+		query: () => '/review-queue-counts/',
+		providesTags: ['Workflow', 'Registrations'],
 	  }),
 	  getPanelRegistrationReconciliation: builder.query<PanelRegistrationReconciliationReport, void>({
 		query: () => '/panel-registrations/reconcile/',
@@ -1949,8 +1945,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useReplaceNominationAssignmentMutation,
 	useUnlockPanelCorrectionMutation,
 	useGetPanelInvitationsQuery,
-	useGetReviewQueueClearsQuery,
-	useClearReviewQueueItemsMutation,
+	useGetReviewQueueCountsQuery,
 	useGetPanelRegistrationReconciliationQuery,
 	useApplyPanelRegistrationReconciliationMutation,
 	useRespondAssignmentMutation,

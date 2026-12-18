@@ -287,8 +287,9 @@ export function StudentRegistrationCard() {
 /* -------------------------------------------------------------------------- */
 
 export function StudentRegistrationReviewQueue({ includeApplications = false }: { includeApplications?: boolean }) {
-  const existing = useGetAssignedStudentRegistrationsQuery();
-  const applications = useGetPendingStudentQueueQuery(undefined, { skip: !includeApplications, refetchOnMountOrArgChange: true });
+  const refresh = { refetchOnMountOrArgChange: true, pollingInterval: 30000 };
+  const existing = useGetAssignedStudentRegistrationsQuery(undefined, refresh);
+  const applications = useGetPendingStudentQueueQuery(undefined, { ...refresh, skip: !includeApplications });
   const [review, { isLoading: reviewing }] = useReviewStudentRegistrationMutation();
   const [reviewApplication, { isLoading: reviewingApplication }] = useReviewPendingStudentRegistrationMutation();
   const decide = async (registration: StudentRegistration | PendingRegistrationRecord, decision: RegistrationDecision, reason: string) => {
@@ -306,7 +307,6 @@ export function StudentRegistrationReviewQueue({ includeApplications = false }: 
       retry={() => { void existing.refetch(); if (includeApplications) void applications.refetch(); }}
       busy={reviewing || reviewingApplication}
       decide={decide}
-      allowClear={includeApplications}
     />
   );
 }

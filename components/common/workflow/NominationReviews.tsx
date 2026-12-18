@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { FiUsers } from 'react-icons/fi';
 import { toast } from 'react-toastify';
 
@@ -21,8 +21,9 @@ import {
 import { useAppSelector } from '@/redux/hooks';
 import { FacultySelector } from './FacultySelector';
 import ReviewQueue, {
-  QueueBadge, usePersistedReviewQueue, type ReviewQueueMessage, type ReviewQueueTab,
+  DecisionHistory, PersonalBadge, QueueBadge, ReviewDetails, type ReviewQueueMessage,
 } from './ReviewQueue';
+import { invitationItem, nominationOutcome, researchFields } from './reviewFilters';
 import StageStepper, { type StageStep } from './StageStepper';
 import { formatDateTime, workflowErrorText, workflowInputClass } from './errors';
 
@@ -94,35 +95,6 @@ function InvitationList({ nomination }: { nomination: PanelNomination }) {
   );
 }
 
-type NominationItem =
-  | { kind: 'nomination'; id: string; nomination: PanelNomination; reviewKey: string | null; actionable: boolean }
-  | { kind: 'invitation'; id: string; invitation: PanelInvitation; reviewKey: string | null; actionable: boolean };
-
-function nominationBadges(nomination: PanelNomination, role: string) {
-  const badges: Array<{ label: string; tone: 'neutral' | 'gold' | 'success' | 'danger' | 'navy' }> = [];
-  if (role === 'department_head') badges.push({ label: 'Department Head Review', tone: 'navy' });
-  else badges.push({ label: 'Adviser Review', tone: 'navy' });
-  if (['submitted', 'pending'].includes(nomination.status)) {
-    badges.push({ label: 'Awaiting Adviser Approval', tone: 'gold' });
-  } else if (['adviser_approved', 'panel_invited'].includes(nomination.status)) {
-    badges.push({ label: 'Awaiting Department Head Approval', tone: 'gold' });
-  } else if (nomination.status === 'approved') {
-    badges.push({ label: 'Approved', tone: 'success' });
-  } else if (nomination.status === 'rejected') {
-    badges.push({ label: 'Rejected', tone: 'danger' });
-  } else if (nomination.status === 'revision_required') {
-    badges.push({ label: 'Revision Required', tone: 'danger' });
-  }
-  return badges;
-}
-
-/**
- * Unified Panel Nominations queue for Advisers and Department Heads.
- *
- * Adviser reviews, Department Head final approvals and the panelist's own
- * invitation responses live in one tabbed queue. Technical identifiers and
- * attempt numbers are never shown; the research title is the card heading.
- */
 export function NominationReviewQueue() {
   const role = useAppSelector((state) => state.auth.accountType);
   const isHead = role === 'department_head';
@@ -137,46 +109,14 @@ export function NominationReviewQueue() {
   const { data: faculty = [] } = useGetFacultyQuery();
   const [comments, setComments] = useState<Record<number, string>>({});
   const [replacements, setReplacements] = useState<Record<number, string>>({});
-  const [tab, setTab] = useState<ReviewQueueTab>('Queue');
-  const [selected, setSelected] = useState<string[]>([]);
   const [message, setMessage] = useState<ReviewQueueMessage>(null);
-  const queue = usePersistedReviewQueue('panel_nominations');
-
-  const items: NominationItem[] = useMemo(() => {
-    const rows: NominationItem[] = (nominations.data ?? []).map((nomination) => {
-      const actionable = isHead
-        ? ['adviser_approved', 'panel_invited'].includes(nomination.status)
-        : ['submitted', 'pending'].includes(nomination.status);
-      return {
-        kind: 'nomination', id: `nomination-${nomination.nomination_id}`,
-        nomination, reviewKey: nomination.review_key ?? null, actionable,
-      };
-    });
-    for (const invitation of invitations.data ?? []) {
-      // Nomination-generated invitations belong to this queue; defense
-      // queue invitations are shown with their own defense stage.
-      if (invitation.nomination_id == null) continue;
-      rows.push({
-        kind: 'invitation', id: `invitation-${invitation.assignment_id}`,
-        invitation, reviewKey: invitation.review_key ?? null,
-        actionable: Boolean(invitation.can_respond && invitation.response === 'pending'),
-      });
-    }
-    return rows;
-  }, [nominations.data, invitations.data, isHead]);
-
-  const pending = items.filter((item) => item.actionable);
-  const reviewed = items.filter((item) => !item.actionable && item.reviewKey && !queue.isCleared(item.reviewKey));
-  const cleared = items.filter((item) => item.reviewKey && queue.isCleared(item.reviewKey));
-  const groups: Record<ReviewQueueTab, NominationItem[]> = {
-    Queue: [...pending, ...reviewed], Pending: pending, Reviewed: reviewed, Cleared: cleared,
-  };
-  const counts = {
-    Queue: groups.Queue.length, Pending: pending.length,
-    Reviewed: reviewed.length, Cleared: cleared.length,
-  };
-  const clearedKeys = cleared.map((item) => item.reviewKey).filter((key): key is string => Boolean(key));
-  const selectedKeys = clearedKeys.filter((key) => selected.includes(key));
+  const items = [
+    ...(nominations.data ?? []).filter(row => row.status !== 'draft').map(nomination => ({
+      ...researchFields(nomination), kind: 'nomination' as const, nomination,
+      outcome: nominationOutcome(nomination, isHead),
+    })),
+    ...(invitations.data ?? []).filter(row => row.nomination_id != null).map(invitationItem),
+  ];
 
   const decide = async (nomination: PanelNomination, decision: RegistrationDecision) => {
     setMessage(null);
@@ -191,6 +131,7 @@ export function NominationReviewQueue() {
       } else {
         await reviewAdviser({ nomination_id: nomination.nomination_id, decision, comments: text }).unwrap();
       }
+      setComments(prev => ({ ...prev, [nomination.nomination_id]: '' }));
       setMessage({
         tone: 'success',
         text: isHead
@@ -243,25 +184,17 @@ export function NominationReviewQueue() {
   const busy = reviewingAdviser || reviewingHead || responding || assigning;
   const loading = nominations.isLoading || invitations.isLoading;
   const failed = nominations.isError || invitations.isError;
-  const rows = groups[tab];
-
-  const renderNomination = (nomination: PanelNomination, selectable: boolean, actionable: boolean, key?: string | null) => (
-    <li key={`n-${nomination.nomination_id}`} className="[overflow-wrap:anywhere] px-5 py-5 sm:px-6">
+  const renderNomination = (nomination: PanelNomination, outcome: ReturnType<typeof nominationOutcome>) => {
+    const actionable = outcome === 'Needs Review';
+    return (
+    <li key={`n-${nomination.nomination_id}-${nomination.attempt}-${outcome}`} className="[overflow-wrap:anywhere] px-5 py-5 sm:px-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            {selectable && key ? (
-              <input
-                type="checkbox"
-                checked={selected.includes(key)}
-                onChange={() => setSelected((prev) => prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key])}
-                aria-label={`Select ${nomination.research_title || 'nomination'}`}
-                className="h-4 w-4 cursor-pointer accent-brandNavy"
-              />
-            ) : null}
-            {nominationBadges(nomination, role).map((badge) => (
-              <QueueBadge key={badge.label} label={badge.label} tone={badge.tone} />
-            ))}
+            <PersonalBadge outcome={outcome} />
+            <QueueBadge label={isHead ? 'Department Head Review' : 'Adviser Review'} tone="navy" />
+            <span className="text-xs text-mutedSlate">Overall:</span>
+            <StatusBadge status={nomination.status} />
           </div>
           <h3 className="mt-2 font-sans text-[15px] font-bold text-ink">{nomination.research_title || 'Untitled research'}</h3>
           <dl className="mt-1 grid gap-1 text-xs text-mutedSlate sm:grid-cols-2">
@@ -273,9 +206,8 @@ export function NominationReviewQueue() {
         </div>
       </div>
 
-      <details className="mt-3 rounded-xl border border-brandBorder bg-brandSurface/60 p-3">
-        <summary className="cursor-pointer text-xs font-bold text-brandNavy">Review details</summary>
-        <div className="mt-3 space-y-3">
+      <ReviewDetails actionable={actionable}>
+          <DecisionHistory reviews={nomination.my_reviews} />
           <NominationStageTracker nomination={nomination} />
           {!!nomination.faculty_roster?.length && (
             <p className="text-xs text-mutedSlate">
@@ -283,13 +215,11 @@ export function NominationReviewQueue() {
             </p>
           )}
           <InvitationList nomination={nomination} />
-          {!!nomination.decision_reason && (
-            <p className="text-xs text-[#9c2b2b]">Decision reason: {nomination.decision_reason}</p>
+          {!!nomination.decision_reason && nomination.decision_reason !== nomination.my_reviews?.[0]?.reason && (
+            <p className="text-xs text-[#9c2b2b]">Overall decision reason: {nomination.decision_reason}</p>
           )}
-        </div>
-      </details>
 
-      {!!nomination.panel_invitations?.filter((i) => i.response === 'declined').length && isHead && (
+      {actionable && isHead && nomination.panel_invitations?.some(i => i.response === 'declined') && (
         <div className="mt-3 space-y-3">
           {nomination.panel_invitations.filter((i) => i.response === 'declined').map((declined) => {
             const assignedIds = new Set((nomination.panel_invitations ?? []).map((i) => i.faculty_id));
@@ -341,8 +271,10 @@ export function NominationReviewQueue() {
           />
         </div>
       )}
+      </ReviewDetails>
     </li>
-  );
+    );
+  };
 
   return (
     <ReviewQueue
@@ -353,45 +285,12 @@ export function NominationReviewQueue() {
           ? 'Final step: Adviser-approved nominations and panel invitation responses awaiting your decision.'
           : 'Review nominations assigned to you and respond to your panel invitations.'
       }
-      ariaLabel="Panel nomination reviews"
-      counts={counts}
-      activeTab={tab}
-      onTabChange={(next) => { setTab(next); setSelected([]); setMessage(null); queue.setMessage(null); }}
-      onClearReviewed={() => void queue.clear(reviewed.map((item) => item.reviewKey).filter((key): key is string => Boolean(key)))}
-      onRestoreSelected={() => void queue.restore(selectedKeys)}
-      selectedCount={selectedKeys.length}
-      clearBusy={queue.busy || busy}
-      clearDisabled={failed || busy}
-      loading={loading}
-      failed={failed}
+      items={items} loading={loading} failed={failed} message={message}
       onRetry={() => { void nominations.refetch(); void invitations.refetch(); }}
-      message={message ?? queue.message}
-      emptyTitle={
-        tab === 'Queue' ? 'Your nomination queue is empty'
-          : tab === 'Cleared' ? 'No cleared nominations'
-            : tab === 'Reviewed' ? 'No reviewed nominations'
-              : 'No pending nominations'
-      }
-      emptyDescription={
-        tab === 'Cleared' ? 'Reviewed nominations you clear appear here and can be restored at any time.'
-          : tab === 'Reviewed' ? 'Your nomination decisions and invitation responses will appear here.'
-            : 'New nominations and panel invitations will appear here.'
-      }
     >
-      {rows.length > 0 && (
-        <ul className="divide-y divide-brandBorder">
-          {rows.map((item) => item.kind === 'invitation' ? (
-            <InvitationCard
-              key={item.id}
-              invitation={item.invitation}
-              busy={responding}
-              onRespond={answer}
-            />
-          ) : renderNomination(
-            item.nomination, tab === 'Cleared', item.actionable, item.reviewKey,
-          ))}
-        </ul>
-      )}
+      {item => item.kind === 'invitation'
+        ? <InvitationCard key={item.id} invitation={item.invitation} busy={responding} onRespond={answer} />
+        : renderNomination(item.nomination, item.outcome)}
     </ReviewQueue>
   );
 }

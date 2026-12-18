@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import { ChevronDown, UserCheck, Users } from 'lucide-react';
 import type { PendingRegistrationRecord, RegistrationDecision, StudentRegistration } from '@/redux/features/authApiSlice';
-import { Notice, StatusBadge } from '@/components/common/Feedback';
+import { Notice } from '@/components/common/Feedback';
 import DecisionButtons from './DecisionButtons';
-import ReviewQueue, { usePersistedReviewQueue, type ReviewQueueMessage, type ReviewQueueTab } from './ReviewQueue';
+import ReviewQueue, { DecisionHistory, PersonalBadge, type ReviewQueueMessage } from './ReviewQueue';
+import { decisionOutcome, type Outcome } from './reviewFilters';
 import { formatDateTime, workflowErrorText } from './errors';
 
 type Registration = StudentRegistration | PendingRegistrationRecord;
@@ -15,15 +16,9 @@ type Props = {
   failed: boolean;
   retry: () => void;
   busy: boolean;
-  allowClear: boolean;
   decide: (row: Registration, decision: RegistrationDecision, reason: string) => Promise<void>;
 };
 
-const labels: Record<string, string> = {
-  submitted: 'Pending review', approved: 'Approved', rejected: 'Rejected',
-  revision_required: 'Revision requested', draft: 'Draft',
-};
-const decidedStatuses = ['approved', 'rejected', 'revision_required'];
 const columns = 'xl:grid xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_8rem_9rem_8rem] xl:items-center xl:gap-4';
 const date = new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -31,8 +26,8 @@ function rowId(row: Registration) {
   return 'pending_id' in row ? `application-${row.pending_id}` : `student-${row.user_id}`;
 }
 
-function RegistrationRow({ row, busy, decide, selected, toggle }: {
-  row: Registration; selected: boolean; toggle?: () => void;
+function RegistrationRow({ row, busy, decide, outcome }: {
+  row: Registration; outcome: Outcome;
 } & Pick<Props, 'busy' | 'decide'>) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -61,9 +56,6 @@ function RegistrationRow({ row, busy, decide, selected, toggle }: {
     <li className="[overflow-wrap:anywhere]">
       <div className={`${columns} flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 text-xs text-slate-600 sm:px-6`}>
         <div className="flex w-full min-w-0 items-center gap-3">
-          {toggle && <input type="checkbox" checked={selected} onChange={toggle}
-            aria-label={`Select ${name}, ${formatDateTime(row.submitted_at)}`}
-            className="h-4 w-4 shrink-0 cursor-pointer accent-brandNavy" />}
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brandNavy-50 font-bold uppercase text-brandNavy" aria-hidden>
             {name.split(/\s+/).slice(0, 2).map(part => part[0]).join('')}
           </span>
@@ -77,10 +69,10 @@ function RegistrationRow({ row, busy, decide, selected, toggle }: {
           <p className="mt-1 flex items-center gap-1"><Users size={13} aria-hidden /> {count} {count === 1 ? 'proponent' : 'proponents'}</p>
         </div>
         <div><span className="xl:sr-only">Submitted </span>{row.submitted_at ? date.format(new Date(row.submitted_at)) : '-'}</div>
-        <div><StatusBadge status={row.status} label={labels[row.status]} /></div>
+        <div><PersonalBadge outcome={outcome} /></div>
         <button type="button" className={`${pending ? 'rk-btn-primary' : 'rk-btn-secondary'} rk-btn-sm ml-auto min-h-10 xl:min-h-8`}
           aria-expanded={open} aria-controls={`details-${id}`} onClick={() => setOpen(!open)}>
-          {open ? 'Close' : pending ? 'Review' : 'View details'}<span className="sr-only"> for {name}</span>
+          {open ? 'Close' : pending ? 'Review' : 'View Details'}<span className="sr-only"> for {name}</span>
           <ChevronDown size={15} className={open ? 'rotate-180' : ''} aria-hidden />
         </button>
       </div>
@@ -90,7 +82,8 @@ function RegistrationRow({ row, busy, decide, selected, toggle }: {
             ['Registration', application ? 'New account' : 'Existing student'],
             ['Adviser', row.adviser_name || 'You'],
             ['Submitted', formatDateTime(row.submitted_at)],
-            ['Reviewed', pending ? 'Awaiting review' : formatDateTime(application ? row.reviewed_at : row.approved_at)],
+            ['Overall status', row.status.replaceAll('_', ' ')],
+            ['Reviewed', pending ? 'Awaiting review' : formatDateTime(row.my_reviews?.[0]?.date ?? (application ? row.reviewed_at : row.approved_at))],
           ].map(([label, value]) => <div key={label}><dt className="mb-1 font-bold text-ink">{label}</dt><dd>{value}</dd></div>)}
         </dl>
         {count > 0 && <div>
@@ -105,7 +98,8 @@ function RegistrationRow({ row, busy, decide, selected, toggle }: {
             ))}
           </ul>
         </div>}
-        {row.reason && <p className="whitespace-pre-wrap text-sm"><strong>Decision reason: </strong>{row.reason}</p>}
+        <DecisionHistory reviews={row.my_reviews} />
+        {row.reason && row.reason !== row.my_reviews?.[0]?.reason && <p className="whitespace-pre-wrap text-sm"><strong>Decision reason: </strong>{row.reason}</p>}
         {pending && <div className="space-y-3">
           {application && <p className="text-xs text-slate-600">Approval creates the student&apos;s login account.</p>}
           <div>
@@ -121,32 +115,15 @@ function RegistrationRow({ row, busy, decide, selected, toggle }: {
   );
 }
 
-export default function RegistrationInbox({ registrations, loading, failed, retry, busy, allowClear, decide }: Props) {
-  const [filter, setFilter] = useState<ReviewQueueTab>('Queue');
+export default function RegistrationInbox({ registrations, loading, failed, retry, busy, decide }: Props) {
   const [localMessage, setLocalMessage] = useState<ReviewQueueMessage>(null);
-  const [selected, setSelected] = useState<string[]>([]);
-  const queue = usePersistedReviewQueue('student_registrations');
-
-  const pending = registrations.filter(row => row.status === 'submitted');
-  const decided = registrations.filter(row => decidedStatuses.includes(row.status));
-  const reviewed = decided.filter(row => !row.review_key || !queue.isCleared(row.review_key));
-  const archived = decided.filter(row => row.review_key && queue.isCleared(row.review_key));
-  const groups: Record<ReviewQueueTab, Registration[]> = {
-    Queue: [...pending, ...reviewed],
-    Pending: pending,
-    Reviewed: reviewed,
-    Cleared: archived,
-  };
-  const rows = groups[filter];
-  const clearableKeys = reviewed.map(row => row.review_key).filter((key): key is string => Boolean(key));
-  const chosen = archived
-    .map(row => row.review_key)
-    .filter((key): key is string => Boolean(key))
-    .filter(key => selected.includes(key));
-  const counts = {
-    Queue: groups.Queue.length, Pending: pending.length,
-    Reviewed: reviewed.length, Cleared: archived.length,
-  };
+  const items = registrations.filter(row => row.status !== 'draft').map(row => ({
+    row, department: row.department, date: row.submitted_at,
+    outcome: row.status === 'submitted' ? 'Needs Review' as const
+      : decisionOutcome(row.my_review === false ? undefined : row.status),
+    search: [row.first_name, row.last_name, row.email, row.adviser_name,
+      ...row.proponents.flatMap(person => [person.name, person.email])].join(' '),
+  }));
 
   const review: Props['decide'] = async (row, decision, reason) => {
     await decide(row, decision, reason);
@@ -163,42 +140,10 @@ export default function RegistrationInbox({ registrations, loading, failed, retr
       title="Student registrations"
       icon={<UserCheck size={18} aria-hidden />}
       description="Open a registration to check the research group and review its details."
-      ariaLabel="Student registrations"
-      counts={counts}
-      activeTab={filter}
-      onTabChange={(tab) => { setFilter(tab); setSelected([]); setLocalMessage(null); queue.setMessage(null); }}
-      onClearReviewed={allowClear ? () => void queue.clear(clearableKeys) : undefined}
-      onRestoreSelected={allowClear ? () => void queue.restore(chosen) : undefined}
-      selectedCount={chosen.length}
-      clearBusy={queue.busy || busy}
-      clearDisabled={failed || busy || !clearableKeys.length}
-      loading={loading || (allowClear && queue.loading)}
-      failed={failed || (allowClear && queue.failed)}
-      onRetry={() => { retry(); if (allowClear) void queue.retry(); }}
-      message={queue.message ?? localMessage}
-      emptyTitle={
-        filter === 'Queue' ? 'Your registration queue is empty'
-          : filter === 'Cleared' ? 'No cleared registrations'
-            : filter === 'Reviewed' ? 'No reviewed registrations'
-              : 'No pending registrations'
-      }
-      emptyDescription={
-        filter === 'Cleared' ? 'Registrations you clear after reviewing appear here and can be restored at any time.'
-          : filter === 'Reviewed' ? 'Your registration decisions will appear here.'
-            : 'New submissions and revisions will appear here for review.'
-      }
+      items={items} loading={loading} failed={failed} onRetry={retry} message={localMessage}
     >
-      {rows.length > 0 && (
-        <ul className="divide-y divide-brandBorder">
-          {rows.map(row => {
-            const key = row.review_key ?? '';
-            return <RegistrationRow key={`${rowId(row)}:${row.attempts ?? ''}:${row.status}`} row={row} busy={busy} decide={review}
-              selected={Boolean(key) && selected.includes(key)}
-              toggle={filter === 'Cleared' && key ? () => setSelected(prev =>
-                prev.includes(key) ? prev.filter(item => item !== key) : [...prev, key]) : undefined} />;
-          })}
-        </ul>
-      )}
+      {({ row, outcome }) => <RegistrationRow key={`${rowId(row)}:${row.attempts}:${row.status}`}
+        row={row} outcome={outcome} busy={busy} decide={review} />}
     </ReviewQueue>
   );
 }

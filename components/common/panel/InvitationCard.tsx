@@ -6,7 +6,7 @@ import { Check, X } from 'lucide-react';
 
 import { StatusBadge } from '@/components/common/Feedback';
 import ConfirmationModal from '@/components/common/workflow/ConfirmationModal';
-import { QueueBadge } from '@/components/common/workflow/ReviewQueue';
+import { QueueBadge, ReviewDetails } from '@/components/common/workflow/ReviewQueue';
 import type { PanelInvitation } from '@/redux/features/authApiSlice';
 
 const positionLabels: Record<string, string> = {
@@ -72,10 +72,9 @@ export default function InvitationCard({
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge
-              status={invitation.response}
-              label={invitation.response === 'pending' ? 'Awaiting Response' : undefined}
-            />
+            <QueueBadge label={invitation.response === 'pending' ? 'Needs Response'
+              : invitation.response === 'accepted' ? 'You: Accepted' : 'You: Declined'}
+              tone={invitation.response === 'pending' ? 'gold' : invitation.response === 'accepted' ? 'success' : 'danger'} />
             <QueueBadge label="Panel Invitation" tone="gold" />
             <QueueBadge label={position} tone="navy" />
             <QueueBadge label={application.department || 'No department'} />
@@ -83,6 +82,11 @@ export default function InvitationCard({
           <h3 className="mt-2 font-sans text-[15px] font-bold text-ink">
             {application.research_title || 'Untitled research'}
           </h3>
+          <ReviewDetails actionable={invitation.can_respond}>
+          {application.status && <div className="text-xs text-mutedSlate">
+            {invitation.previous_attempt ? 'At response' : 'Overall'}: <StatusBadge status={invitation.nomination_status || application.status} />
+          </div>}
+          {invitation.response_reason && <p className="whitespace-pre-wrap text-sm text-[#9c2b2b]">Reason: {invitation.response_reason}</p>}
           <dl className="mt-2 grid gap-1 text-xs text-mutedSlate sm:grid-cols-2">
             <div><dt className="inline font-bold text-ink">Lead researcher: </dt><dd className="inline">{application.lead_researcher || '-'}</dd></div>
             <div><dt className="inline font-bold text-ink">Adviser: </dt><dd className="inline">{application.adviser_name || '-'}</dd></div>
@@ -96,15 +100,13 @@ export default function InvitationCard({
               Proponents: {application.proponents.map((person) => person.name).filter(Boolean).join(', ')}
             </p>
           )}
-          {!!message && (
+          {invitation.can_respond && !!message && (
             <p className="mt-2 text-sm text-amber-900">
               {message}{' '}
               {showRegistrationLink && <Link className="rk-link" href="/panel/registration">Review panel registration</Link>}
             </p>
           )}
-        </div>
-        <div className="w-full shrink-0 xl:w-80">
-          <div className="flex flex-wrap gap-2">
+          {invitation.can_respond && <div className="flex flex-wrap gap-2">
             <button
               type="button"
               disabled={busy || !acceptable}
@@ -122,7 +124,8 @@ export default function InvitationCard({
             >
               <X size={14} aria-hidden /> Decline
             </button>
-          </div>
+          </div>}
+          </ReviewDetails>
         </div>
       </div>
 

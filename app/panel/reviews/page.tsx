@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import PanelSidebar from '@/components/common/panel/Sidebar';
+import { OutstandingBadge, useReviewCounts } from '@/components/common/panel/ReviewCounts';
 import { DefenseReviews } from './ReviewTasks';
 import PanelBreadcrumbs from '@/components/common/panel/PanelBreadcrumbs';
 import { NominationReviewQueue } from '@/components/common/workflow/NominationReviews';
@@ -17,6 +18,7 @@ const queues = [
 ] as const;
 
 function ReviewQueues() {
+  const counts = useReviewCounts();
   const value = useSearchParams().get('queue');
   const [queue, label] = queues.find(([key]) => key === value) ?? queues[0];
   return (
@@ -26,7 +28,7 @@ function ReviewQueues() {
           <Link key={key} href={`/panel/reviews?queue=${key}`} scroll={false}
             aria-current={key === queue ? 'page' : undefined}
             className={`grow rounded-lg px-3 py-3 text-center text-sm font-semibold ${key === queue ? 'bg-brandNavy text-white' : 'text-brandNavy hover:bg-brandSurface'}`}>
-            {title}
+            {title} <OutstandingBadge count={counts?.[key]} />
           </Link>
         ))}
       </nav>

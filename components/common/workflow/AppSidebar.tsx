@@ -13,6 +13,7 @@ import Spinner from '@/components/common/Spinner';
 
 export interface SidebarItem {
   name: string;
+  badge?: ReactNode;
   href: string;
   icon: ComponentType<{ size?: number; className?: string; 'aria-hidden'?: boolean }>;
   /** Match only the exact pathname (sample: dashboard root). */
@@ -144,6 +145,7 @@ export default function AppSidebar({
         ) : null}
         <Icon size={18} className={`shrink-0 ${active ? 'text-brandGold' : ''}`} aria-hidden />
         {showLabels ? <span className="min-w-0 flex-1 truncate">{item.name}</span> : null}
+        {item.badge && <span className={showLabels ? '' : 'absolute -right-1 -top-1'}>{item.badge}</span>}
       </Link>
     );
   };
