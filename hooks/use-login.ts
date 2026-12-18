@@ -40,12 +40,26 @@ export default function useLogin() {
   const loadRole = useServerRole();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
   useEffect(() => {
-    if (sessionStorage.getItem('rkive-expired')) {
-      sessionStorage.removeItem('rkive-expired');
-      setError('Your session has expired. Sign in again to continue.');
+    let active = true;
+    function showLogin() {
+      if (!active) return;
+      if (sessionStorage.getItem('rkive-expired')) {
+        sessionStorage.removeItem('rkive-expired');
+        setError('Your session has expired. Sign in again to continue.');
+      }
+      setCheckingSession(false);
     }
-  }, []);
+    if (localStorage.getItem('authState')) {
+      loadRole().then(dashboard => {
+        if (active) router.replace(dashboard);
+      }, showLogin);
+    } else {
+      showLogin();
+    }
+    return () => { active = false; };
+  }, [loadRole, router]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -71,5 +85,5 @@ export default function useLogin() {
       setBusy(false);
     }
   }
-  return { error, busy, onSubmit };
+  return { error, busy, checkingSession, onSubmit };
 }

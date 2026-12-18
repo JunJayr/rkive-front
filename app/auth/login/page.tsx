@@ -7,7 +7,8 @@ import { Field } from '@/components/common/auth/AuthFields';
 import useLogin from '@/hooks/use-login';
 
 export default function LoginPage() {
-  const { busy, error, onSubmit } = useLogin();
+  const { busy, error, checkingSession, onSubmit } = useLogin();
+  if (checkingSession) return null;
   return (
     <AuthLayout>
       <AuthHeading title="Welcome back">Sign in to your RKIVE account to continue.</AuthHeading>
