@@ -1,17 +1,43 @@
 'use client';
 
+import Link from 'next/link';
+import { Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import PanelSidebar from '@/components/common/panel/Sidebar';
+import { DefenseReviews, ReviewInvitations } from './ReviewTasks';
 import PanelBreadcrumbs from '@/components/common/panel/PanelBreadcrumbs';
 import { AdviserNominationReviews } from '@/components/common/workflow/NominationReviews';
 import { StudentRegistrationReviewQueue } from '@/components/common/workflow/Registrations';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 
-/**
- * Dedicated review queue page: new pre-account student registrations,
- * existing student academic registrations, and panel nomination reviews
- * where this member is the assigned Adviser.
- */
+const queues = [
+  ['registrations', 'Student Registrations'], ['nominations', 'Panel Nominations'],
+  ['concept', 'Concept Defense'], ['proposal', 'Proposal Defense'], ['final', 'Final Defense'],
+] as const;
+
+function ReviewQueues() {
+  const value = useSearchParams().get('queue');
+  const [queue, label] = queues.find(([key]) => key === value) ?? queues[0];
+  return (
+    <div className="space-y-5">
+      <nav aria-label="Review queues" className="flex flex-wrap gap-1 rounded-xl border border-brandBorder bg-white p-1.5">
+        {queues.map(([key, title]) => (
+          <Link key={key} href={`/panel/reviews?queue=${key}`} scroll={false}
+            aria-current={key === queue ? 'page' : undefined}
+            className={`grow rounded-lg px-3 py-3 text-center text-sm font-semibold ${key === queue ? 'bg-brandNavy text-white' : 'text-brandNavy hover:bg-brandSurface'}`}>
+            {title}
+          </Link>
+        ))}
+      </nav>
+      {queue === 'registrations' ? <StudentRegistrationReviewQueue includeApplications /> : <>
+        {queue === 'nominations' ? <AdviserNominationReviews /> : <DefenseReviews key={queue} stage={queue} label={label} />}
+        <ReviewInvitations key={`invites-${queue}`} queue={queue} label={label} />
+      </>}
+    </div>
+  );
+}
+
 export default function PanelReviewsPage() {
   return (
     <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel/notifications" dashboardHref="/panel" maxWidth="max-w-6xl">
@@ -19,13 +45,10 @@ export default function PanelReviewsPage() {
       <DashboardHeader
         eyebrow="Panel / Adviser workspace"
         title="Review Queue"
-        subtitle="Review student registrations and panel nominations assigned to you as Adviser."
+        subtitle="Choose a queue to review submissions and respond to your invitations."
       />
 
-      <div className="space-y-6">
-        <StudentRegistrationReviewQueue includeApplications />
-        <AdviserNominationReviews />
-      </div>
+      <Suspense fallback={<p>Loading review queues…</p>}><ReviewQueues /></Suspense>
     </DashboardShell>
   );
 }

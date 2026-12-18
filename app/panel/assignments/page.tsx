@@ -37,8 +37,8 @@ const RESPONSE_OPTIONS = [
 ];
 
 export default function PanelAssignmentsPage() {
-  const { data: invitations = [], refetch: refetchInvitations } = useGetPanelInvitationsQuery();
-  const { data: panelRegistration } = useGetPanelRegistrationQuery();
+  const { data: invitations = [], refetch: refetchInvitations } = useGetPanelInvitationsQuery(undefined, { refetchOnMountOrArgChange: true, pollingInterval: 30000 });
+  const { data: panelRegistration } = useGetPanelRegistrationQuery(undefined, { refetchOnMountOrArgChange: true });
   const [respondAssignment, { isLoading: responding }] = useRespondAssignmentMutation();
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -121,7 +121,7 @@ export default function PanelAssignmentsPage() {
       >
         {invitations.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-mutedSlate sm:px-6">
-            No pending panel invitations. New invitations from Department Heads will appear here.
+            No pending invitations. New nominations and defense assignments will appear here.
           </p>
         ) : (
           <ul className="divide-y divide-brandBorder/70">

@@ -34,7 +34,7 @@ import {
  */
 export default function PanelDashboardPage() {
   const { data: studentsPage, isLoading: loadingStudents } = useGetPanelStudentsQuery({ page: 1, page_size: 1 });
-  const { data: invitations = [] } = useGetPanelInvitationsQuery();
+  const { data: invitations = [] } = useGetPanelInvitationsQuery(undefined, { refetchOnMountOrArgChange: true, pollingInterval: 30000 });
   const { data: schedules = [], isError: schedulesError, error: schedulesErr, refetch: refetchSchedules } = useGetPanelSchedulesQuery();
   const { data: pendingEvals } = useGetPanelEvaluationsQuery({ tab: 'pending', page: 1, page_size: 1 });
   const { data: completedEvals } = useGetPanelEvaluationsQuery({ tab: 'completed', page: 1, page_size: 1 });

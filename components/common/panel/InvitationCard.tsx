@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { Check, X } from 'lucide-react';
 
 import { StatusBadge } from '@/components/common/Feedback';
@@ -31,8 +32,12 @@ export default function InvitationCard({
           <h3 className="mt-2 font-sans text-[15px] font-bold text-ink">{invitation.application.research_title || 'Untitled research'}</h3>
           <p className="mt-1 text-sm text-mutedSlate">Lead researcher: {invitation.application.lead_researcher || '—'}</p>
           <p className="mt-1 text-xs text-mutedSlate">
-            {invitation.application.stage.replace('_', ' ')} · attempt {invitation.application.attempt} · {invitation.application.status.replace(/_/g, ' ')}
+            {invitation.nomination_id ? `Panel Nomination #${invitation.nomination_id}` : `${invitation.application.stage} defense · attempt ${invitation.application.attempt}`}
           </p>
+          {!canAccept && <p className="mt-2 text-sm text-amber-900">
+            Your Department Head must approve your panel registration before you can accept.{' '}
+            <Link className="rk-link" href="/panel/registration">Check panel registration</Link>
+          </p>}
         </div>
         <div className="w-full shrink-0 xl:w-96">
           <label htmlFor={`invite-reason-${invitation.assignment_id}`} className="rk-label">

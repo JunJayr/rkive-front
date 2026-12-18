@@ -330,12 +330,12 @@ export function PanelRegistrationCard() {
   const departmentOptions = useDepartmentOptions(department, registration ? [registration.department] : []);
 
   useEffect(() => {
-    if (!registration || seeded.current) return;
+    if (seeded.current || isLoading || (!registration && !profile)) return;
     seeded.current = true;
-    setFullName(registration.full_name || '');
-    setEmail(registration.email || '');
-    setDepartment(registration.department || '');
-  }, [registration]);
+    setFullName(registration?.full_name || `${profile?.first_name || ''} ${profile?.last_name || ''}`.trim());
+    setEmail(registration?.email || profile?.email || '');
+    setDepartment(registration?.department || profile?.department || '');
+  }, [registration, profile, isLoading]);
 
   const hasSignature = Boolean(profile?.has_signature || registration?.has_signature);
 
@@ -417,6 +417,7 @@ export function PanelRegistrationCard() {
       {!registration && (
         <Notice tone="info" title="Registration required" message="Complete the form below to register as a panel member. Your saved Profile signature will be used for this registration." />
       )}
+      {status !== 'submitted' && status !== 'approved' && <>
       <Notice tone="warning" title="How your signature is used" message={REGISTERED_SIGNATURE_NOTICE} />
 
       <div className="space-y-4 border-t border-brandBorder pt-4">
@@ -455,6 +456,7 @@ export function PanelRegistrationCard() {
           {submitting ? <Spinner sm /> : <><FiSend size={15} /> {registration ? 'Resubmit panel registration' : 'Submit panel registration'}</>}
         </button>
       </div>
+      </>}
 
       {notice ? <Notice tone={notice.tone} title="Panel registration" message={notice.text} /> : null}
     </section>

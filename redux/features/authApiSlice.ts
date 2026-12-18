@@ -539,6 +539,7 @@ export interface WorkflowStatus {
 }
 
 export interface PanelInvitation extends PanelAssignment {
+  nomination_id?: number | null;
   application: {
     application_id: number;
     stage: WorkflowStage;
@@ -1302,7 +1303,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: () => '/workflow/status/',
 		providesTags: ['Workflow'],
 	  }),
-	  getPanelNominations: builder.query<PanelNomination[], { scope?: 'mine' | 'department' } | void>({
+	  getPanelNominations: builder.query<PanelNomination[], { scope?: 'mine' | 'department' | 'adviser' } | void>({
 		query: (arg) => {
 		  const params = new URLSearchParams();
 		  if (arg?.scope) params.set('scope', arg.scope);
@@ -1474,7 +1475,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: (body) => ({ url: '/users/set_password/', method: 'POST', body }),
 	  }),
 
-	  getApplications: builder.query<WorkflowApplication[], { stage?: WorkflowStage; scope?: 'mine' | 'department' | 'all' } | void>({
+	  getApplications: builder.query<WorkflowApplication[], { stage?: WorkflowStage; scope?: 'mine' | 'department' | 'all' | 'endorsements' } | void>({
 		query: (arg) => {
 		  const params = new URLSearchParams();
 		  if (arg?.stage) params.set('stage', arg.stage);

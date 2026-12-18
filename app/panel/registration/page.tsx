@@ -1,10 +1,11 @@
-import { redirect } from 'next/navigation';
+import PanelSidebar from '@/components/common/panel/Sidebar';
+import DashboardShell from '@/components/common/workflow/DashboardShell';
+import { PanelRegistrationCard } from '@/components/common/workflow/Registrations';
 
-/**
- * Panel registration moved out of the authenticated workspace: applicants
- * register publicly and accounts are created on Department Head approval.
- * Approved panel members manage their profile and signature in settings.
- */
-export default function LegacyPanelRegistrationPage() {
-  redirect('/panel/settings');
+export default function PanelRegistrationPage() {
+  return (
+    <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel/notifications" dashboardHref="/panel">
+      <PanelRegistrationCard />
+    </DashboardShell>
+  );
 }

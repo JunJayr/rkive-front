@@ -91,7 +91,7 @@ function InvitationList({ nomination }: { nomination: PanelNomination }) {
 /** Adviser step (step 2 of the nomination sequence). Backend enforces that
  * only the nominated Adviser may submit this review. */
 export function AdviserNominationReviews() {
-  const { data: nominations = [], isLoading, isError, refetch } = useGetPanelNominationsQuery();
+  const { data: nominations = [], isLoading, isError, refetch } = useGetPanelNominationsQuery({ scope: 'adviser' }, { refetchOnMountOrArgChange: true, pollingInterval: 30000 });
   const [review, { isLoading: reviewing }] = useReviewNominationAsAdviserMutation();
   const [comments, setComments] = useState<Record<number, string>>({});
   const [notice, setNotice] = useState<NoticeState>(null);
