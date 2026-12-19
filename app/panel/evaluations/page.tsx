@@ -168,7 +168,7 @@ export default function PanelEvaluationsPage() {
                         </td>
                         <td className="text-sm text-ink">{row.lead_researcher || '—'}</td>
                         <td className="text-sm text-ink">{row.stage_label}</td>
-                        <td className="text-xs font-semibold text-ink">{row.position_label || '—'}</td>
+                        <td className="text-xs font-semibold text-ink">Panel</td>
                         <td className="whitespace-nowrap text-sm text-ink">
                           {row.next_defense ? `${row.next_defense.date ?? ''} ${row.next_defense.start_time ?? ''}` : '—'}
                         </td>

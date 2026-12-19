@@ -58,7 +58,7 @@ export function invitationItem(invitation: PanelInvitation) {
     ? 'Needs Review' : decisionOutcome(invitation.response);
   return {
     ...researchFields(invitation.application), date: invitation.created_at, outcome,
-    token: invitation.review_token, role: 'Panel invitation',
+    token: invitation.review_token, role: 'Panel',
     status: invitation.nomination_status || invitation.application.status,
     kind: 'invitation' as const, id: `invitation-${invitation.assignment_id}`, invitation,
   };

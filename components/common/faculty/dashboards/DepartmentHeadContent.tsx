@@ -3,14 +3,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, ClipboardList, Layers, Search, ShieldCheck } from 'lucide-react';
 import { toast } from 'react-toastify';
+import { useAppSelector } from '@/redux/hooks';
+import { hasRole } from '@/constants/rbac';
 
 import {
   useGetUserProfileQuery, useGetFacultyQuery,
-  useGetApplicationsQuery,
+  useGetApplicationsQuery, useGetApplicationQuery,
   useAssignPanelistMutation,
   useUnlockPanelCorrectionMutation,
 } from '@/redux/features/authApiSlice';
-import { DepartmentClearanceCard } from '@/components/common/academic/AcademicWorkflowTools';
 import { StatusBadge } from '@/components/common/Feedback';
 import ApprovalProgress from '@/components/common/workflow/ApprovalProgress';
 import { DhRecommendCard } from '@/components/common/workflow/ApprovalActions';
@@ -30,16 +31,18 @@ import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import Panel from '@/components/common/workflow/Panel';
 import { workflowErrorText } from '@/components/common/workflow/errors';
 
-export function DepartmentHeadContent() {
+export function DepartmentHeadContent({ page = '', initialId = null }: { page?: string; initialId?: number | null }) {
   const { data: profile } = useGetUserProfileQuery();
-  const { data: faculty } = useGetFacultyQuery();
-  const scope = profile?.account_type === 'admin' ? 'all' : 'department';
-  const { data: applications, refetch: refetchApps } = useGetApplicationsQuery({ scope: scope as 'all' | 'department' }, { pollingInterval: 30000, refetchOnMountOrArgChange: true });
+  const panel = useAppSelector(state => hasRole(state.auth.roles, 'panel'));
+  const { data: faculty } = useGetFacultyQuery(undefined, { skip: page !== 'applications' });
+  const { data: applications, refetch: refetchApps, isLoading, isError } = useGetApplicationsQuery(
+    { scope: 'department' }, { pollingInterval: 30000, refetchOnMountOrArgChange: true },
+  );
 
   const [assignPanelist] = useAssignPanelistMutation();
   const [unlockPanel] = useUnlockPanelCorrectionMutation();
 
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState(initialId);
   const [appQuery, setAppQuery] = useState('');
   const [facultyId, setFacultyId] = useState('');
   const [assignmentReason, setAssignmentReason] = useState('');
@@ -59,10 +62,11 @@ export function DepartmentHeadContent() {
     );
   }, [applications, appQuery]);
 
-  const selected = useMemo(
-    () => applications?.find((a) => a.application_id === selectedId) || applications?.[0] || null,
-    [applications, selectedId]
-  );
+  const active = filteredApplications.find(a => a.application_id === selectedId) ?? filteredApplications[0];
+  const { currentData: detail } = useGetApplicationQuery(active?.application_id ?? 0, {
+    skip: !active || page !== 'applications', pollingInterval: 30000, refetchOnMountOrArgChange: true,
+  });
+  const selected = detail ?? active;
 
   useEffect(() => {
     if (!selectedId && applications?.length) setSelectedId(applications[0].application_id);
@@ -116,6 +120,7 @@ export function DepartmentHeadContent() {
 
   return (
     <>
+      {!page && <>
       <DashboardHeader
         eyebrow="Department administration"
         title="Department Head Portal"
@@ -123,29 +128,19 @@ export function DepartmentHeadContent() {
       />
 
       <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Department statistics">
-        <StatCard label="Total applications" value={(applications ?? []).length} icon={Layers} tone="navy" detail={profile?.department || 'Your department'} href="#applications" />
-        <StatCard label="In panel review" value={(applications ?? []).filter((a) => a.status === 'panel_review').length} icon={ClipboardList} tone="gold" detail="Awaiting panel / your recommendation" href="#applications" />
-        <StatCard label="Awaiting Dean" value={(applications ?? []).filter((a) => a.status === 'recommended').length} icon={ShieldCheck} tone="navy" detail="Recommended for final approval" href="#applications" />
-        <StatCard label="Schedules on record" value={(applications ?? []).filter((a) => a.schedule?.published).length} icon={CalendarDays} tone="navy" detail="Fully approved" href="#schedule-calendar" />
+        <StatCard label="Total applications" value={(applications ?? []).length} icon={Layers} tone="navy" detail={profile?.department || 'Your department'} href="/faculty/applications" />
+        <StatCard label="In panel review" value={(applications ?? []).filter((a) => a.status === 'panel_review').length} icon={ClipboardList} tone="gold" detail="Awaiting panel / your recommendation" href="/faculty/applications" />
+        <StatCard label="Awaiting Dean" value={(applications ?? []).filter((a) => a.status === 'recommended').length} icon={ShieldCheck} tone="navy" detail="Recommended for final approval" href="/faculty/applications" />
+        <StatCard label="Schedules on record" value={(applications ?? []).filter((a) => a.schedule?.published).length} icon={CalendarDays} tone="navy" detail="Fully approved" href="/faculty/schedules" />
       </section>
-
-      <section id="student-registrations" className="mb-6">
-        <StudentRegistrationReviewQueue />
-      </section>
-
-      <section id="pending-panel-registrations" className="mb-6">
-        <PendingPanelRegistrationQueue />
-      </section>
-
-      <section id="panel-registrations" className="mb-6">
-        <PanelRegistrationReviewQueue />
-      </section>
-
-      <ManagePanelRoster />
-      <section id="nominations" className="mb-6">
-        <DepartmentHeadNominationReviews />
-      </section>
-
+      </>}
+      {page === 'student-registrations' && <StudentRegistrationReviewQueue includeApplications={panel} />}
+      {(page === 'applications' || page === 'schedules') && isLoading && <p role="status">Loading applications…</p>}
+      {isError && <button className="rk-link mb-4" onClick={() => refetchApps()}>Could not load applications. Retry</button>}
+      {page === 'panel-registrations' && <PanelRegistrationReviewQueue />}
+      {page === 'pending-panel-registrations' && <PendingPanelRegistrationQueue />}
+      {page === 'nominations' && <><ManagePanelRoster /><DepartmentHeadNominationReviews /></>}
+      {page === 'applications' && <>
       <Panel
         id="applications"
         title="Defense applications & panels"
@@ -220,7 +215,7 @@ export function DepartmentHeadContent() {
                 <DhRecommendCard application={selected} />
 
                 {awaitingNomination ? <p className="text-sm text-mutedSlate">
-                  Manage this group&apos;s roster above. Roster changes restart required approvals; completed defenses stay unchanged.
+                  Manage the roster on the Nominations page. Changes restart required approvals.
                 </p> : <>
                 <p className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-xs leading-5 text-[#7c4a08]">
                   Panel replacement: declined invitations above must be replaced before final approval.
@@ -306,7 +301,8 @@ export function DepartmentHeadContent() {
           </div>
         </div>
       </Panel>
-
+      </>}
+      {page === 'schedules' && <>
       <section id="schedule-calendar" className="mb-6">
         <ScheduleCalendar
           schedules={(applications ?? []).flatMap((a) => (a.schedule?.published ? [a.schedule] : []))}
@@ -314,26 +310,20 @@ export function DepartmentHeadContent() {
           emptyText="No defense schedules in your department yet."
         />
       </section>
-
+      <label className="rk-label mb-5 block">Defense application
+        <select className="rk-input mt-1" value={selected?.application_id ?? ''} onChange={e => setSelectedId(Number(e.target.value))}>
+          {applications?.map(app => <option key={app.application_id} value={app.application_id}>
+            {app.stage_label} · {app.research_title} · {app.lead_researcher}
+          </option>)}
+        </select>
+      </label>
       {selected && <Panel id="schedules" title="Defense schedule" className="mb-6">
         <p>{selected.scheduling_status_label} · {selected.approval_status_label}</p>
         {selected.schedule && <p>{selected.schedule.date} · {selected.schedule.start_time}–{selected.schedule.end_time} · {selected.schedule.venue_or_link}</p>}
         {selected.signed_form_ready && <Documents inline key={selected.pdf_file} file={selected.pdf_file}
           path={`application/${selected.application_id}/${selected.attempt}`} />}
       </Panel>}
-
-      <Panel
-        id="clearance"
-        title="Departmental clearance"
-        description="Clearance is limited to applications in your department and requires all revision items to be panel-verified first."
-        className="mb-6"
-      >
-        {selected ? (
-          <DepartmentClearanceCard applicationID={selected.application_id} />
-        ) : (
-          <p className="text-sm text-mutedSlate">Select an application first.</p>
-        )}
-      </Panel>
+      </>}
     </>
   );
 }

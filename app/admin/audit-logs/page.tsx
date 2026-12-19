@@ -14,7 +14,7 @@ export default function AuditLogsPage() {
   const { data: logs, isLoading, isFetching, refetch, error } = useGetAuditLogsQuery({ limit: 200 });
 
   return (
-    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
+    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin" maxWidth="max-w-6xl">
       <DashboardHeader
         eyebrow="Administration"
         title="Audit Logs"

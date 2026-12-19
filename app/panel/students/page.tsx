@@ -3,24 +3,37 @@
 import Link from 'next/link';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CalendarDays, CheckCircle2, ClipboardList, Eye, RefreshCw, Search, Users } from 'lucide-react';
+import { CalendarDays, CheckCircle2, ClipboardList, Eye, Mail, RefreshCw, Search, Users } from 'lucide-react';
 
 import PanelSidebar from '@/components/common/panel/Sidebar';
 import PanelBreadcrumbs from '@/components/common/panel/PanelBreadcrumbs';
 import PaginationBar from '@/components/common/panel/PaginationBar';
 import { EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
-import ManagePanelRoster from '@/components/common/workflow/ManagePanelRoster';
+import InvitationCard from '@/components/common/panel/InvitationCard';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 import Panel from '@/components/common/workflow/Panel';
 import StatCard from '@/components/common/workflow/StatCard';
-import { formatDateTime, workflowErrorText } from '@/components/common/workflow/errors';
+import { workflowErrorText } from '@/components/common/workflow/errors';
 import {
   useGetDepartmentsQuery,
+  useGetMyPanelAssignmentsQuery,
+  useGetPanelInvitationsQuery,
+  useGetPanelRegistrationQuery,
+  useRespondAssignmentMutation,
+  type PanelInvitation,
+  useGetRosterGroupsQuery,
   useGetPanelStudentsQuery,
   type PanelListParams,
 } from '@/redux/features/authApiSlice';
 
+const RESPONSE_OPTIONS = [
+  { value: '', label: 'All responses' },
+  { value: 'assigned', label: 'Assigned' },
+  { value: 'accepted', label: 'Accepted' },
+  { value: 'pending', label: 'Pending response' },
+  { value: 'declined', label: 'Declined' },
+];
 const STATUS_OPTIONS = [
   { value: '', label: 'All statuses' },
   { value: 'draft', label: 'Draft' },
@@ -43,8 +56,8 @@ const STAGE_OPTIONS = [
 
 const ROLE_OPTIONS = [
   { value: '', label: 'All roles' },
-  { value: 'adviser', label: 'Groups I advise' },
-  { value: 'panelist', label: 'Groups I panel' },
+  { value: 'adviser', label: 'Adviser' },
+  { value: 'panelist', label: 'Panel' },
 ];
 
 const SORT_OPTIONS = [
@@ -59,6 +72,10 @@ function AssignedStudentsInner() {
   const searchParams = useSearchParams();
   const getParam = (name: string, fallback = '') => searchParams.get(name) || fallback;
 
+  const assignments = getParam('tab') === 'assignments';
+  const response = getParam('response');
+  const { data: groups = [] } = useGetRosterGroupsQuery();
+  const initialGroups = groups.filter(group => !group.has_defenses);
   const q = getParam('q');
   const department = getParam('department');
   const status = getParam('status');
@@ -101,14 +118,45 @@ function AssignedStudentsInner() {
     page_size: pageSize,
   }), [q, department, status, stage, role, sort, page, pageSize]);
 
-  const { data, isLoading, isFetching, isError, error, refetch } = useGetPanelStudentsQuery(queryParams);
-  const rows = data?.results ?? [];
-  const stats = data?.stats;
-  const hasFilters = Boolean(q || department || status || stage || role || sort);
+  const students = useGetPanelStudentsQuery(queryParams);
+  const assigned = useGetMyPanelAssignmentsQuery({ q, department, stage, response, page, page_size: pageSize }, { skip: !assignments });
+  const { data, isLoading, isFetching, isError, error, refetch } = assignments ? assigned : students;
+  const rows = (data?.results ?? []).map(row => ({
+    ...row,
+    key: 'assignment_id' in row ? row.assignment_id : row.application_id,
+    student: 'student' in row ? row.student : { name: row.lead_researcher, email: '' },
+    status: 'status' in row ? row.status : row.application_status,
+    response: 'response' in row ? row.response : '',
+    role: row.position === 'adviser' || ('my_role' in row && row.my_role.startsWith('adviser')) ? 'Adviser' : 'Panel',
+    canView: row.application_id && (!('response' in row) || row.response === 'accepted' || row.position === 'adviser'),
+  }));
+  const stats = students.data?.stats;
+  const hasFilters = Boolean(q || department || status || stage || role || sort || response);
+  const { data: invitations = [], refetch: refetchInvitations } = useGetPanelInvitationsQuery(undefined, { refetchOnMountOrArgChange: true, pollingInterval: 30000 });
+  const { data: panelRegistration } = useGetPanelRegistrationQuery(undefined, { refetchOnMountOrArgChange: true });
+  const [respondAssignment, { isLoading: responding }] = useRespondAssignmentMutation();
+  const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const registrationApproved = panelRegistration?.eligible ?? panelRegistration?.status === 'approved';
+  const onRespond = async (invitation: PanelInvitation, accept: boolean, reason: string) => {
+    setBusyId(`invite-${invitation.assignment_id}`);
+    setNotice(null);
+    try {
+      await respondAssignment({ assignmentID: invitation.assignment_id, decision: accept ? 'accept' : 'decline', reason }).unwrap();
+      setNotice({ type: 'ok', text: `Invitation ${accept ? 'accepted' : 'declined'}.` });
+      await Promise.all([refetchInvitations(), refetch()]);
+      return true;
+    } catch (err) {
+      setNotice({ type: 'err', text: workflowErrorText(err) });
+      return false;
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const resetFilters = () => {
     setSearchInput('');
-    router.replace('/panel/students', { scroll: false });
+    router.replace(assignments ? '/panel/students?tab=assignments' : '/panel/students', { scroll: false });
   };
 
   const selectClass = 'rk-input';
@@ -130,8 +178,56 @@ function AssignedStudentsInner() {
         <StatCard label="Completed defenses" value={stats?.completed_defenses ?? 0} icon={CheckCircle2} tone="success" detail="Approved applications" />
       </section>
 
-      <ManagePanelRoster />
-      <Panel title="Students" description="Search and filter across all students and groups assigned to you. Results are paginated by the server." padded={false} className="mb-6">
+      {!!initialGroups.length && <Panel title="Groups awaiting nomination" className="mb-6">
+        {initialGroups.map(g => <Link className="rk-link block py-2" key={`${g.student_id}:${g.nomination_id}`}
+          href={`/panel/students/group-${g.student_id}-${g.nomination_id ?? 'new'}`}>
+          {g.student} · {g.research_title || g.department} · View details
+        </Link>)}
+      </Panel>}
+      <div className="mb-4 flex flex-wrap gap-2">
+        {[false, true].map(tab => <button key={String(tab)} aria-pressed={assignments === tab}
+          className={assignments === tab ? 'rk-btn-primary' : 'rk-btn-secondary'}
+          onClick={() => updateParams({ tab: tab ? 'assignments' : null, page: 1, role: null, sort: null, status: null, response: null })}>
+          {tab ? `Assignments (${invitations.length} pending)` : 'Students'}
+        </button>)}
+      </div>
+      {assignments && <>
+      {notice ? (
+        <div className="mb-6">
+          <Notice tone={notice.type === 'ok' ? 'success' : 'error'} title={notice.type === 'ok' ? 'Done' : 'Action needed'} message={notice.text} />
+        </div>
+      ) : null}
+
+      <Panel
+        title={
+          <span className="flex items-center gap-2">
+            <Mail size={16} className="text-brandNavy" aria-hidden /> Panel invitations
+          </span>
+        }
+        actions={<span className="rounded-md bg-brandSurface px-2 py-0.5 text-xs font-semibold text-mutedSlate ring-1 ring-brandBorder">{invitations.length} pending</span>}
+        padded={false}
+        className="mb-6"
+      >
+        {invitations.length === 0 ? (
+          <p className="px-5 py-8 text-center text-sm text-mutedSlate sm:px-6">
+            No pending invitations. New nominations and defense assignments will appear here.
+          </p>
+        ) : (
+          <ul className="divide-y divide-brandBorder/70">
+            {invitations.map((invitation) => (
+              <InvitationCard
+                key={invitation.assignment_id}
+                invitation={invitation}
+                busy={responding && busyId === `invite-${invitation.assignment_id}`}
+                canAccept={invitation.can_accept ?? registrationApproved}
+                onRespond={onRespond}
+              />
+            ))}
+          </ul>
+        )}
+      </Panel>
+      </>}
+      <Panel title={assignments ? 'My assignments' : 'Students'} padded={false} className="mb-6">
         <div className="border-b border-brandBorder p-4 sm:p-5">
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
             <div className="lg:col-span-2">
@@ -157,19 +253,24 @@ function AssignedStudentsInner() {
                 {departments.map((d) => <option key={d.department_id} value={d.name}>{d.name}</option>)}
               </select>
             </div>
-            <div>
+            {assignments ? <div>
+              <label htmlFor="response" className={labelClass}>Response status</label>
+              <select id="response" value={response} className={selectClass} onChange={e => updateParams({ response: e.target.value, page: 1 })}>
+                {RESPONSE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </div> : <div>
               <label htmlFor="student-status" className={labelClass}>Defense status</label>
               <select id="student-status" value={status} onChange={(event) => updateParams({ status: event.target.value || null, page: 1 })} className={selectClass}>
                 {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
-            </div>
+            </div>}
             <div>
               <label htmlFor="student-stage" className={labelClass}>Defense stage</label>
               <select id="student-stage" value={stage} onChange={(event) => updateParams({ stage: event.target.value || null, page: 1 })} className={selectClass}>
                 {STAGE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </div>
-            <div>
+            {!assignments && <><div>
               <label htmlFor="student-role" className={labelClass}>Your role</label>
               <select id="student-role" value={role} onChange={(event) => updateParams({ role: event.target.value || null, page: 1 })} className={selectClass}>
                 {ROLE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -180,7 +281,7 @@ function AssignedStudentsInner() {
               <select id="student-sort" value={sort} onChange={(event) => updateParams({ sort: event.target.value || null, page: 1 })} className={selectClass}>
                 {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
-            </div>
+            </div></>}
             <div className="flex items-end gap-2">
               <span className="text-xs text-mutedSlate" aria-live="polite">
                 {data ? `${data.count} record(s) found` : ''}{isFetching && !isLoading ? ' · refreshing…' : ''}
@@ -196,7 +297,7 @@ function AssignedStudentsInner() {
 
         <div className="p-4 sm:p-5">
           {isError ? (
-            <Notice tone="error" title="Assigned students could not be loaded." message={workflowErrorText(error)} onRetry={() => void refetch()} />
+            <Notice tone="error" title={assignments ? 'Assignments could not be loaded.' : 'Assigned students could not be loaded.'} message={workflowErrorText(error)} onRetry={() => void refetch()} />
           ) : isLoading ? (
             <div className="space-y-2" aria-label="Loading assigned students">
               {[0, 1, 2, 3].map((i) => (
@@ -205,7 +306,7 @@ function AssignedStudentsInner() {
             </div>
           ) : rows.length === 0 ? (
             <EmptyState
-              title={hasFilters ? 'No students match these filters' : 'No assigned students yet'}
+              title={hasFilters ? 'No matches for these filters' : assignments ? 'No assignments yet' : 'No assigned students yet'}
               description={hasFilters ? 'Try a different search term or clear the filters.' : 'Students you advise or panel will appear here once assignments are accepted.'}
               action={hasFilters ? <button type="button" onClick={resetFilters} className="rk-btn-secondary rk-btn-sm">Reset filters</button> : undefined}
             />
@@ -217,46 +318,33 @@ function AssignedStudentsInner() {
                   <thead>
                     <tr>
                       <th scope="col">Student</th>
-                      <th scope="col">Student Number</th>
                       <th scope="col">Research Title</th>
-                      <th scope="col">Group</th>
                       <th scope="col">Defense Status</th>
-                      <th scope="col">Next Defense</th>
+                      {assignments && <th scope="col">Response</th>}
                       <th scope="col">Your Role</th>
                       <th scope="col"><span className="sr-only">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((row) => (
-                      <tr key={row.application_id}>
+                      <tr key={row.key}>
                         <td>
                           <span className="block text-sm font-semibold text-ink">{row.student.name || row.lead_researcher || '—'}</span>
                           {row.student.email ? <span className="block text-xs text-mutedSlate">{row.student.email}</span> : null}
                         </td>
-                        <td className="text-sm text-ink">{row.student.student_number || '—'}</td>
                         <td>
-                          <Link href={`/panel/students/${row.application_id}`} className="text-sm font-semibold text-brandNavy hover:underline">
+                          {row.canView ? <Link href={`/panel/students/${row.application_id}`} className="text-sm font-semibold text-brandNavy hover:underline">
                             {row.research_title || 'Untitled research'}
-                          </Link>
+                          </Link> : row.research_title}
                           <span className="block text-xs text-mutedSlate">{row.stage_label} · {row.department || '—'}</span>
                         </td>
-                        <td className="max-w-[180px] truncate text-xs text-mutedSlate" title={row.group_members.join(', ')}>
-                          {row.group_members.length ? row.group_members.join(', ') : '—'}
-                        </td>
                         <td><StatusBadge status={row.status} /></td>
-                        <td className="whitespace-nowrap text-sm text-ink">
-                          {row.next_defense ? (
-                            <>
-                              {formatDateTime(row.next_defense.date ? `${row.next_defense.date}T${row.next_defense.start_time ?? '00:00'}` : null)}
-                              <span className="block text-xs text-mutedSlate">{row.next_defense.venue_or_link || row.next_defense.status}</span>
-                            </>
-                          ) : '—'}
-                        </td>
-                        <td className="text-xs font-semibold text-ink">{row.my_role_label || '—'}</td>
+                        {assignments && <td><StatusBadge status={row.response} /></td>}
+                        <td className="text-xs font-semibold text-ink">{row.role}</td>
                         <td>
-                          <Link href={`/panel/students/${row.application_id}`} className="rk-btn-secondary rk-btn-sm inline-flex items-center gap-1.5 whitespace-nowrap">
+                          {row.canView ? <Link href={`/panel/students/${row.application_id}`} className="rk-btn-secondary rk-btn-sm inline-flex items-center gap-1.5 whitespace-nowrap">
                             <Eye size={13} aria-hidden /> View details
-                          </Link>
+                          </Link> : null}
                         </td>
                       </tr>
                     ))}
@@ -267,12 +355,12 @@ function AssignedStudentsInner() {
               {/* Mobile cards */}
               <ul className="space-y-3 md:hidden">
                 {rows.map((row) => (
-                  <li key={row.application_id} className="rounded-xl border border-brandBorder bg-white p-4">
+                  <li key={row.key} className="rounded-xl border border-brandBorder bg-white p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-sm font-bold text-ink">{row.student.name || row.lead_researcher || 'Student'}</p>
                         <p className="text-xs text-mutedSlate">
-                          {row.student.student_number ? `${row.student.student_number} · ` : ''}{row.my_role_label}
+                          {row.role} {assignments && <StatusBadge status={row.response} />}
                         </p>
                       </div>
                       <StatusBadge status={row.status} />
@@ -280,11 +368,10 @@ function AssignedStudentsInner() {
                     <p className="mt-2 text-sm font-semibold text-brandNavy">{row.research_title || 'Untitled research'}</p>
                     <p className="mt-0.5 text-xs text-mutedSlate">
                       {row.stage_label} · {row.department || '—'}
-                      {row.next_defense ? ` · Next: ${row.next_defense.date ?? ''} ${row.next_defense.start_time ?? ''}` : ''}
                     </p>
-                    <Link href={`/panel/students/${row.application_id}`} className="rk-btn-secondary rk-btn-sm mt-3 inline-flex items-center gap-1.5">
+                    {row.canView ? <Link href={`/panel/students/${row.application_id}`} className="rk-btn-secondary rk-btn-sm mt-3 inline-flex items-center gap-1.5">
                       <Eye size={13} aria-hidden /> View details
-                    </Link>
+                    </Link> : null}
                   </li>
                 ))}
               </ul>
@@ -296,7 +383,7 @@ function AssignedStudentsInner() {
                 pageSize={data?.page_size ?? pageSize}
                 onPageChange={(next) => updateParams({ page: next })}
                 onPageSizeChange={(size) => updateParams({ page_size: size, page: 1 })}
-                itemLabel="students / groups"
+                itemLabel={assignments ? "assignments" : "students / groups"}
               />
             </>
           )}

@@ -55,7 +55,7 @@ export function Members({ members, decisions, children }: {
       return <li key={member.assignment_id} className="py-3 first:pt-0 last:pb-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><p className="font-semibold text-ink">{member.name}</p>
-            <span className="text-xs">{member.position_label}</span></div>
+            <span className="text-xs">Panel</span></div>
           {decisions && member.response === 'accepted'
             ? <StatusBadge status={decision?.status || 'pending'} label={!decision ? 'Awaiting review' : undefined} />
             : <StatusBadge status={member.response} />}

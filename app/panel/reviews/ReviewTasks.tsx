@@ -107,16 +107,16 @@ export function DefenseReviews({ stage, label }: { stage: Stage; label: string }
   const items = [
     ...(adviser.currentData ?? []).map(app => ({
       ...researchFields(app), kind: 'adviser' as const, id: `adviser-${app.application_id}-${app.attempt}`,
-      app, outcome: endorsementOutcome(app), role: 'Adviser endorsement', token: app.review_token, status: app.status,
+      app, outcome: endorsementOutcome(app), role: 'Adviser', token: app.review_token, status: app.status,
     })),
     ...(panel.currentData?.tab === 'pending' ? panel.currentData.results : []).map(app => ({
       ...researchFields(app), kind: 'panel' as const, id: `panel-${app.application_id}-${app.attempt}`,
-      app, outcome: 'Needs Review' as const, role: app.position_label || 'Panel review', status: app.status,
+      app, outcome: 'Needs Review' as const, role: 'Panel', status: app.status,
     })),
     ...(completed.currentData?.tab === 'completed' ? completed.currentData.results : []).map(app => ({
       ...researchFields(app), kind: 'completed' as const, id: `completed-${app.evaluation_id}`,
       app, outcome: decisionOutcome(app.decision), date: app.decided_at ?? app.submitted_at,
-      role: `Panel review · Attempt ${app.attempt}`, token: app.review_token, status: app.status,
+      role: 'Panel', token: app.review_token, status: app.status,
     })),
     ...(invitations.currentData ?? []).filter(row => row.nomination_id == null && row.application.stage === stage
       && row.position !== 'adviser' && row.response !== 'accepted').map(invitationItem),

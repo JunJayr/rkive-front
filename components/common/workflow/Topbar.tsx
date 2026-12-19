@@ -14,7 +14,7 @@ import {
   useLogoutMutation,
   useMarkAllNotificationsReadMutation,
   useMarkNotificationReadMutation,
-  useRetrieveUserQuery,
+  useGetProfileQuery,
 } from '@/redux/features/authApiSlice';
 import { logout as setLogout } from '@/redux/features/authSlice';
 import { formatDateTime } from './errors';
@@ -33,12 +33,13 @@ export default function Topbar({
 }) {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const { data: user } = useRetrieveUserQuery();
-  const { data: notifications = [], isLoading: notificationsLoading } = useGetNotificationsQuery();
+  const { data: user } = useGetProfileQuery();
+  const { data: storedNotifications = [], isLoading: notificationsLoading } = useGetNotificationsQuery();
   const [markNotificationRead] = useMarkNotificationReadMutation();
   const [markAllNotificationsRead, { isLoading: markingAll }] = useMarkAllNotificationsReadMutation();
   const [dismissNotification] = useDismissNotificationMutation();
-  const [clearNotifications, { isLoading: clearingAll }] = useClearNotificationsMutation();
+  const [clearNotifications, { isLoading: clearingAll }] = useClearNotificationsMutation({ fixedCacheKey: 'clear-notifications' });
+  const notifications = clearingAll ? [] : storedNotifications;
   const [logoutMutation] = useLogoutMutation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
@@ -93,8 +94,6 @@ export default function Topbar({
 
   const clearAll = async () => {
     if (!notifications.length) return;
-    const confirmed = window.confirm('Clear all notifications? This removes them from your notification list.');
-    if (!confirmed) return;
     try {
       await clearNotifications(undefined).unwrap();
       toast.success('Notifications cleared.');
@@ -104,9 +103,7 @@ export default function Topbar({
   };
 
   const unread = notifications.filter((n) => !n.is_read).length;
-  const fullName = `${user?.first_name ?? ''} ${user?.last_name ?? ''}`.trim() || user?.email || 'RKIVE user';
-  const displayEmail = user?.email?.trim() || '';
-  const showEmailLine = Boolean(displayEmail) && displayEmail !== fullName;
+  const fullName = `${user?.first_name ?? ''} ${user?.last_name ?? ''}`.trim() || 'RKIVE user';
   // Panel members manage profile/signature in their workspace settings;
   // other roles use the shared profile page.
   const profileHref = dashboardHref.startsWith('/faculty')
@@ -250,9 +247,6 @@ export default function Topbar({
             </span>
             <span className="hidden min-w-0 text-left sm:block">
               <span className="block max-w-44 truncate text-sm font-semibold leading-tight text-ink">{fullName}</span>
-              {showEmailLine ? (
-                <span className="block max-w-44 truncate text-[11px] leading-tight text-mutedSlate">{displayEmail}</span>
-              ) : null}
             </span>
             <ChevronDown size={15} className="shrink-0 text-mutedSlate" aria-hidden="true" />
           </button>
@@ -262,7 +256,6 @@ export default function Topbar({
               <div className="border-b border-brandBorder px-4 py-3">
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-mutedSlate">Account Information</p>
                 <p className="mt-1.5 truncate text-sm font-bold text-ink">{fullName}</p>
-                {showEmailLine ? <p className="truncate text-xs text-mutedSlate">{displayEmail}</p> : null}
               </div>
               <div className="border-b border-brandBorder py-1.5">
                 <p className="px-4 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-mutedSlate">Navigation</p>

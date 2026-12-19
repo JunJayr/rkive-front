@@ -58,7 +58,7 @@ export function PanelDashboardContent() {
     {
       label: 'Panel invitations',
       detail: `${invitations.length} invitation(s) awaiting your response`,
-      href: '/panel/assignments',
+      href: '/panel/students?tab=assignments',
       icon: ClipboardList,
     },
     {

@@ -7,7 +7,7 @@ import { useGetRosterGroupsQuery, useUpdateRosterMutation, type RosterGroup } fr
 import { FacultySelector } from './FacultySelector';
 
 const keyOf = (g: RosterGroup) => `${g.student_id}:${g.nomination_id ?? 'new'}`;
-const label = (i: number) => i === 0 ? 'Research Adviser' : i === 1 ? 'Panel Chair' : `Panel Member ${i - 1}`;
+const label = (i: number) => i === 0 ? 'Adviser' : `Panel ${i}${i === 1 ? ' (chair)' : ''}`;
 
 function Editor({ group, saved }: { group: RosterGroup; saved: (g: RosterGroup) => void }) {
   const [ids, setIds] = useState(() => {
@@ -71,20 +71,22 @@ function Editor({ group, saved }: { group: RosterGroup; saved: (g: RosterGroup) 
   </form>;
 }
 
-export default function ManagePanelRoster() {
-  const [open, setOpen] = useState(false);
+export default function ManagePanelRoster({ groupKey }: { groupKey?: string }) {
+  const [open, setOpen] = useState(Boolean(groupKey));
   const [selected, setSelected] = useState('');
   const { currentData: groups = [], isFetching, isError, refetch } = useGetRosterGroupsQuery(undefined, {
-    skip: !open, refetchOnMountOrArgChange: true,
+    skip: !open && !groupKey, refetchOnMountOrArgChange: true,
   });
-  const group = groups.find(g => keyOf(g) === selected);
-  return <details id="manage-roster" className="group rk-card mb-6 p-5" onToggle={e => setOpen(e.currentTarget.open)}>
+  const group = groups.find(g => keyOf(g) === (selected || groupKey));
+  if (groupKey && !group && !isFetching && !isError) return null;
+  return <details open={open} id="manage-roster" className="group rk-card mb-6 p-5" onToggle={e => setOpen(e.currentTarget.open)}>
     <summary className="flex cursor-pointer items-center justify-between font-bold text-brandNavy">
       Manage Panel Roster <FiChevronDown className="group-open:rotate-180" />
     </summary>
     {open && <div className="mt-4">
       {isError ? <button className="rk-link" onClick={() => refetch()}>Unable to load groups. Retry</button> :
         !groups.length ? <p className="text-sm text-mutedSlate">{isFetching ? 'Loading groups…' : 'No eligible research groups assigned.'}</p> :
+        groupKey ? <p className="text-sm text-mutedSlate">{group?.student} · {group?.research_title || group?.department}</p> :
         <label className="rk-label">Research group
           <select className="rk-input mt-1" value={selected} onChange={e => setSelected(e.target.value)}>
             <option value="">Select a student or research group</option>
@@ -93,7 +95,7 @@ export default function ManagePanelRoster() {
             </option>)}
           </select>
         </label>}
-      {group && <Editor key={`${selected}:${group.attempt}:${group.faculty_roster.map(m => m.faculty_id).join()}`}
+      {group && <Editor key={`${keyOf(group)}:${group.attempt}:${group.faculty_roster.map(m => m.faculty_id).join()}`}
         group={group} saved={g => setSelected(keyOf(g))} />}
     </div>}
   </details>;

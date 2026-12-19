@@ -16,7 +16,8 @@ import {
   FiX,
 } from 'react-icons/fi';
 
-import Footer from '@/components/common/Footer';
+import DashboardHeader from '@/components/common/workflow/DashboardHeader';
+import DashboardShell from '@/components/common/workflow/DashboardShell';
 import {
   ActionSpinner,
   EmptyState,
@@ -57,7 +58,7 @@ const CREATABLE_ROLES: AccountType[] = ['student', 'panel', 'department_head', '
 const ROLE_DESCRIPTIONS: Record<AccountType, string> = {
   student: 'Research group workspace: applications, progress, manuscript submission, repository.',
   panel: 'Academic reviewer: adviser, chair, panelist and scoring. Added to the nomination roster automatically.',
-  department_head: 'Own department only: scoped accounts, panel assignment, scheduling and clearance.',
+  department_head: 'Own department only: scoped accounts, panel assignment, and scheduling.',
   dean: 'Final defense approver only (provisioned by an Admin).',
   admin: 'System administration: accounts, departments, documents and configuration. No academic approval authority.',
 };
@@ -622,29 +623,14 @@ export default function AdminUsersPage() {
   const failedRows = importResult?.rows.filter((row) => row.status !== 'success') || [];
 
   return (
-    <div className="flex min-h-screen bg-brandSurface text-ink">
-      <Sidebar />
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <main className="flex-1 px-5 pb-12 pt-24 sm:px-8 md:pt-10 lg:px-10">
-          <div className="mx-auto w-full max-w-7xl">
-            <header className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
-              <div>
-                <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-brandGold">
-                  RKIVE / System Owner
-                </p>
-                <h1 className="text-3xl font-bold tracking-tight text-brandNavy sm:text-4xl">
-                  Accounts &amp; Privileged Access
-                </h1>
-                <p className="mt-3 max-w-3xl text-sm text-mutedSlate">
-                  Directory, privileged roles, activation and CSV imports in one place. The former Superadmin role was consolidated into Admin and is not assignable.
-                </p>
-              </div>
-              <button type="button" className="rk-button-secondary shrink-0" onClick={exportCsv} disabled={usersLoading || !users.length}>
+    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin" maxWidth="max-w-6xl">
+      <DashboardHeader eyebrow="Administration" title="Accounts & Privileged Access"
+        subtitle="Manage accounts, roles, activation and CSV imports.">
+              <button type="button" className="rk-btn-secondary shrink-0" onClick={exportCsv} disabled={usersLoading || !users.length}>
                 <FiDownload size={16} aria-hidden="true" />
                 Export CSV
               </button>
-            </header>
+      </DashboardHeader>
 
             <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {ALL_ROLES.map((item) => (
@@ -743,7 +729,7 @@ export default function AdminUsersPage() {
                     {selectedIds.length} account(s) selected
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className="rk-button-secondary" onClick={() => setSelectedIds([])}>
+                    <button type="button" className="rk-btn-secondary" onClick={() => setSelectedIds([])}>
                       Clear selection
                     </button>
                     <button
@@ -762,7 +748,7 @@ export default function AdminUsersPage() {
                 <p className="text-xs text-mutedSlate">
                   {usersLoading ? 'Loading accounts...' : `${users.length} account(s) found`}
                 </p>
-                <button type="button" className="rk-button-secondary" onClick={resetFilters}>
+                <button type="button" className="rk-btn-secondary" onClick={resetFilters}>
                   <FiRefreshCw size={15} aria-hidden="true" />
                   Reset filters
                 </button>
@@ -792,7 +778,7 @@ export default function AdminUsersPage() {
                       ? 'No accounts match the current search and filters. Reset the filters to see every account.'
                       : 'Create the first account below, or import accounts from a CSV file.'}
                     action={hasActiveFilters
-                      ? <button type="button" className="rk-button-secondary" onClick={resetFilters}>Reset filters</button>
+                      ? <button type="button" className="rk-btn-secondary" onClick={resetFilters}>Reset filters</button>
                       : undefined}
                   />
                 </div>
@@ -818,7 +804,7 @@ export default function AdminUsersPage() {
                         </div>
                         <button
                           type="button"
-                          className="rk-button-secondary shrink-0"
+                          className="rk-btn-secondary shrink-0"
                           onClick={() => openManage(user)}
                           aria-label={`Manage ${accountDisplayName(user)}`}
                         >
@@ -885,7 +871,7 @@ export default function AdminUsersPage() {
                           <td className="text-right">
                             <button
                               type="button"
-                              className="rk-button-secondary"
+                              className="rk-btn-secondary"
                               onClick={() => openManage(user)}
                               aria-label={`Manage ${accountDisplayName(user)}`}
                             >
@@ -1096,7 +1082,7 @@ export default function AdminUsersPage() {
                 ) : null}
 
                 <div className="mt-6 flex flex-wrap gap-3">
-                  <button type="button" className="rk-button-secondary" onClick={() => void downloadTemplate()} disabled={downloadingTemplate}>
+                  <button type="button" className="rk-btn-secondary" onClick={() => void downloadTemplate()} disabled={downloadingTemplate}>
                     {downloadingTemplate ? <ActionSpinner label="Preparing template" /> : <FiDownload size={16} aria-hidden="true" />}
                     Download CSV template
                   </button>
@@ -1121,7 +1107,7 @@ export default function AdminUsersPage() {
                       Preview import
                     </button>
                     {importResult ? (
-                      <button type="button" className="rk-button-secondary" onClick={() => void submitCommit()} disabled={importing || !validPreview.length}>
+                      <button type="button" className="rk-btn-secondary" onClick={() => void submitCommit()} disabled={importing || !validPreview.length}>
                         {importing ? <ActionSpinner label="Importing" /> : <FiCheckCircle size={16} aria-hidden="true" />}
                         Commit {validPreview.length} valid row(s)
                       </button>
@@ -1136,7 +1122,7 @@ export default function AdminUsersPage() {
                         {importResult.summary.total} row(s): {importResult.summary.valid ?? 0} valid, {importResult.summary.invalid ?? 0} invalid
                       </p>
                       {failedRows.length ? (
-                        <button type="button" className="rk-button-secondary" onClick={() => void submitCommit(failedRows)} disabled={importing}>
+                        <button type="button" className="rk-btn-secondary" onClick={() => void submitCommit(failedRows)} disabled={importing}>
                           <FiRefreshCw size={15} aria-hidden="true" />
                           Retry {failedRows.length} failed row(s)
                         </button>
@@ -1185,10 +1171,6 @@ export default function AdminUsersPage() {
               <FiShield size={14} aria-hidden="true" />
               Every create, import and role decision is written to the audit log.
             </div>
-          </div>
-        </main>
-        <Footer />
-      </div>
 
       {selectedUser ? (
         <div
@@ -1210,7 +1192,7 @@ export default function AdminUsersPage() {
               </div>
               <button
                 type="button"
-                className="rk-button-secondary !px-2.5"
+                className="rk-btn-secondary !px-2.5"
                 onClick={() => setSelectedUser(null)}
                 disabled={savingAccess}
                 aria-label="Close account management"
@@ -1361,7 +1343,7 @@ export default function AdminUsersPage() {
                       >
                         Confirm deactivation
                       </button>
-                      <button type="button" className="rk-button-secondary !px-3 !py-1.5" onClick={() => setConfirmDeactivate(false)}>
+                      <button type="button" className="rk-btn-secondary !px-3 !py-1.5" onClick={() => setConfirmDeactivate(false)}>
                         Keep active
                       </button>
                     </span>
@@ -1388,7 +1370,7 @@ export default function AdminUsersPage() {
                     </button>
                     <button
                       type="button"
-                      className="rk-button-secondary"
+                      className="rk-btn-secondary"
                       onClick={() => void resendActivation()}
                       disabled={sendingActivation}
                     >
@@ -1410,7 +1392,7 @@ export default function AdminUsersPage() {
               </div>
             ) : null}
             <div className="mt-6 flex justify-end gap-3 border-t border-slate-100 pt-5">
-              <button type="button" className="rk-button-secondary" onClick={() => setSelectedUser(null)} disabled={savingAccess}>
+              <button type="button" className="rk-btn-secondary" onClick={() => setSelectedUser(null)} disabled={savingAccess}>
                 Cancel
               </button>
               <button
@@ -1449,7 +1431,7 @@ export default function AdminUsersPage() {
               Historical nominations and audit records are preserved. Linked Panel / Adviser roster names remain available for past assignments.
             </p>
             <div className="mt-6 flex justify-end gap-3">
-              <button type="button" className="rk-button-secondary" onClick={() => setBulkConfirmOpen(false)} disabled={bulkDeleting}>
+              <button type="button" className="rk-btn-secondary" onClick={() => setBulkConfirmOpen(false)} disabled={bulkDeleting}>
                 Cancel
               </button>
               <button
@@ -1465,6 +1447,6 @@ export default function AdminUsersPage() {
           </div>
         </div>
       ) : null}
-    </div>
+    </DashboardShell>
   );
 }

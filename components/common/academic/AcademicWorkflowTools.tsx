@@ -6,18 +6,15 @@ import {
   FiClipboard,
   FiList,
   FiSave,
-  FiShield,
 } from 'react-icons/fi';
 
 import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import {
-  useGetClearanceQuery,
   useGetPanelScoresQuery,
   useGetRevisionItemsQuery,
   useGetRubricsQuery,
   useActOnRevisionItemMutation,
   useCreateRubricMutation,
-  useGrantClearanceMutation,
   useSavePanelScoresMutation,
   type WorkflowApplication,
 } from '@/redux/features/authApiSlice';
@@ -304,45 +301,6 @@ export function ApplicationRevisionItemsCard({ applicationID, inline }: { applic
 /* -------------------------------------------------------------------------- */
 /* Department Head and academic admin tools                                    */
 /* -------------------------------------------------------------------------- */
-
-export function DepartmentClearanceCard({ applicationID }: { applicationID: number }) {
-  const { data, isLoading, refetch } = useGetClearanceQuery(applicationID);
-  const [grant, { isLoading: saving }] = useGrantClearanceMutation();
-  const [grade, setGrade] = useState('');
-  const [notes, setNotes] = useState('');
-  const [notice, setNotice] = useState<NoticeState>(null);
-
-  const submit = async () => {
-    setNotice(null);
-    try {
-      await grant({ applicationID, final_grade: grade, notes }).unwrap();
-      setNotice({ tone: 'success', text: 'Departmental clearance recorded.' });
-      await refetch();
-    } catch (error) {
-      setNotice({ tone: 'error', text: messageOf(error) });
-    }
-  };
-
-  if (isLoading) return <ToolCard title="Departmental clearance" icon={<FiShield />}><ActionSpinner label="Loading clearance" /></ToolCard>;
-
-  return (
-    <ToolCard title="Departmental clearance" icon={<FiShield />}>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-mutedSlate">Clearance is available after all revision items are panel-verified.</p>
-        {data ? <StatusBadge status="approved" /> : null}
-      </div>
-      {data ? (
-        <p className="text-xs text-[#0c5c3f]">Granted {data.granted_at ? `on ${data.granted_at}` : ''} · Grade: {data.final_grade}</p>
-      ) : null}
-      <input aria-label="Final grade" value={grade} onChange={(event) => setGrade(event.target.value)} placeholder="Final grade (e.g. Passed)" className="rk-input" />
-      <textarea aria-label="Clearance notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Clearance notes" rows={2} className="rk-input" />
-      <button type="button" onClick={() => void submit()} disabled={saving || !grade} className="rk-btn-primary disabled:opacity-50">
-        {saving ? <ActionSpinner label="Saving" /> : 'Grant clearance'}
-      </button>
-      {notice ? <Notice tone={notice.tone} title="Clearance" message={notice.text} /> : null}
-    </ToolCard>
-  );
-}
 
 export function RubricManagementCard() {
   const { data: rubrics = [], isLoading, refetch } = useGetRubricsQuery();

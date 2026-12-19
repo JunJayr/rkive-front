@@ -106,7 +106,7 @@ export default function AdminFacultyPage() {
   const busy = creating || updating || deleting;
 
   return (
-    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
+    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin" maxWidth="max-w-6xl">
       <DashboardHeader
         eyebrow="Administration"
         title="Adviser / Panel Links"

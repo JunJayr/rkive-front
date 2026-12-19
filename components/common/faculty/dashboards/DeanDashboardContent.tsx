@@ -55,7 +55,7 @@ function ApplicationRow({
   );
 }
 
-export function DeanDashboardContent() {
+export function DeanDashboardContent({ page = '', initialId = null }: { page?: string; initialId?: number | null }) {
   const {
     data: applications = [],
     isLoading,
@@ -63,10 +63,7 @@ export function DeanDashboardContent() {
     error,
     refetch,
   } = useGetApplicationsQuery({ scope: 'all' }, { pollingInterval: 30000, refetchOnMountOrArgChange: true });
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const { currentData: detail } = useGetApplicationQuery(selectedId ?? 0, {
-    skip: !selectedId, refetchOnMountOrArgChange: true, pollingInterval: 30000,
-  });
+  const [selectedId, setSelectedId] = useState(initialId);
   const [getSignedForm] = useLazyGetSignedFormQuery();
   const [downloading, setDownloading] = useState(false);
   const [query, setQuery] = useState('');
@@ -88,7 +85,12 @@ export function DeanDashboardContent() {
     );
   }, [applications, query]);
 
-  const selected = detail ?? applications.find((app) => app.application_id === selectedId) ?? awaitingDean[0] ?? applications[0] ?? null;
+  const choices = page === 'awaiting-dean' ? awaitingDean : filtered;
+  const active = choices.find(app => app.application_id === selectedId) ?? choices[0];
+  const { currentData: detail } = useGetApplicationQuery(active?.application_id ?? 0, {
+    skip: !active || !page || page === 'dean-schedules', refetchOnMountOrArgChange: true, pollingInterval: 30000,
+  });
+  const selected = detail ?? active;
 
   const downloadSignedForm = async () => {
     if (!selected) return;
@@ -112,6 +114,7 @@ export function DeanDashboardContent() {
 
   return (
     <>
+      {!page && <>
       <DashboardHeader
         eyebrow="RKIVE / Dean"
         title="Dean Final Approval"
@@ -119,12 +122,13 @@ export function DeanDashboardContent() {
       />
 
       <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Dean queue at a glance">
-        <StatCard label="Awaiting Dean final approval" value={awaitingDean.length} icon={Inbox} tone="gold" detail="Recommended by Department Heads" href="#awaiting-dean" />
-        <StatCard label="Total applications" value={applications.length} icon={Layers} tone="navy" detail="Visible to your Dean account" href="#all-applications" />
-        <StatCard label="Finally approved" value={applications.filter((a) => a.status === 'approved' && a.dean_approved_at).length} icon={FileCheck2} tone="success" detail="Dean approval recorded" href="#all-applications" />
-        <StatCard label="Returned / revision" value={applications.filter((a) => ['revision_required', 'rejected'].includes(a.status)).length} icon={RotateCcw} tone="warning" detail="Needs group revision" href="#all-applications" />
+        <StatCard label="Awaiting Dean final approval" value={awaitingDean.length} icon={Inbox} tone="gold" detail="Recommended by Department Heads" href="/faculty/awaiting-dean" />
+        <StatCard label="Total applications" value={applications.length} icon={Layers} tone="navy" detail="Visible to your Dean account" href="/faculty/all-applications" />
+        <StatCard label="Finally approved" value={applications.filter((a) => a.status === 'approved' && a.dean_approved_at).length} icon={FileCheck2} tone="success" detail="Dean approval recorded" href="/faculty/all-applications" />
+        <StatCard label="Returned / revision" value={applications.filter((a) => ['revision_required', 'rejected'].includes(a.status)).length} icon={RotateCcw} tone="warning" detail="Needs group revision" href="/faculty/all-applications" />
       </section>
-
+      </>}
+      {(page === 'awaiting-dean' || page === 'all-applications') && <>
       {isLoading ? (
         <ActionSpinner label="Loading applications for Dean review" />
       ) : isError ? (
@@ -137,6 +141,7 @@ export function DeanDashboardContent() {
       ) : (
         <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
           <div className="min-w-0 space-y-6">
+            {page === 'awaiting-dean' ? (
             <Panel
               id="awaiting-dean"
               title={
@@ -162,7 +167,7 @@ export function DeanDashboardContent() {
                 )}
               </div>
             </Panel>
-
+            ) : (
             <Panel id="all-applications" title="All applications" padded={false}>
               <div className="border-b border-brandBorder p-4">
                 <div className="relative">
@@ -192,6 +197,7 @@ export function DeanDashboardContent() {
                 )}
               </div>
             </Panel>
+            )}
           </div>
 
           <div className="min-w-0 space-y-6">
@@ -272,14 +278,15 @@ export function DeanDashboardContent() {
           </div>
         </div>
       )}
-
+      </>}
+      {page === 'dean-schedules' &&
       <section id="dean-schedules" className="mt-8">
         <ScheduleCalendar
           schedules={applications.flatMap((a) => (a.schedule?.published ? [a.schedule] : []))}
           title="Defense schedules"
           emptyText="No defense schedules are attached to applications in this list."
         />
-      </section>
+      </section>}
 
       <p className="mt-6 max-w-3xl text-xs leading-5 text-mutedSlate">
         Only Dean accounts can record final approval. Administrator accounts are excluded by both this interface layout and the backend.

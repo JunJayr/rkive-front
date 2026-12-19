@@ -6,7 +6,6 @@ import {
   useGetPanelInvitationsQuery, useGetPanelNominationsQuery,
   useReviewNominationAsAdviserMutation, useReviewNominationAsDepartmentHeadMutation, type PanelNomination,
 } from '@/redux/features/authApiSlice';
-import { useAppSelector } from '@/redux/hooks';
 import ReviewQueue, { DecisionHistory } from './ReviewQueue';
 import ReviewDrawer, { Section } from './ReviewDrawer';
 import { Documents, Members, Submission, Team } from './ReviewContent';
@@ -62,25 +61,24 @@ export function NominationStageTracker({ nomination }: { nomination: PanelNomina
   );
 }
 
-export function NominationReviewQueue() {
-  const head = useAppSelector(state => state.auth.accountType === 'department_head');
+export function NominationReviewQueue({ head = false }: { head?: boolean }) {
   const nominations = useGetPanelNominationsQuery({ scope: head ? 'department' : 'adviser' }, refresh);
-  const invitations = useGetPanelInvitationsQuery({ include_history: true }, refresh);
+  const invitations = useGetPanelInvitationsQuery({ include_history: true }, { ...refresh, skip: head });
   const [reviewAdviser] = useReviewNominationAsAdviserMutation();
   const [reviewHead] = useReviewNominationAsDepartmentHeadMutation();
   const items = [
     ...(nominations.currentData ?? []).filter(row => row.status !== 'draft').map(nomination => ({
       ...researchFields(nomination), kind: 'nomination' as const, nomination,
       id: `nomination-${nomination.nomination_id}-${nomination.attempt}-${head}`, status: nomination.status,
-      token: nomination.review_token, role: head ? 'Department Head review' : 'Adviser review',
+      token: nomination.review_token, role: head ? 'Department Head' : 'Adviser',
       outcome: nominationOutcome(nomination, head),
     })),
     ...(invitations.currentData ?? []).filter(row => row.nomination_id != null && row.position !== 'adviser').map(invitationItem),
   ];
   return <ReviewQueue title="Panel Nominations" icon={<Users size={18} />} items={items}
-    description="Review your advisees’ nominations or respond to invitations as a chair or member."
+    description={head ? "Review endorsed nominations after all panel members accept." : "Review nominations and respond to invitations."}
     loading={nominations.isLoading || invitations.isLoading} failed={nominations.isError || invitations.isError}
-    onRetry={() => { void nominations.refetch(); void invitations.refetch(); }}>
+    onRetry={() => { void nominations.refetch(); if (!head) void invitations.refetch(); }}>
     {(item, close) => {
       if (item.kind === 'invitation') return <InvitationDrawer invitation={item.invitation} close={close} />;
       const row = item.nomination;
@@ -112,4 +110,4 @@ export function NominationReviewQueue() {
 }
 
 export const AdviserNominationReviews = NominationReviewQueue;
-export const DepartmentHeadNominationReviews = NominationReviewQueue;
+export const DepartmentHeadNominationReviews = () => <NominationReviewQueue head />;

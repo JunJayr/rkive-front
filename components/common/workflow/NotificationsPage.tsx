@@ -57,8 +57,7 @@ export default function NotificationsPage({
   const [status, setStatus] = useState<StatusFilter>('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
-  const [confirmClear, setConfirmClear] = useState(false);
-  const { data, isLoading, isError, error, refetch } = useGetNotificationPageQuery({
+  const { data: pageData, isLoading, isError, error, refetch } = useGetNotificationPageQuery({
     ...(status ? { status } : {}),
     page,
     page_size: pageSize,
@@ -66,7 +65,8 @@ export default function NotificationsPage({
   const [markRead] = useMarkNotificationReadMutation();
   const [markAllRead, { isLoading: markingAll }] = useMarkAllNotificationsReadMutation();
   const [dismissNotification, { isLoading: dismissing }] = useDismissNotificationMutation();
-  const [clearNotifications, { isLoading: clearing }] = useClearNotificationsMutation();
+  const [clearNotifications, { isLoading: clearing }] = useClearNotificationsMutation({ fixedCacheKey: 'clear-notifications' });
+  const data = clearing ? undefined : pageData;
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const grouped = useMemo(() => {
@@ -124,9 +124,7 @@ export default function NotificationsPage({
     try {
       await clearNotifications(undefined).unwrap();
       toast.success('Notifications cleared.');
-      setConfirmClear(false);
       setPage(1);
-      void refetch();
     } catch (err) {
       setErrorText(workflowErrorText(err));
     }
@@ -154,7 +152,7 @@ export default function NotificationsPage({
           </button>
           <button
             type="button"
-            onClick={() => setConfirmClear(true)}
+            onClick={() => void clearAll()}
             disabled={clearing || !hasItems}
             className="rk-btn-secondary rk-btn-sm inline-flex items-center gap-1.5 text-danger disabled:opacity-50"
           >
@@ -162,19 +160,6 @@ export default function NotificationsPage({
           </button>
         </div>
       </DashboardHeader>
-
-      {confirmClear ? (
-        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
-          <p className="text-sm font-semibold text-ink">Clear all notifications?</p>
-          <p className="mt-1 text-xs text-mutedSlate">This removes notifications from your list. It does not delete your academic records or workflow history.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={() => void clearAll()} disabled={clearing} className="rk-btn-primary rk-btn-sm inline-flex items-center gap-1.5 bg-danger hover:bg-danger/90 disabled:opacity-50">
-              <Trash2 size={13} aria-hidden /> {clearing ? 'Clearing…' : 'Yes, clear notifications'}
-            </button>
-            <button type="button" onClick={() => setConfirmClear(false)} disabled={clearing} className="rk-btn-secondary rk-btn-sm">Cancel</button>
-          </div>
-        </div>
-      ) : null}
 
       <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Notification filter">
         {([

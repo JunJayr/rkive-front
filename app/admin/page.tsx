@@ -33,7 +33,7 @@ export default function AdminDashboard() {
 
   if (loadingStats || loadingUsers) {
     return (
-      <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
+      <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin" maxWidth="max-w-6xl">
         <RouteSkeleton label="Loading academic operations" />
       </DashboardShell>
     );
@@ -51,7 +51,7 @@ export default function AdminDashboard() {
     : [];
 
   return (
-    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
+    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin" maxWidth="max-w-6xl">
       <DashboardHeader
         eyebrow="System administration"
         title="Admin Dashboard"

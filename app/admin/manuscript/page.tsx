@@ -56,7 +56,7 @@ export default function AdminManuscriptPage() {
   };
 
   return (
-    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
+    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin" maxWidth="max-w-6xl">
       <DashboardHeader
         eyebrow="Administration"
         title="Manuscript Review"

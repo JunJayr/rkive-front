@@ -35,7 +35,7 @@ export function InvitationDrawer({ invitation, busy, canAccept, onRespond, close
       }
     }}>
     <Submission title={item.title} department={app.department} adviser={app.adviser_name} date={app.submitted_at} attempt={app.attempt}>
-      <p>Invited as <strong>{invitation.position_label}</strong>{item.date && ` on ${formatDateTime(item.date)}`}</p>
+      <p>Invited as <strong>Panel</strong>{item.date && ` on ${formatDateTime(item.date)}`}</p>
     </Submission>
     <Team leader={app.lead_researcher} email={app.student_email} people={app.proponents} />
     {detail && <>
@@ -51,10 +51,10 @@ export function InvitationDrawer({ invitation, busy, canAccept, onRespond, close
 
 export default function InvitationCard(props: Props) {
   const [open, setOpen] = useState(false);
-  const { application, position_label } = props.invitation;
+  const { application } = props.invitation;
   return <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-brandSurface">
     <div><h3 className="text-sm font-bold text-brandNavy">{application.research_title}</h3>
-      <p className="text-xs text-mutedSlate">{application.stage_label} · {position_label} · {application.department}</p></div>
+      <p className="text-xs text-mutedSlate">{application.stage_label} · Panel · {application.department}</p></div>
     <button className="rk-btn-primary rk-btn-sm" onClick={() => setOpen(true)}><FilePenLine size={15} /> Review</button>
     {open && <InvitationDrawer {...props} close={() => setOpen(false)} />}
   </li>;

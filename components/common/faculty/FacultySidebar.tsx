@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 
 import AppSidebar, { type SidebarItem, type SidebarSection } from '@/components/common/workflow/AppSidebar';
-import { OutstandingBadge, useReviewCounts } from '@/components/common/panel/ReviewCounts';
+import { OutstandingBadge, useReviewCounts, useFacultyCounts } from '@/components/common/panel/ReviewCounts';
 import { useAppSelector } from '@/redux/hooks';
 import { hasRole, type Role } from '@/constants/rbac';
 
@@ -27,6 +27,7 @@ export default function FacultySidebar() {
   const roles = useAppSelector((state) => state.auth.roles) as Role[];
   const department = useAppSelector((state) => state.auth.department);
   const counts = useReviewCounts();
+  const pending = useFacultyCounts(hasRole(roles, 'department_head'), hasRole(roles, 'dean'), hasRole(roles, 'panel'));
   const total = counts && Object.values(counts).reduce((sum, count) => sum + count, 0);
 
   const sections: SidebarSection[] = [
@@ -41,7 +42,6 @@ export default function FacultySidebar() {
       label: 'Panel / Adviser',
       items: [
         { name: 'Assigned Students', href: '/panel/students', icon: Users },
-        { name: 'Panel Assignments', href: '/panel/assignments', icon: ClipboardList },
         { name: 'Defense Schedules', href: '/panel/schedules', icon: CalendarDays },
         {
           name: 'Review Queue',
@@ -58,13 +58,12 @@ export default function FacultySidebar() {
     sections.push({
       label: 'Department Administration',
       items: [
-        { name: 'Student Registrations', href: '/faculty#student-registrations', icon: GraduationCap },
-        { name: 'Panel Registrations', href: '/faculty#panel-registrations', icon: ShieldCheck },
-        { name: 'New Panel Registrations', href: '/faculty#pending-panel-registrations', icon: ShieldCheck },
-        { name: 'Nominations', href: '/faculty#nominations', icon: Users },
-        { name: 'Defense Applications', href: '/faculty#applications', icon: ClipboardList },
-        { name: 'Schedule Calendar', href: '/faculty#schedule-calendar', icon: CalendarDays },
-        { name: 'Schedule Management', href: '/faculty#schedules', icon: CalendarDays },
+        { name: 'Student Registrations', href: '/faculty/student-registrations', badge: <OutstandingBadge count={pending.students} />, icon: GraduationCap },
+        { name: 'Panel Registrations', href: '/faculty/panel-registrations', badge: <OutstandingBadge count={pending.panels} />, icon: ShieldCheck },
+        { name: 'New Panel Registrations', href: '/faculty/pending-panel-registrations', badge: <OutstandingBadge count={pending.newPanels} />, icon: ShieldCheck },
+        { name: 'Nominations', href: '/faculty/nominations', badge: <OutstandingBadge count={pending.nominations} />, icon: Users },
+        { name: 'Defense Applications', href: '/faculty/applications', badge: <OutstandingBadge count={pending.applications} />, icon: ClipboardList },
+        { name: 'Defense Schedules', href: '/faculty/schedules', badge: <OutstandingBadge count={pending.schedules} />, icon: CalendarDays },
       ],
     });
   }
@@ -73,9 +72,9 @@ export default function FacultySidebar() {
     sections.push({
       label: 'Dean Final Approval',
       items: [
-        { name: 'Awaiting Dean', href: '/faculty#awaiting-dean', icon: Inbox },
-        { name: 'All Applications', href: '/faculty#all-applications', icon: Layers },
-        { name: 'Schedules', href: '/faculty#dean-schedules', icon: CalendarDays },
+        { name: 'Awaiting Dean', href: '/faculty/awaiting-dean', badge: <OutstandingBadge count={pending.dean} />, icon: Inbox },
+        { name: 'All Applications', href: '/faculty/all-applications', icon: Layers },
+        { name: 'Schedules', href: '/faculty/dean-schedules', icon: CalendarDays },
       ],
     });
   }

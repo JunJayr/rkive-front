@@ -141,6 +141,7 @@ export interface FacultyRosterEntry {
 }
 
 export interface RosterGroup {
+  has_defenses: boolean;
   student_id: number;
   student: string;
   department: string;
@@ -370,15 +371,6 @@ export interface RevisionItemRecord {
   panel_verified: boolean;
   panel_note: string;
   panel_verified_at?: string | null;
-}
-
-export interface DepartmentalClearanceRecord {
-  id?: number;
-  final_grade: string;
-  notes: string;
-  granted_at?: string | null;
-  head?: string | null;
-  pending_revisions?: number;
 }
 
 /** GET/PATCH /profile/ — the signed-in user's own editable profile. */
@@ -906,6 +898,7 @@ export type PanelStudentsEnvelope = PagedEnvelope<PanelStudentRow> & { stats: Pa
 
 /** GET /panel/students/{id}/ — dedicated student detail sections. */
 export interface PanelStudentDetail {
+  defense_history: Pick<WorkflowApplication, 'application_id' | 'stage_label' | 'status' | 'approval_status_label' | 'schedule' | 'attempt' | 'approval_records' | 'approvals' | 'created_at'>[];
   application: WorkflowApplication;
   student: {
     user_id: number | null;
@@ -1445,23 +1438,6 @@ const authApiSlice = apiSlice.injectEndpoints({
 		}),
 		invalidatesTags: ['Academic'],
 	  }),
-	  getClearance: builder.query<DepartmentalClearanceRecord | null, number>({
-		query: (applicationID) => `/academic/applications/${applicationID}/clearance/`,
-		providesTags: ['Academic'],
-	  }),
-	  grantClearance: builder.mutation<DepartmentalClearanceRecord, {
-	    applicationID: number;
-	    final_grade: string;
-	    notes?: string;
-	  }>({
-		query: ({ applicationID, ...body }) => ({
-		  url: `/academic/applications/${applicationID}/clearance/`,
-		  method: 'POST',
-		  body,
-		}),
-		invalidatesTags: ['Academic'],
-	  }),
-
 	  // --- Stateful defense workflow -------------------------------------
 	  getUserProfile: builder.query<any, void>({
 		query: () => '/user-role/',
@@ -1652,6 +1628,10 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: (applicationID) => `/panel/students/${applicationID}/`,
 		providesTags: ['Workflow'],
 	  }),
+      updateProponents: builder.mutation<void, { id: number; attempt: number; names: string[]; previous_names: string[] }>({
+        query: ({ id, ...body }) => ({ url: `/panel/students/${id}/`, method: 'PATCH', body }),
+        invalidatesTags: ['Workflow', 'Notifications'],
+      }),
 	  getMyPanelAssignments: builder.query<PagedEnvelope<PanelAssignmentRow>, PanelListParams | void>({
 		query: (params) => `/panel/assignments/${panelQueryString(params as Record<string, string | number | undefined> | undefined)}`,
 		providesTags: ['Workflow'],
@@ -2014,8 +1994,6 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useGetRevisionItemsQuery,
 	useCreateRevisionItemMutation,
 	useActOnRevisionItemMutation,
-	useGetClearanceQuery,
-	useGrantClearanceMutation,
 	useGetUserProfileQuery,
 	useGetProfileQuery,
 	useUpdateProfileMutation,
@@ -2051,6 +2029,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useLazyGetPendingPanelSignatureQuery,
 	useGetPanelStudentsQuery,
 	useGetPanelStudentDetailQuery,
+    useUpdateProponentsMutation,
 	useGetMyPanelAssignmentsQuery,
 	useGetPanelEvaluationsQuery,
 	useGetNotificationPageQuery,
