@@ -133,6 +133,7 @@ interface ApplicationFormData {
 }
 
 export interface FacultyRosterEntry {
+  department?: string;
   role: string;
   label: string;
   faculty_id: number;
@@ -142,7 +143,7 @@ export interface FacultyRosterEntry {
 
 export interface RosterGroup {
   lead_researcher: string;
-  proponents: {name: string; email?: string; is_lead?: boolean}[];
+  proponents: {name: string; email?: string; student_number?: string; is_lead?: boolean}[];
   has_defenses: boolean;
   student_id: number;
   student: string;
@@ -895,7 +896,9 @@ export type PanelStudentsEnvelope = PagedEnvelope<PanelStudentRow> & {
 /** GET /panel/students/{id}/ — dedicated student detail sections. */
 export interface PanelStudentDetail {
   can_edit_names: boolean;
-  defense_history: Array<{ has_revisions: boolean } & Pick<WorkflowApplication, 'schedule_history' | 'application_id' | 'stage_label' | 'status' | 'approval_status_label' | 'schedule' | 'attempt' | 'approval_records' | 'approvals' | 'created_at'>>;
+  defense_history: Array<{ has_revisions: boolean; panel_count: number; panel_approved: number } &
+    Pick<WorkflowApplication, 'schedule_history' | 'application_id' | 'stage_label' | 'status' | 'approval_status_label' |
+      'schedule' | 'attempt' | 'approval_records' | 'approvals' | 'created_at' | 'submitted_at' | 'approved_at'>>;
   application: WorkflowApplication;
   student: {
     user_id: number | null;

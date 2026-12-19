@@ -49,7 +49,7 @@ export function ScheduleFields({ value, change, warning }: {
   </div>;
 }
 
-export function ScheduleActions({ schedule }: { schedule: DefenseSchedule }) {
+export function ScheduleActions({ schedule, confirmChange }: { schedule: DefenseSchedule; confirmChange?: boolean }) {
   const [editing, setEditing] = useState(false);
   const [values, setValues] = useState<ScheduleInput>(() => ({
     date: schedule.date, start_time: schedule.start_time, end_time: schedule.end_time, venue_or_link: schedule.venue_or_link,
@@ -78,6 +78,7 @@ export function ScheduleActions({ schedule }: { schedule: DefenseSchedule }) {
         <div className="flex flex-wrap gap-2">
         <button type="button" className="rk-btn-primary" disabled={!!warning || !reason.trim() || scheduleSummary(schedule) === scheduleSummary(values)}
           onClick={async () => {
+            if (confirmChange && !window.confirm(`Reschedule this defense to ${values.date}, ${values.start_time}–${values.end_time} at ${values.venue_or_link}?`)) return;
             const result = await move({ applicationID: schedule.application_id, schedule_id: schedule.schedule_id,
               attempt: schedule.attempt, reason, schedule: values });
             if ('data' in result) {

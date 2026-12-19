@@ -9,7 +9,9 @@ import { FacultySelector } from './FacultySelector';
 const keyOf = (g: RosterGroup) => `${g.student_id}:${g.nomination_id ?? 'new'}`;
 const label = (i: number) => i === 0 ? 'Adviser' : `Panel ${i}${i === 1 ? ' (chair)' : ''}`;
 
-export function RosterEditor({ group, saved }: { group: RosterGroup; saved: (g: RosterGroup) => void }) {
+export function RosterEditor({ group, saved, cancel }: {
+  group: RosterGroup; saved: (g: RosterGroup) => void; cancel?: () => void;
+}) {
   const [ids, setIds] = useState(() => {
     const positions = new Map(group.faculty_roster.map(m => [m.role, String(m.faculty_id)]));
     return Array.from({ length: Math.max(4, group.faculty_roster.length) }, (_, i) =>
@@ -26,6 +28,7 @@ export function RosterEditor({ group, saved }: { group: RosterGroup; saved: (g: 
   return <form className="mt-4 space-y-4" onSubmit={async e => {
     e.preventDefault();
     if (!valid || !changed || isLoading) return;
+    if (cancel && (restart || transfer) && !window.confirm('Save these panel changes and restart approval? The student will need to resubmit.')) return;
     setError('');
     try {
       const result = await save({
@@ -62,12 +65,15 @@ export function RosterEditor({ group, saved }: { group: RosterGroup; saved: (g: 
     </button>
     {restart && <p className="rounded-md bg-warning/10 p-3 text-sm">Saving restarts nomination approval and returns unfinished defenses to draft. The student must resubmit. Completed defenses stay unchanged.</p>}
     <label className="rk-label block">Reason for change {restart || transfer ? '(required)' : '(optional)'}
-      <textarea className="rk-input mt-1" value={reason} required={restart || transfer} onChange={e => setReason(e.target.value)} />
+      <textarea className="rk-input mt-1" maxLength={1000} value={reason} required={restart || transfer} onChange={e => setReason(e.target.value)} />
     </label>
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    <button className="rk-btn-primary disabled:opacity-50" disabled={isLoading || !changed || !valid || ((restart || transfer) && !reason.trim())}>
-      {isLoading ? 'Saving…' : restart ? 'Save and restart approval' : 'Save roster'}
-    </button>
+    <div className="flex flex-wrap gap-2">
+      <button className="rk-btn-primary disabled:opacity-50" disabled={isLoading || !changed || !valid || ((restart || transfer) && !reason.trim())}>
+        {isLoading ? 'Saving…' : restart ? 'Save and restart approval' : 'Save roster'}
+      </button>
+      {cancel && <button type="button" className="rk-btn-secondary" disabled={isLoading} onClick={cancel}>Cancel</button>}
+    </div>
   </form>;
 }
 
