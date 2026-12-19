@@ -47,8 +47,8 @@ function DefenseDrawer({ summary, ...props }: DrawerProps & { summary: Summary }
     blockApproval={!adviser && !signatureReady ? 'Save your signature in Account settings before approving.' : undefined}
     confirmApproval={`Your saved signature will be attached to “${item.title}”. This decision is final for this attempt.`}
     decide={canAct ? (decision, reason, comments) => adviser
-      ? endorse({ applicationID: app.application_id, endorsed: decision === 'approved', comments: reason }).unwrap()
-      : record({ applicationID: app.application_id, comments, reason: decision === 'approved' ? '' : reason,
+      ? endorse({ applicationID: app.application_id, attempt: app.attempt, endorsed: decision === 'approved', comments: reason }).unwrap()
+      : record({ applicationID: app.application_id, attempt: app.attempt, comments, reason: decision === 'approved' ? '' : reason,
         decision: decision === 'approved' ? 'approve' : decision === 'rejected' ? 'reject' : 'revision' }).unwrap() : undefined}>
     <Submission title={item.title} department={item.department} adviser={summary.adviser_name}
       date={summary.submitted_at} attempt={summary.attempt}>
@@ -110,10 +110,11 @@ export function DefenseReviews({ stage, label }: { stage: Stage; label: string }
       app, outcome: decisionOutcome(app.decision), date: app.decided_at ?? app.submitted_at,
       role: `Panel review · Attempt ${app.attempt}`, token: app.review_token, status: app.status,
     })),
-    ...(invitations.data ?? []).filter(row => row.nomination_id == null && row.application.stage === stage).map(invitationItem),
+    ...(invitations.currentData ?? []).filter(row => row.nomination_id == null && row.application.stage === stage
+      && row.position !== 'adviser' && row.response !== 'accepted').map(invitationItem),
   ];
   return <ReviewQueue title={label} icon={<ClipboardList size={18} aria-hidden />} items={items}
-    description="Review endorsements, panel evaluations and invitations for this defense stage."
+    description="Endorse your advisees’ applications or review defenses assigned to you as a panelist."
     loading={queries.some(q => q.isLoading)} failed={queries.some(q => q.isError)}
     onRetry={() => queries.forEach(q => void q.refetch())}>
     {(item, close) => item.kind === 'invitation' ? <InvitationDrawer invitation={item.invitation} close={close} />

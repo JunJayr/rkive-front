@@ -256,7 +256,7 @@ export default function DepartmentHeadPage() {
                 <DhRecommendCard application={selected} />
 
                 {awaitingNomination ? <p className="text-sm text-mutedSlate">
-                  Students replace declined nominees and resubmit for Adviser endorsement. Final review opens once everyone accepts.
+                  Students replace declined nominees and resubmit for Adviser endorsement. Final review opens once the chair and members accept.
                 </p> : <>
                 <p className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-xs leading-5 text-[#7c4a08]">
                   Panel replacement: declined invitations above must be replaced before final approval.

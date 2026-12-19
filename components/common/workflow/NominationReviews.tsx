@@ -75,10 +75,10 @@ export function NominationReviewQueue() {
       token: nomination.review_token, role: head ? 'Department Head review' : 'Adviser review',
       outcome: nominationOutcome(nomination, head),
     })),
-    ...(invitations.data ?? []).filter(row => row.nomination_id != null).map(invitationItem),
+    ...(invitations.currentData ?? []).filter(row => row.nomination_id != null && row.position !== 'adviser').map(invitationItem),
   ];
   return <ReviewQueue title="Panel Nominations" icon={<Users size={18} />} items={items}
-    description="Review assigned nominations and respond to panel invitations."
+    description="Review your advisees’ nominations or respond to invitations as a chair or member."
     loading={nominations.isLoading || invitations.isLoading} failed={nominations.isError || invitations.isError}
     onRetry={() => { void nominations.refetch(); void invitations.refetch(); }}>
     {(item, close) => {

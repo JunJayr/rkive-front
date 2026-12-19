@@ -377,13 +377,14 @@ export interface Proponent {
 }
 
 export interface PanelAssignment {
+  source?: 'adviser' | 'direct' | 'nomination' | 'roster';
   assignment_id: number;
   faculty_id: number;
   name: string;
   position: string;
   position_label: string;
   slot: number;
-  response: 'pending' | 'accepted' | 'declined';
+  response: 'pending' | 'accepted' | 'declined' | 'assigned';
   response_reason: string;
   responded_at?: string | null;
   is_active: boolean;
@@ -1631,6 +1632,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  // final-approval step sets status 'approved'.
 	  endorseApplication: builder.mutation<WorkflowApplication, {
 	    applicationID: number;
+	    attempt?: number;
 	    endorsed: boolean;
 	    comments?: string;
 	  }>({
@@ -1639,6 +1641,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  }),
 	  recommendApplication: builder.mutation<WorkflowApplication, {
 	    applicationID: number;
+	    attempt?: number;
 	    approved: boolean;
 	    comments?: string;
 	  }>({
@@ -1647,12 +1650,14 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  }),
 	  deanFinalApproveApplication: builder.mutation<WorkflowApplication, {
 	    applicationID: number;
+	    attempt?: number;
 	    approved: boolean;
 	    comments?: string;
 	    signature?: File | null;
 	  }>({
-		query: ({ applicationID, approved, comments, signature }) => {
+		query: ({ applicationID, attempt, approved, comments, signature }) => {
 		  const body = new FormData();
+		  if (attempt != null) body.append('attempt', String(attempt));
 		  body.append('approved', String(approved));
 		  if (comments) body.append('comments', comments);
 		  if (signature) body.append('signature', signature);
@@ -1751,13 +1756,15 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  }),
 	  decideApplication: builder.mutation<any, {
 	    applicationID: number;
+	    attempt?: number;
 	    decision: 'approve' | 'reject' | 'revision';
 	    signature?: File | null;
 	    reason?: string;
 	    comments?: string;
 	  }>({
-		query: ({ applicationID, decision, signature, reason, comments }) => {
+		query: ({ applicationID, attempt, decision, signature, reason, comments }) => {
 		  const body = new FormData();
+		  if (attempt != null) body.append('attempt', String(attempt));
 		  if (signature) body.append('signature', signature);
 		  if (reason) body.append('reason', reason);
 		  if (comments) body.append('comments', comments);

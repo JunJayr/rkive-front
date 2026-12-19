@@ -26,6 +26,7 @@ export interface ManagedAssignment {
 }
 
 interface AssignmentManagerProps {
+  children?: (actions: (assignmentId: number) => React.ReactNode) => React.ReactNode;
   assignments: ManagedAssignment[];
   mode: 'application' | 'nomination';
   applicationId?: number;
@@ -52,6 +53,7 @@ type DialogState =
  * accept independently). Students submit a request instead of a change.
  */
 export default function AssignmentManager({
+  children,
   assignments,
   mode,
   applicationId,
@@ -145,7 +147,8 @@ export default function AssignmentManager({
         toast.success(
           requested
             ? 'Reassignment request sent to your Department Head and Adviser.'
-            : 'Assignment updated. The replacement must accept independently; previous decisions stay in the history.',
+              : assignment.role === 'adviser' ? 'Adviser updated. Endorsement is required for the new submission.'
+              : 'Assignment updated. The replacement must accept independently; previous decisions stay in the history.',
         );
       }
       setDialog(null);
@@ -163,11 +166,29 @@ export default function AssignmentManager({
     );
   }
 
+  const actions = (assignment: ManagedAssignment) => canActOn(assignment) ? (
+    <div className="inline-flex flex-wrap justify-end gap-1.5">
+      <button type="button" className="rk-btn-secondary rk-btn-sm" onClick={() => openReplace(assignment)}
+        aria-label={`${canDirectFor(assignment) ? 'Replace' : 'Request replacement for'} ${assignment.name}`} disabled={busy}>
+        <FiRefreshCw size={12} aria-hidden /> {children && !canDirectFor(assignment) ? 'Request change' : assignment.role === 'adviser' ? 'Change' : 'Replace'}
+      </button>
+      {mode === 'application' && assignment.role !== 'adviser' && canDirectFor(assignment) && (
+        <button type="button" className="rk-btn-danger-outline rk-btn-sm" onClick={() => openRemove(assignment)}
+          disabled={busy} aria-label={`Remove ${assignment.name}`}>
+          <FiTrash2 size={12} aria-hidden /> Remove
+        </button>
+      )}
+    </div>
+  ) : <span className="text-xs text-mutedSlate">Locked</span>;
+
   return (
     <>
-      <Panel
+      {children ? children(id => {
+        const assignment = assignments.find(item => item.assignmentId === id);
+        return assignment && actions(assignment);
+      }) : <Panel
         title="Current assignments"
-        description="Authorized users may replace an unavailable adviser or panelist. Every change needs a reason, is audit-logged, and the replacement must accept independently — previous approvals are never transferred."
+        description="Each replacement needs a reason. New panelists must accept their invitation. A replacement adviser reviews the submission directly."
       >
         <div className="overflow-x-auto">
           <table className="rk-table min-w-[640px]">
@@ -192,39 +213,13 @@ export default function AssignmentManager({
                   </td>
                   <td className="text-mutedSlate">{assignment.department || '—'}</td>
                   <td>
-                    {assignment.response ? (
+                    {assignment.role === 'adviser' ? <StatusBadge status="active" label="Assigned" /> : assignment.response ? (
                       <StatusBadge status={assignment.response} />
                     ) : (
                       <span className="text-xs text-mutedSlate">—</span>
                     )}
                   </td>
-                  <td className="text-right">
-                    {canActOn(assignment) ? (
-                      <div className="inline-flex flex-wrap justify-end gap-1.5">
-                        <button
-                          type="button"
-                          className="rk-btn-secondary rk-btn-sm"
-                          onClick={() => openReplace(assignment)}
-                          disabled={busy}
-                        >
-                          <FiRefreshCw size={12} aria-hidden /> {assignment.role === 'adviser' ? 'Change' : 'Replace'}
-                        </button>
-                        {mode === 'application' && assignment.role !== 'adviser' && canDirectFor(assignment) ? (
-                          <button
-                            type="button"
-                            className="rk-btn-danger-outline rk-btn-sm"
-                            onClick={() => openRemove(assignment)}
-                            disabled={busy}
-                            aria-label={`Remove ${assignment.name}`}
-                          >
-                            <FiTrash2 size={12} aria-hidden /> Remove
-                          </button>
-                        ) : null}
-                      </div>
-                    ) : (
-                      <span className="text-xs text-mutedSlate">Locked</span>
-                    )}
-                  </td>
+                  <td className="text-right">{actions(assignment)}</td>
                 </tr>
               ))}
             </tbody>
@@ -235,7 +230,7 @@ export default function AssignmentManager({
             Students cannot replace assignments directly. Use Replace to send a reasoned request to your Department Head and Adviser.
           </p>
         ) : null}
-      </Panel>
+      </Panel>}
 
       {dialog ? (
         <div
@@ -311,7 +306,9 @@ export default function AssignmentManager({
               {dialog.kind === 'remove'
                 ? 'The removed assignment is deactivated and kept in the history. If the panel has already been endorsed, that endorsement must be renewed.'
                 : canDirectFor(dialog.assignment)
-                  ? 'The previous assignment is superseded, not deleted, and its decisions stay in the history. The replacement starts pending and must accept independently; any endorsement for the old composition must be renewed.'
+                  ? dialog.assignment.role === 'adviser'
+                    ? 'The new adviser must endorse the application. Previous decisions remain in the history.'
+                    : 'The replacement must accept independently. Any previous endorsement must be renewed.'
                   : 'This sends a reasoned request to your Department Head and Adviser. Nothing changes until an authorized user confirms the replacement.'}
             </p>
 

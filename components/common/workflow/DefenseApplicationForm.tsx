@@ -7,18 +7,19 @@ import {
   FiArrowLeft,
   FiCalendar,
   FiCheckCircle,
-  FiClock,
+  FiChevronDown,
   FiDownload,
   FiFileText,
-  FiPlus,
   FiRefreshCw,
-  FiTrash2,
+  FiUser,
   FiUsers,
   FiX,
 } from 'react-icons/fi';
 
 import {
   useGetWorkflowStatusQuery,
+  useGetFacultyQuery,
+  useGetPanelNominationQuery,
   useGetApplicationsQuery,
   useGetApplicationQuery,
   useCreateApplicationMutation,
@@ -36,8 +37,10 @@ import { useRegisteredStudentInfo } from '@/hooks/use-student-autofill';
 
 import { ApplicationRevisionItemsCard } from '@/components/common/academic/AcademicWorkflowTools';
 import AssignmentManager from '@/components/common/workflow/AssignmentManager';
-import { departmentsMatch } from '@/components/common/workflow/facultyGroups';
-import ApprovalProgress from '@/components/common/workflow/ApprovalProgress';
+import { departmentsMatch, facultyDepartmentValue } from './facultyGroups';
+import { card, heading, disclosure, chevron, Table, Cell, Subheading, TeamTable, TeamEditor } from './ApplicationLayout';
+import { DefenseStatus, PanelApprovals } from './DefenseStatus';
+import { Documents } from './ReviewContent';
 import { Notice, StatusBadge } from '@/components/common/Feedback';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
@@ -54,8 +57,18 @@ const STAGE_TITLES: Record<DefenseStage, string> = {
   final: 'Application for Final Defense',
 };
 
-const inputClass = 'rk-input';
-const labelClass = 'rk-label';
+function Information({ entries }: { entries: [string, string][] }) {
+  return (
+    <dl className="grid gap-3 text-sm text-ink sm:grid-cols-3">
+      {entries.map(([label, value]) => (
+        <div key={label}>
+          <dt className="mb-1 text-xs font-medium text-mutedSlate">{label}</dt>
+          <dd className="break-words font-semibold">{value || '—'}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 interface FormState {
   department: string;
@@ -119,17 +132,21 @@ function errorText(error: unknown): string {
 export default function DefenseApplicationForm({ stage }: { stage: DefenseStage }) {
   const { data: profile } = useGetUserProfileQuery();
   const { leadResearcher: registeredLead, department: registeredDepartment, proponents: registeredProponents, isLoading: registrationLoading } = useRegisteredStudentInfo();
-  const { data: workflowStatus, isLoading: statusLoading } = useGetWorkflowStatusQuery();
-  const { data: applications, isLoading: appsLoading, refetch: refetchApplications } = useGetApplicationsQuery({ stage });
+  const { data: workflowStatus, isLoading: statusLoading, isError: statusError, refetch: refetchWorkflow } = useGetWorkflowStatusQuery();
+  const { currentData: applications, isLoading: appsLoading, isError: appsError, refetch: refetchApplications } = useGetApplicationsQuery({ stage });
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const stageState = workflowStatus?.stages.find((item) => item.key === stage);
   const discoveredId = stageState?.application_id ?? applications?.[0]?.application_id ?? null;
   const applicationId = selectedId ?? discoveredId;
 
-  const { data: application, refetch: refetchApplication } = useGetApplicationQuery(applicationId ?? 0, {
+  const { currentData: application, isError: failed, refetch: refetchApplication } = useGetApplicationQuery(applicationId ?? 0, {
     skip: !applicationId,
   });
+  const nominationId = application ? application.nomination_id : workflowStatus?.stages.find(item => item.key === 'panel_nomination')?.nomination_id;
+  const { currentData: nomination } = useGetPanelNominationQuery(nominationId ?? 0, { skip: !!applicationId || !nominationId });
+  const roster = application?.faculty_roster ?? (nomination?.status === 'approved' ? nomination.faculty_roster : []);
+  const { data: faculty = [] } = useGetFacultyQuery(undefined, { skip: !roster.length });
 
   // Reassignment authority (backend re-validates): Dean and the
   // application's Department Head may replace anyone including the
@@ -179,9 +196,14 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
     };
   }, [previewUrl]);
 
+  // The generator saves a PDF or DOCX, including when preview created the draft.
+  useEffect(() => {
+    if (previewUrl && applicationId) void refetchApplication();
+  }, [previewUrl, applicationId, refetchApplication]);
+
   useEffect(() => {
     if (!application) return;
-    const marker = `${application.application_id}:${application.attempt}`;
+    const marker = `${application.application_id}:${application.attempt}:${application.status}`;
     if (loadedRef.current === marker) return;
     loadedRef.current = marker;
     setForm({
@@ -239,7 +261,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
   }, [application, applicationId, registeredProponents]);
 
   const refresh = async () => {
-    await Promise.all([refetchApplications(), applicationId ? refetchApplication() : Promise.resolve()]);
+    await Promise.all([refetchWorkflow(), refetchApplications(), applicationId ? refetchApplication() : Promise.resolve()]);
   };
 
   const changeField = (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -282,11 +304,11 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       if (application?.permissions?.can_edit === false) {
         throw new Error('This application can no longer be edited.');
       }
-      await updateApplication({ applicationID: applicationId, data: applicationPayload as any }).unwrap();
+      await updateApplication({ applicationID: applicationId, data: applicationPayload }).unwrap();
       await refresh();
       return applicationId;
     }
-    const created = await createApplication({ ...applicationPayload, stage } as any).unwrap();
+    const created = await createApplication({ ...applicationPayload, stage }).unwrap();
     setSelectedId(created.application_id);
     loadedRef.current = '';
     await refresh();
@@ -295,6 +317,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
 
   const handleGenerate = async (event: FormEvent) => {
     event.preventDefault();
+    if (!editable || busy || !stageState?.available) return;
     setNotice(null);
     try {
       const id = await ensureDraft();
@@ -328,8 +351,9 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       // student never has to click a separate "save" button.
       const id = await ensureDraft();
       await submitApplication(id).unwrap();
+      setPreviewUrl(null);
       await refresh();
-      toast.success('Application saved and submitted for panel review.');
+      toast.success('Application submitted for adviser endorsement.');
     } catch (error) {
       setNotice({ type: 'err', text: errorText(error) });
     }
@@ -339,8 +363,10 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
     if (!applicationId) return;
     setNotice(null);
     try {
-      await reviseApplication(applicationId).unwrap();
-      loadedRef.current = '';
+      const revised = await reviseApplication(applicationId).unwrap();
+      // Carry edits into the new draft; preview or submit will persist them.
+      loadedRef.current = `${revised.application_id}:${revised.attempt}:${revised.status}`;
+      setPreviewUrl(null);
       await refresh();
       toast.success('New revision attempt started.');
     } catch (error) {
@@ -369,7 +395,9 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
     }
   };
 
-  const editable = !application || application.permissions?.can_edit !== false;
+  const needsRevision = Boolean(application && ['rejected', 'revision_required'].includes(application.status));
+  const editable = application ? !!application.permissions?.can_edit && (application.status === 'draft' || needsRevision)
+    : !applicationId && !!stageState?.available;
   const formComplete = Boolean(
     form.department
       && form.research_title.trim()
@@ -381,17 +409,6 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       && applicantProponents.length >= 1
   );
   const signedFormReady = Boolean(application?.signed_form_ready);
-  const confirmations = application?.panel_confirmations;
-  const confirmedCount = confirmations?.accepted.length ?? application?.panel_readiness.accepted.length ?? 0;
-  const assignedCount = confirmations?.count ?? application?.panel_readiness.count ?? 0;
-  const pendingConfirmations = confirmations?.pending ?? application?.panel_readiness.pending ?? [];
-  const declinedConfirmations = confirmations?.declined ?? application?.panel_readiness.declined ?? [];
-  const allConfirmed = confirmations?.all_accepted ?? application?.panel_readiness.all_accepted ?? false;
-  const approvalsByFaculty = new Map(
-    (application?.approvals ?? [])
-      .filter((approval) => approval.attempt === application?.attempt)
-      .map((approval) => [approval.faculty_id, approval])
-  );
   const canSubmit = Boolean(
     editable
       && stageState?.available
@@ -402,7 +419,6 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
           && application.submit_blockers.length === 0
         : true)
   );
-  const needsRevision = Boolean(application && ['rejected', 'revision_required'].includes(application.status));
   const gate = application?.stage_gate ?? (stageState && !stageState.available
     ? {
         stage,
@@ -416,383 +432,192 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
 
   const preview = previewUrl ? `${previewUrl}#toolbar=0` : null;
 
+  const lead = form.lead_researcher.trim();
+  const people = proponents.filter(person => person.name.trim());
+  const leadIndex = people.findIndex(person => person.name.trim().toLowerCase() === lead.toLowerCase());
+  if (lead && leadIndex < 0) people.unshift({ id: 0, name: lead, email: application?.student_email || '' });
+  const schedule = application?.schedule;
+  const proposed = form.datetime_defense ? new Date(form.datetime_defense) : null;
+  const blockers = application?.status === 'draft' && stageState?.available ? application.submit_blockers : [];
+  const canManageAssignments = canDirectReplace && !application?.panel_locked && (isDeanUser || application?.status !== 'approved');
+  const canRequestChange = !canDirectReplace && !!application?.permissions?.can_submit;
+  const field = (name: keyof FormState, label: string, type = 'text', placeholder?: string) => (
+    <div>
+      <label htmlFor={name} className="rk-label">{label} <span className="text-danger">*</span></label>
+      <input id={name} name={name} type={type} value={form[name]} onChange={changeField}
+        required disabled={busy} className="rk-input" placeholder={placeholder} />
+    </div>
+  );
+  const details = (
+    <div className="mt-4 space-y-5 border-t border-brandBorder pt-4">
+      <section>
+        <Subheading icon={<FiFileText aria-hidden />}>Research Information</Subheading>
+        {editable ? <>
+          {field('research_title', 'Research Title', 'text', 'Enter your research title')}
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <div>
+              <label htmlFor="department" className="rk-label">Department <span className="text-danger">*</span></label>
+              <select id="department" name="department" value={form.department} onChange={changeField} required disabled={busy} className="rk-input">
+                <option value="">Select Department</option>
+                {departmentOptions.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+              </select>
+            </div>
+            {field('lead_researcher', 'Lead Researcher', 'text', 'Full name')}
+            {field('lead_contactno', 'Contact Number', 'tel', '09XXXXXXXXX')}
+          </div>
+        </> : <>
+          <p className="rk-section-title mb-4 break-words">{form.research_title || '—'}</p>
+          <Information entries={[['Department', form.department], ['Lead Researcher', lead], ['Contact Number', form.lead_contactno]]} />
+        </>}
+      </section>
+      {editable ? <TeamEditor title="Research Team" {...{ proponents, busy, changeProponent, addProponent, removeProponent }} /> : (
+        <section>
+          <Subheading icon={<FiUsers aria-hidden />}>Research Team</Subheading>
+          <TeamTable people={people} lead={lead} leadIndex={leadIndex} />
+        </section>
+      )}
+      <section>
+        <Subheading icon={<FiCalendar aria-hidden />}>Defense Schedule</Subheading>
+        {schedule && <p className="mb-2 text-xs font-semibold text-mutedSlate">Requested schedule</p>}
+        {editable ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {field('datetime_defense', 'Defense Date & Time', 'datetime-local')}
+            {field('place_defense', 'Venue or Link', 'text', 'Room or meeting link')}
+          </div>
+        ) : (
+          <Information entries={[
+            ['Date', proposed?.toLocaleDateString(undefined, { dateStyle: 'long' }) || application?.datetime_defense || ''],
+            ['Time', proposed?.toLocaleTimeString(undefined, { timeStyle: 'short' }) || ''],
+            ['Venue or Link', form.place_defense],
+          ]} />
+        )}
+        {schedule && <div className="mt-3 space-y-2">
+          <StatusBadge status={schedule.status} label={`${schedule.status} schedule`} />
+          <Information entries={[['Date', schedule.date], ['Time', `${schedule.start_time}–${schedule.end_time}`], ['Venue or Link', schedule.venue_or_link]]} />
+          {schedule.conflicts?.map(conflict => <p key={conflict.schedule_id} className="text-xs text-danger">
+            Schedule conflict: {conflict.date} · {conflict.start_time}–{conflict.end_time} · {conflict.conflicting_panelists.join(', ')}
+          </p>)}
+        </div>}
+      </section>
+      <section>
+        <Subheading icon={<FiUser aria-hidden />}>Approved Panel Roster</Subheading>
+        {roster.length ? (
+          <Table title="Approved panel roster" columns={['Role', 'Faculty Member', 'Department']}>
+            {roster.map(member => {
+              const person = faculty.find(item => item.facultyID === member.faculty_id);
+              return (
+                <tr key={`${member.role}-${member.faculty_id}`}>
+                  <Cell label="Role">{member.label || member.role}</Cell>
+                  <Cell label="Faculty Member"><strong>{member.name || person?.name || '—'}</strong>{member.title && ` · ${member.title}`}</Cell>
+                  <Cell label="Department">{(person && facultyDepartmentValue(person)) || '—'}</Cell>
+                </tr>
+              );
+            })}
+          </Table>
+        ) : <p className="text-sm text-mutedSlate">No approved roster is attached yet.</p>}
+        {!!nominationId && <Link href={`/user/panel-nomination?nomination_id=${nominationId}`} className="rk-link mt-2 inline-flex !text-xs">View nomination #{nominationId}</Link>}
+        {!!application?.panel.length && (canManageAssignments || canRequestChange) && (
+          <details className="mt-2 text-xs">
+            <summary className={`${disclosure} py-2 font-semibold text-brandNavy`}>
+              {canDirectReplace ? 'Manage assignments' : 'Request an assignment change'} <FiChevronDown aria-hidden />
+            </summary>
+            <AssignmentManager mode="application" applicationId={application.application_id} department={application.department}
+              assignments={application.panel.map(member => ({
+                assignmentId: member.assignment_id, role: member.position, label: member.position_label,
+                facultyId: member.faculty_id, name: member.name,
+              }))}
+              canDirectReplace={canManageAssignments} canReplaceAdviser={canManageAssignments && canReplaceAdviser}
+              canRequest={canRequestChange} onChanged={() => void refresh()}>
+              {actions => <ul className="divide-y divide-brandBorder">
+                {application.panel.map(member => (
+                  <li key={member.assignment_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span>{member.position_label} · {member.name}</span>{actions(member.assignment_id)}
+                  </li>
+                ))}
+              </ul>}
+            </AssignmentManager>
+          </details>
+        )}
+      </section>
+      <section>
+        <Subheading icon={<FiFileText aria-hidden />}>Documentation</Subheading>
+        {editable ? field('documenter', 'Documenter', 'text', 'Full name') : <Information entries={[['Documenter', form.documenter]]} />}
+        {application?.pdf_file && application.permissions?.can_view && (
+          <Documents inline generatedUrl={editable ? preview : null} onClose={() => setPreviewUrl(null)}
+            key={`${application.application_id}-${application.attempt}-${application.pdf_file}-${preview}`}
+            path={`application/${application.application_id}/${application.attempt}`} file={application.pdf_file} />
+        )}
+        {application && <ApplicationRevisionItemsCard inline applicationID={application.application_id} />}
+        {editable && !!blockers.length && (
+          <ul className="mt-3 list-disc space-y-1 rounded-md bg-warning/10 py-3 pl-8 pr-3 text-xs text-[#7c4a08]">
+            {blockers.map(reason => <li key={reason}>{reason}</li>)}
+          </ul>
+        )}
+        {!editable && !signedFormReady && application?.signed_form_reason && (
+          <p className="mt-3 text-xs text-mutedSlate">{application.signed_form_reason}</p>
+        )}
+        {preview && editable && !application?.pdf_file && <div className="mt-3">
+          <button type="button" className="rk-btn-secondary rk-btn-sm mb-2" onClick={() => setPreviewUrl(null)}><FiX aria-hidden /> Close preview</button>
+          <iframe src={preview} title={`${stage} defense application preview`} className="h-[65dvh] w-full rounded-lg border border-brandBorder" />
+        </div>}
+        <div className="mt-4 flex flex-wrap justify-end gap-3 empty:hidden">
+          {signedFormReady && application?.permissions?.can_view && (
+            <button type="button" onClick={() => void handleSignedForm()} className="rk-btn-primary">
+              <FiDownload aria-hidden /> Download Signed Official Form
+            </button>
+          )}
+          {editable && <>
+            <button type="submit" disabled={busy || !stageState?.available} className="rk-btn-secondary disabled:opacity-50">
+              {generating ? <Spinner sm /> : <><FiFileText aria-hidden /> Preview form</>}
+            </button>
+            {needsRevision ? (
+              <button type="button" onClick={() => void handleRevision()} disabled={busy} className="rk-btn-amber disabled:opacity-50">
+                <FiRefreshCw aria-hidden /> Start revision
+              </button>
+            ) : (
+              <button type="button" onClick={() => void handleSubmit()} disabled={!canSubmit || busy} className="rk-btn-amber disabled:opacity-50">
+                {submitting ? <Spinner sm /> : <><FiCheckCircle aria-hidden /> Submit application</>}
+              </button>
+            )}
+          </>}
+        </div>
+      </section>
+    </div>
+  );
+
   return (
     <Layout>
-      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user#notifications" dashboardHref="/user" maxWidth="max-w-5xl">
-        <div className="mb-4 flex items-center justify-end">
+      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user/notifications" dashboardHref="/user" maxWidth="max-w-5xl">
+        <DashboardHeader eyebrow={`Academic workflow · Stage ${{ concept: 2, proposal: 3, final: 4 }[stage]}`} title={STAGE_TITLES[stage]}>
           <Link href="/user/defense-application" className="rk-link inline-flex items-center gap-1.5 !text-xs">
-            <FiArrowLeft size={13} aria-hidden /> All applications
+            <FiArrowLeft aria-hidden /> All applications
           </Link>
-        </div>
-        <DashboardHeader
-          eyebrow="Academic workflow"
-          title={STAGE_TITLES[stage]}
-          subtitle="Complete the research details, review your assigned panel, and submit once every panelist has accepted."
-        />
-
-        {(statusLoading || appsLoading) && (
-          <div className="mb-6 space-y-3" role="status" aria-label="Loading defense application">
-            <div className="rk-skeleton h-40 w-full" />
-            <div className="rk-skeleton h-64 w-full" />
-          </div>
-        )}
-
-        {notice && (
-          <div className="mb-6">
-            <Notice
-              tone={notice.type === 'ok' ? 'success' : 'error'}
-              title={notice.type === 'ok' ? 'Saved' : 'Action needed'}
-              message={notice.text}
-            />
-          </div>
-        )}
-
-              {application && (
-                <section className="rk-card mb-6 p-5 sm:p-6">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h2 className="font-sans text-base font-bold text-ink">Workflow status</h2>
-                      <p className="mt-1 text-xs text-mutedSlate">
-                        Attempt {application.attempt} · {application.stage_label} · {application.department || 'No department'}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <StatusBadge status={application.status} />
-                      <button type="button" onClick={() => void refresh()} className="rk-btn-secondary rk-btn-sm">
-                        <FiRefreshCw size={13} aria-hidden /> Refresh status
-                      </button>
-                    </div>
-                  </div>
-
-                  {gate && !gate.satisfied && (
-                    <div className="mt-4 rounded-xl bg-warning/10 px-4 py-3 text-xs font-semibold text-[#7c4a08]">
-                      <p>{gate.message}</p>
-                      {gate.missing.includes('panel_nomination') && (
-                        <Link href="/user/panel-nomination" className="rk-link mt-2 inline-flex items-center gap-1 !text-xs">
-                          Open Panel Nomination <FiArrowLeft size={12} className="rotate-180" aria-hidden />
-                        </Link>
-                      )}
-                    </div>
-                  )}
-                  {!!application.decision_reason && !['recommended', 'approved'].includes(application.status) && (
-                    <p className="mt-4 rounded-xl bg-danger/10 px-4 py-3 text-xs font-semibold text-[#9c2b2b]">
-                      Decision: {application.decision_reason}
-                    </p>
-                  )}
-
-                  {application.status === 'recommended' && (
-                    <p className="mt-4 rounded-xl border border-brandNavy-100 bg-brandNavy-50 px-4 py-3 text-xs font-semibold text-brandNavy">
-                      Recommended by the Department Head. This defense is not finally approved until the Dean approves it.
-                    </p>
-                  )}
-
-                  <div className="mt-5">
-                    <ApprovalProgress application={application} />
-                  </div>
-
-                  <div className="mt-5 grid gap-4 md:grid-cols-2">
-                    <div className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
-                      <h3 className="flex items-center gap-2 font-sans text-sm font-bold text-ink"><FiUsers size={16} className="text-brandNavy" aria-hidden /> Assigned panel</h3>
-                      {application.panel.length === 0 ? (
-                        <p className="mt-2 text-xs text-mutedSlate">No panelists assigned yet. The Department Head assigns panelists for your department.</p>
-                      ) : (
-                        <ul className="mt-3 space-y-2">
-                          {application.panel.map((member) => {
-                            const approval = approvalsByFaculty.get(member.faculty_id);
-                            const approvalStatus = approval?.status ?? 'pending';
-                            return (
-                              <li key={member.assignment_id} className="rounded-lg bg-white px-3 py-2 text-xs ring-1 ring-brandBorder">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <span className="font-semibold text-ink">
-                                    {member.name} <span className="font-normal text-mutedSlate/70">· {member.position_label}</span>
-                                  </span>
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    <StatusBadge status={member.response} />
-                                    <StatusBadge status={approvalStatus} label={approvalStatus === 'revision_required' ? 'revision' : approvalStatus} />
-                                  </div>
-                                </div>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      )}
-                    </div>
-                    <div className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
-                      <h3 className="flex items-center gap-2 font-sans text-sm font-bold text-ink"><FiCheckCircle size={16} className="text-brandNavy" aria-hidden /> Panel confirmation · {application.stage_label}</h3>
-                      <p className="mt-2 text-xs text-mutedSlate">
-                        {confirmedCount} of {assignedCount || 0} assigned member(s) confirmed this stage.
-                        {allConfirmed
-                          ? ' Every member, including the adviser, accepted the invitation.'
-                          : ' Every assigned member must accept before you can submit this defense.'}
-                      </p>
-                      <div className="mt-3 space-y-1 text-xs">
-                        {!!pendingConfirmations.length && (
-                          <p className="text-[#7c4a08]">Pending confirmation: {pendingConfirmations.join(', ')}</p>
-                        )}
-                        {!!declinedConfirmations.length && (
-                          <p className="text-[#9c2b2b]">Declined: {declinedConfirmations.join(', ')}</p>
-                        )}
-                        {!!confirmations?.approved.length && (
-                          <p className="text-[#0c5c3f]">Approved: {confirmations.approved.join(', ')}</p>
-                        )}
-                        {!!confirmations?.rejected.length && (
-                          <p className="text-[#9c2b2b]">Needs revision / rejected: {confirmations.rejected.join(', ')}</p>
-                        )}
-                        {application.panel_locked && <p className="font-semibold text-mutedSlate">Panel is locked for this attempt.</p>}
-                      </div>
-                      {application.schedule && (
-                        <p className="mt-3 border-t border-brandBorder pt-3 text-xs text-mutedSlate">
-                          <FiClock className="mr-1 inline" aria-hidden />
-                          {application.schedule.date} · {application.schedule.start_time}–{application.schedule.end_time} · {application.schedule.venue_or_link}
-                          <span className="ml-1.5"><StatusBadge status={application.schedule.status} withDot={false} /></span>
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {!!application.faculty_roster?.length && (
-                    <div className="mt-4 rounded-xl border border-brandNavy-100 bg-brandNavy-50/50 p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="flex items-center gap-2 font-sans text-sm font-bold text-ink">
-                          <FiUsers size={16} className="text-brandNavy" aria-hidden /> Approved panel roster (read-only)
-                        </h3>
-                        {!!application.nomination_id && (
-                          <Link
-                            href={`/user/panel-nomination?nomination_id=${application.nomination_id}`}
-                            className="rk-link !text-xs"
-                          >
-                            View nomination #{application.nomination_id}
-                          </Link>
-                        )}
-                      </div>
-                      <p className="mt-1 text-xs text-mutedSlate">
-                        Snapshot copied from the approved Panel Nomination. It is frozen for this submission.
-                      </p>
-                      <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                        {application.faculty_roster.map((member, index) => (
-                          <li key={`${member.role}-${member.faculty_id}-${index}`} className="rounded-lg bg-white px-3 py-2 text-xs ring-1 ring-brandBorder">
-                            <span className="font-semibold text-ink">{member.name}</span>
-                            <span className="text-mutedSlate/70"> · {member.label || member.role}</span>
-                            {!!member.title && <span className="text-mutedSlate/70"> · {member.title}</span>}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
+        </DashboardHeader>
+        <div className="space-y-4">
+          {notice && <Notice tone={notice.type === 'ok' ? 'success' : 'error'}
+            title={notice.type === 'ok' ? 'Saved' : 'Action needed'} message={notice.text} />}
+          {(failed || statusError || appsError) && !application ? <Notice tone="error" title="Unable to load the application" onRetry={() => void refresh()} />
+            : statusLoading || appsLoading || (!!applicationId && !application) ? (
+              <div className="rk-skeleton h-64 w-full" role="status" aria-label="Loading defense application" />
+            ) : <>
+              <DefenseStatus app={application} stage={stage} workflow={workflowStatus} gate={gate} refresh={refresh} />
+              <PanelApprovals app={application} />
+              {editable ? (
+                <section className={card} aria-labelledby="details-title">
+                  <h2 className={heading} id="details-title">Defense Application Details</h2>
+                  <form onSubmit={handleGenerate} onChange={() => setPreviewUrl(null)}>{details}</form>
                 </section>
+              ) : (
+                <details className={`group ${card}`} open>
+                  <summary className={disclosure}>
+                    <h2 className={heading}>Defense Application Details</h2>
+                    <FiChevronDown aria-hidden className={chevron} />
+                  </summary>
+                  {details}
+                </details>
               )}
-
-              <div className="rk-card overflow-hidden">
-                <div className="flex items-center gap-4 border-b border-brandBorder bg-brandSurface/50 px-5 py-5 sm:px-6">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brandNavy-50 text-brandNavy"><FiFileText size={22} aria-hidden /></div>
-                  <div>
-                    <h2 className="font-sans text-lg font-bold text-ink">{preview ? 'Application Preview' : 'Defense Details'}</h2>
-                    <p className="mt-0.5 text-xs text-mutedSlate">{preview ? 'Review your generated document.' : 'Fields marked with * are required.'}</p>
-                  </div>
-                </div>
-
-                {preview ? (
-                  <div className="p-5 sm:p-8">
-                    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                      <h3 className="font-sans font-bold text-ink">Generated Application</h3>
-                      <button type="button" onClick={() => setPreviewUrl(null)} className="rk-btn-secondary rk-btn-sm">
-                        <FiX size={14} aria-hidden /> Close preview
-                      </button>
-                    </div>
-                    <iframe src={preview} title={`${stage} defense application preview`} className="h-[650px] w-full rounded-xl border border-brandBorder bg-brandSurface" />
-                    <div className="mt-6 flex flex-wrap justify-end gap-3">
-                      <button type="button" onClick={() => setPreviewUrl(null)} className="rk-btn-secondary">
-                        <FiArrowLeft size={16} aria-hidden /> Back to form
-                      </button>
-                      {signedFormReady ? (
-                        <button type="button" onClick={() => void handleSignedForm()} disabled={!applicationId} className="rk-btn-primary disabled:opacity-50">
-                          <FiDownload size={16} aria-hidden /> Download signed form
-                        </button>
-                      ) : (
-                        <p className="max-w-sm text-right text-xs font-semibold text-[#7c4a08]">
-                          {application?.signed_form_reason || 'The official signed form becomes downloadable only after every panelist approves and signs.'}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <form onSubmit={handleGenerate} className="space-y-10 p-5 sm:p-8">
-                    <section className="space-y-5">
-                      <div className="flex items-center gap-3 border-b border-brandBorder pb-4"><FiFileText size={20} className="text-brandNavy" /><h3 className="font-sans text-lg font-bold text-ink">Research Information</h3></div>
-                      <div>
-                        <label htmlFor="department" className={labelClass}>Department *</label>
-                        <select id="department" name="department" value={form.department} onChange={changeField} required disabled={!editable || busy} className={inputClass}>
-                          <option value="">Select Department</option>
-                          {departmentOptions.map((department) => (
-                            <option key={department.value} value={department.value}>{department.label}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label htmlFor="research_title" className={labelClass}>Research Title *</label>
-                        <input id="research_title" name="research_title" value={form.research_title} onChange={changeField} required disabled={!editable || busy} className={inputClass} placeholder="Enter your research title" />
-                      </div>
-                    </section>
-
-                    <section className="space-y-5">
-                      <div className="flex items-center gap-3 border-b border-brandBorder pb-4"><FiUsers size={20} className="text-brandNavy" /><h3 className="font-sans text-lg font-bold text-ink">Research Team</h3></div>
-                      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                        <div>
-                          <label htmlFor="lead_researcher" className={labelClass}>Lead Researcher *</label>
-                          <input id="lead_researcher" name="lead_researcher" value={form.lead_researcher} onChange={changeField} required disabled={!editable || busy} className={inputClass} />
-                        </div>
-                        <div>
-                          <label htmlFor="lead_contactno" className={labelClass}>Contact Number *</label>
-                          <input id="lead_contactno" name="lead_contactno" type="tel" value={form.lead_contactno} onChange={changeField} required disabled={!editable || busy} className={inputClass} placeholder="09XXXXXXXXX" />
-                        </div>
-                      </div>
-                      <div>
-                        <div className="mb-3 flex items-center justify-between">
-                          <h4 className="font-sans text-sm font-bold text-ink">Research Proponents</h4>
-                          <button type="button" onClick={addProponent} disabled={!editable || busy} className="rk-btn-secondary rk-btn-sm disabled:opacity-50">
-                            <FiPlus size={13} aria-hidden /> Add proponent
-                          </button>
-                        </div>
-                        <p className="mb-3 text-xs text-mutedSlate">List yourself for solo research or include all members of your research group.</p>
-                        <div className="grid grid-cols-1 gap-3">
-                          {proponents.map((row, index) => (
-                            <div key={row.id} className="flex items-start gap-3 rounded-xl border border-brandBorder bg-brandSurface/60 p-3">
-                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brandNavy-50 text-xs font-bold text-brandNavy">{index + 1}</div>
-                              <div className="min-w-0 flex-1">
-                                <label htmlFor={`proponent-name-${row.id}`} className="rk-label">Full name</label>
-                                <input id={`proponent-name-${row.id}`} value={row.name} onChange={(e) => changeProponent(row.id, 'name', e.target.value)} disabled={!editable || busy} className={inputClass} placeholder="Full name" />
-                                <label htmlFor={`proponent-email-${row.id}`} className="rk-label mt-2">Email (optional)</label>
-                                <input id={`proponent-email-${row.id}`} value={row.email} onChange={(e) => changeProponent(row.id, 'email', e.target.value)} disabled={!editable || busy} className={inputClass} placeholder="name@example.com" />
-                              </div>
-                              {proponents.length > 1 && (
-                                <button type="button" onClick={() => removeProponent(row.id)} aria-label={`Remove proponent ${index + 1}`} className="rounded-lg p-2 text-danger hover:bg-danger/10" disabled={!editable || busy}>
-                                  <FiTrash2 size={16} />
-                                </button>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </section>
-
-                    <section className="space-y-5">
-                      <div className="flex items-center gap-3 border-b border-brandBorder pb-4"><FiCalendar size={20} className="text-brandNavy" /><h3 className="font-sans text-lg font-bold text-ink">Defense Schedule</h3></div>
-                      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                        <div>
-                          <label htmlFor="datetime_defense" className={labelClass}>Defense Date &amp; Time *</label>
-                          <input id="datetime_defense" name="datetime_defense" type="datetime-local" value={form.datetime_defense} onChange={changeField} required disabled={!editable || busy} className={inputClass} />
-                        </div>
-                        <div>
-                          <label htmlFor="place_defense" className={labelClass}>Defense Venue *</label>
-                          <input id="place_defense" name="place_defense" value={form.place_defense} onChange={changeField} required disabled={!editable || busy} className={inputClass} placeholder="Room or venue" />
-                        </div>
-                      </div>
-                    </section>
-
-                    <section className="space-y-5">
-                      <div className="flex items-center gap-3 border-b border-brandBorder pb-4"><FiUsers size={20} className="text-brandNavy" /><h3 className="font-sans text-lg font-bold text-ink">Approved Panel Roster</h3></div>
-                      <p className="text-sm leading-6 text-mutedSlate">
-                        These members and roles come from your approved Panel Nomination. Defense forms are
-                        read-only and use the same people in the same order; panel invitations and acceptance
-                        are managed separately.
-                      </p>
-                      {!!application?.faculty_roster?.length ? (
-                        <ul className="grid grid-cols-1 gap-3">
-                          {application.faculty_roster.map((member, index) => (
-                            <li key={`${member.role}-${member.faculty_id}-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brandBorder bg-brandSurface/60 px-4 py-3 text-xs">
-                              <span className="font-bold text-ink">{member.name}</span>
-                              <span className="text-mutedSlate">{member.label || member.role}{member.title ? ` · ${member.title}` : ''}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <div className="rounded-xl border border-dashed border-brandBorder bg-brandSurface px-4 py-5 text-xs text-mutedSlate">
-                          No approved roster is attached to this application yet.
-                          {!!application?.nomination_id && (
-                            <Link href={`/user/panel-nomination?nomination_id=${application.nomination_id}`} className="rk-link ml-1 !text-xs">
-                              Open the nomination
-                            </Link>
-                          )}
-                        </div>
-                      )}
-                    </section>
-
-                    <section className="space-y-5">
-                      <div className="border-b border-brandBorder pb-4"><h3 className="font-sans text-lg font-bold text-ink">Documentation</h3></div>
-                      <div>
-                        <label htmlFor="documenter" className={labelClass}>Documenter *</label>
-                        <input id="documenter" name="documenter" value={form.documenter} onChange={changeField} required disabled={!editable || busy} className={inputClass} placeholder="Enter documenter's full name" />
-                      </div>
-                    </section>
-
-                    <div className="space-y-4 border-t border-brandBorder pt-7">
-                      {!!application?.submit_blockers?.length && (
-                        <div className="rounded-xl border border-warning/40 bg-warning/10 p-4">
-                          <p className="text-sm font-bold text-[#7c4a08]">Submission is locked until these items are resolved:</p>
-                          <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[#7c4a08]">
-                            {application.submit_blockers.map((reason) => <li key={reason}>{reason}</li>)}
-                          </ul>
-                        </div>
-                      )}
-                      <div className="flex flex-wrap justify-end gap-3">
-                        {needsRevision && (
-                          <button type="button" onClick={() => void handleRevision()} disabled={busy} className="rk-btn-amber disabled:opacity-50">
-                            <FiRefreshCw size={16} aria-hidden /> Start revision
-                          </button>
-                        )}
-                        {application && signedFormReady && (
-                          <button type="button" onClick={() => void handleSignedForm()} disabled={!applicationId} className="rk-btn-secondary">
-                            <FiDownload size={16} aria-hidden /> Official form (signed)
-                          </button>
-                        )}
-                        {application && !signedFormReady && (
-                          <p className="max-w-sm text-xs font-semibold text-[#7c4a08]">
-                            {application.signed_form_reason || 'The official signed form unlocks after every panelist approves.'}
-                          </p>
-                        )}
-                        <button type="submit" disabled={!editable || busy || !stageState?.available} className="rk-btn-secondary disabled:opacity-50">
-                          {generating ? <Spinner sm /> : <><FiFileText size={16} aria-hidden /> Preview form</>}
-                        </button>
-                        <button type="button" onClick={() => void handleSubmit()} disabled={!canSubmit || busy} className="rk-btn-amber px-6 disabled:cursor-not-allowed disabled:opacity-50">
-                          {submitting ? <Spinner sm /> : <><FiCheckCircle size={16} aria-hidden /> Submit application</>}
-                        </button>
-                      </div>
-                    </div>
-                  </form>
-                )}
-              </div>
-
-              {applicationId && application?.panel?.length ? (
-                <div className="mt-6">
-                  <AssignmentManager
-                    mode="application"
-                    applicationId={applicationId}
-                    department={application.department}
-                    assignments={application.panel.map((member) => ({
-                      assignmentId: member.assignment_id,
-                      role: member.position,
-                      label: member.position_label,
-                      facultyId: member.faculty_id,
-                      name: member.name,
-                      response: member.response,
-                    }))}
-                    canDirectReplace={canDirectReplace}
-                    canReplaceAdviser={canReplaceAdviser}
-                    canRequest={!canDirectReplace}
-                    onChanged={() => void refresh()}
-                  />
-                </div>
-              ) : null}
-
-              {applicationId ? (
-                <div className="mt-6">
-                  <ApplicationRevisionItemsCard applicationID={applicationId} />
-                </div>
-              ) : null}
-
-              <p className="mt-6 text-center text-xs text-mutedSlate/70">
-                Defense applications follow the approved Panel Nomination → Concept → Proposal → Final → Manuscript sequence.
-              </p>
+            </>}
+        </div>
       </DashboardShell>
     </Layout>
   );

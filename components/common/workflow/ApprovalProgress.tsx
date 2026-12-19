@@ -14,7 +14,7 @@ import {
 import { formatDateTime, workflowErrorText } from './errors';
 import StageStepper, { type StageStep } from './StageStepper';
 
-const ACTION_LABELS: Record<string, string> = {
+export const ACTION_LABELS: Record<string, string> = {
   adviser_endorsed: 'Adviser endorsed',
   adviser_returned: 'Adviser returned',
   dh_recommended: 'Department Head recommended approval',
@@ -58,7 +58,7 @@ function SignatureImageButton({ load, alt }: { load: () => Promise<Blob>; alt: s
   );
 }
 
-function SignatureViewer({ approvalId }: { approvalId: number }) {
+export function SignatureViewer({ approvalId }: { approvalId: number }) {
   const [fetchSignature] = useLazyGetApprovalSignatureQuery();
   return (
     <SignatureImageButton
@@ -68,7 +68,7 @@ function SignatureViewer({ approvalId }: { approvalId: number }) {
   );
 }
 
-function ApprovalRecordSignatureViewer({ applicationId, recordId }: { applicationId: number; recordId: number }) {
+export function ApprovalRecordSignatureViewer({ applicationId, recordId }: { applicationId: number; recordId: number }) {
   const [fetchSignature] = useLazyGetApprovalRecordSignatureQuery();
   return (
     <SignatureImageButton
@@ -78,7 +78,7 @@ function ApprovalRecordSignatureViewer({ applicationId, recordId }: { applicatio
   );
 }
 
-function FinalSignatureViewer({ applicationId }: { applicationId: number }) {
+export function FinalSignatureViewer({ applicationId }: { applicationId: number }) {
   const [fetchSignature] = useLazyGetFinalApprovalSignatureQuery();
   return (
     <SignatureImageButton

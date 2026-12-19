@@ -5,7 +5,7 @@ import { Download, Eye, FileText } from 'lucide-react';
 import { StatusBadge } from '@/components/common/Feedback';
 import {
   useLazyGetReviewDocumentQuery, useLazyGetSignedFormQuery,
-  type ApprovalRecord, type PanelNomination, type Proponent,
+  type ApprovalRecord, type PanelAssignment, type PanelNomination, type Proponent,
 } from '@/redux/features/authApiSlice';
 import { Section } from './ReviewDrawer';
 import { formatDateTime, workflowErrorText } from './errors';
@@ -44,20 +44,23 @@ export function Team({ leader, email, people = [] }: {
 }
 
 export function Members({ members, decisions, children }: {
-  members?: PanelNomination['panel_invitations']; decisions?: ApprovalRecord[]; children?: ReactNode;
+  members?: PanelNomination['panel_invitations'] | PanelAssignment[]; decisions?: ApprovalRecord[]; children?: ReactNode;
 }) {
-  if (!members?.length) return null;
+  const panel = members?.filter(member => member.position !== 'adviser');
+  if (!panel?.length) return null;
   return <Section title={decisions ? 'Panel members & decisions' : 'Panel invitations'}>
-    <ul className="divide-y divide-brandBorder">{members.map(member => {
+    <ul className="divide-y divide-brandBorder">{panel.map(member => {
       const decision = decisions?.find(d => d.faculty_id === member.faculty_id);
       const reason = decision?.reason || member.response_reason;
       return <li key={member.assignment_id} className="py-3 first:pt-0 last:pb-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><p className="font-semibold text-ink">{member.name}</p>
             <span className="text-xs">{member.position_label}</span></div>
-          <StatusBadge status={decision?.status || member.response} label={!decision && decisions && member.response === 'accepted' ? 'Invitation accepted' : undefined} />
+          {decisions && member.response === 'accepted'
+            ? <StatusBadge status={decision?.status || 'pending'} label={!decision ? 'Awaiting review' : undefined} />
+            : <StatusBadge status={member.response} />}
         </div>
-        {(decision?.decided_at || member.responded_at) && <p className="text-xs">{formatDateTime(decision?.decided_at || member.responded_at)}</p>}
+        {(decision?.decided_at || (!decisions && member.responded_at)) && <p className="text-xs">{formatDateTime(decision?.decided_at || member.responded_at)}</p>}
         {reason && <p className="mt-1 whitespace-pre-wrap text-danger">Reason: {reason}</p>}
         {decision?.comments && <p className="mt-1 whitespace-pre-wrap">{decision.comments}</p>}
         {decision?.has_signature && <span className="text-xs text-success">Signed</span>}
@@ -67,7 +70,10 @@ export function Members({ members, decisions, children }: {
   </Section>;
 }
 
-export function Documents({ path, file, signed }: { path: string; file?: string; signed?: number }) {
+export function Documents({ path, file, signed, inline, generatedUrl, onClose }: {
+  path: string; file?: string; signed?: number; inline?: boolean;
+  generatedUrl?: string | null; onClose?: () => void;
+}) {
   const [getDocument, { isFetching }] = useLazyGetReviewDocumentQuery();
   const [getSigned, { isFetching: signing }] = useLazyGetSignedFormQuery();
   const [preview, setPreview] = useState<Blob | { text: string }>();
@@ -79,6 +85,16 @@ export function Documents({ path, file, signed }: { path: string; file?: string;
     setUrl(src);
     return () => URL.revokeObjectURL(src);
   }, [preview]);
+  // Word files need the authenticated text preview when PDF conversion is unavailable.
+  const wordFile = file?.toLowerCase().endsWith('.docx');
+  useEffect(() => {
+    if (!generatedUrl || !wordFile) return;
+    let active = true;
+    getDocument({ path, preview: true }).unwrap()
+      .then(data => { if (active) setPreview(data); })
+      .catch(err => { if (active) setError(workflowErrorText(err)); });
+    return () => { active = false; };
+  }, [generatedUrl, wordFile, getDocument, path]);
   if (!file && !signed) return null;
   const load = async (action: 'preview' | 'download' | 'signed') => {
     setError('');
@@ -95,16 +111,19 @@ export function Documents({ path, file, signed }: { path: string; file?: string;
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) { setError(workflowErrorText(err)); }
   };
-  return <Section title="Documents">
+  const content = <>
     {file && <div className="flex flex-wrap items-center gap-2">
-      <FileText size={17} /><span className="mr-auto">Submitted form · {file.split('.').pop()?.toUpperCase()}</span>
-      <button className="rk-btn-secondary rk-btn-sm" disabled={isFetching} onClick={() => preview ? setPreview(undefined) : load('preview')}>
-        <Eye size={14} />{preview ? 'Hide preview' : 'Preview'}</button>
-      <button className="rk-btn-secondary rk-btn-sm" disabled={isFetching} onClick={() => load('download')}><Download size={14} /> Download</button>
+      <FileText size={17} /><span className="mr-auto">{inline ? 'Saved form' : 'Submitted form'} · {file.split('.').pop()?.toUpperCase()}</span>
+      <button type="button" className="rk-btn-secondary rk-btn-sm" disabled={isFetching}
+        onClick={() => generatedUrl ? onClose?.() : preview ? setPreview(undefined) : load('preview')}>
+        <Eye size={14} />{preview || generatedUrl ? 'Hide preview' : 'Preview'}</button>
+      <button type="button" className="rk-btn-secondary rk-btn-sm" disabled={isFetching} onClick={() => load('download')}><Download size={14} /> Download</button>
     </div>}
-    {preview instanceof Blob ? url && <iframe title="Document preview" className="h-[55dvh] w-full rounded-lg border" src={url} />
-      : preview && <p className="whitespace-pre-line rounded-lg bg-brandSurface p-4">{preview.text || 'No text preview available.'}</p>}
+    {generatedUrl && !wordFile ? <iframe title="Application preview" className="h-[65dvh] w-full rounded-lg border" src={generatedUrl} />
+      : preview instanceof Blob ? url && <iframe title="Document preview" className="h-[55dvh] w-full rounded-lg border" src={url} />
+      : preview && <p className="whitespace-pre-line break-words rounded-lg bg-brandSurface p-4">{preview.text || 'No text preview available.'}</p>}
     {signed && <button disabled={signing} className="rk-link" onClick={() => load('signed')}>Download signed defense form</button>}
     {error && <p role="alert" className="text-danger">{error}</p>}
-  </Section>;
+  </>;
+  return inline ? <div className="mt-3 space-y-3 text-sm">{content}</div> : <Section title="Documents">{content}</Section>;
 }

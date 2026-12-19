@@ -12,7 +12,6 @@ import {
 import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import {
   useGetClearanceQuery,
-  useGetEndorsementQuery,
   useGetPanelScoresQuery,
   useGetRevisionItemsQuery,
   useGetRubricsQuery,
@@ -20,7 +19,6 @@ import {
   useCreateRubricMutation,
   useGrantClearanceMutation,
   useSavePanelScoresMutation,
-  useSetEndorsementMutation,
   type WorkflowApplication,
 } from '@/redux/features/authApiSlice';
 
@@ -37,9 +35,9 @@ function messageOf(error: unknown): string {
   return 'Something went wrong. Please try again.';
 }
 
-function ToolCard({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
+function ToolCard({ title, icon, children, inline }: { title: string; icon: ReactNode; children: ReactNode; inline?: boolean }) {
   return (
-    <section className="rk-card p-5">
+    <section className={inline ? 'mt-3' : 'rk-card p-5'}>
       <h4 className="flex items-center gap-2 font-sans text-sm font-bold text-ink">{icon}{title}</h4>
       <div className="mt-3 space-y-3">{children}</div>
     </section>
@@ -63,7 +61,8 @@ export function AcademicReviewTools({
     [applications, selectedId]
   );
   const isAdviser = Boolean(
-    selected && facultyId && selected.panel?.some((member) => member.faculty_id === facultyId && member.position === 'adviser')
+    selected && facultyId && (selected.adviser_id === facultyId ||
+      selected.panel?.some((member) => member.faculty_id === facultyId && member.position === 'adviser'))
   );
 
   if (!applications.length) {
@@ -87,73 +86,21 @@ export function AcademicReviewTools({
         </select>
       </label>
 
-      {selected && isAdviser ? <EndorsementCard applicationID={selected.application_id} /> : null}
-      {selected ? <RubricScoringCard applicationID={selected.application_id} /> : null}
+      {selected && isAdviser ? (
+        <ToolCard title="Adviser endorsement" icon={<FiCheckCircle />}>
+          {selected.adviser_endorsed_at ? <StatusBadge status="approved" label="Endorsed" /> :
+            selected.action === 'adviser_endorse' ?
+              <a className="rk-btn-primary" href={`/panel/reviews?queue=${selected.stage}`}>Review application</a> :
+              <StatusBadge status={selected.status} />}
+        </ToolCard>
+      ) : null}
+      {selected && !isAdviser ? <RubricScoringCard applicationID={selected.application_id} /> : null}
       {selected ? <RevisionVerificationCard applicationID={selected.application_id} /> : null}
 
       {selected && !isAdviser ? (
         <p className="text-xs text-mutedSlate">Adviser endorsement is managed by the assigned adviser for this application.</p>
       ) : null}
     </div>
-  );
-}
-
-function EndorsementCard({ applicationID }: { applicationID: number }) {
-  const { data, isLoading, refetch } = useGetEndorsementQuery(applicationID);
-  const [setEndorsement, { isLoading: saving }] = useSetEndorsementMutation();
-  const [comments, setComments] = useState('');
-  const [notice, setNotice] = useState<NoticeState>(null);
-
-  const submit = async (endorsed: boolean) => {
-    setNotice(null);
-    if (!endorsed && !comments.trim()) {
-      setNotice({ tone: 'error', text: 'A reason is required when returning an application instead of endorsing it.' });
-      return;
-    }
-    try {
-      await setEndorsement({ applicationID, endorsed, comments }).unwrap();
-      setNotice({ tone: 'success', text: endorsed ? 'Endorsement recorded.' : 'Endorsement withdrawn.' });
-      await refetch();
-    } catch (error) {
-      setNotice({ tone: 'error', text: messageOf(error) });
-    }
-  };
-
-  if (isLoading) return <ToolCard title="Adviser endorsement" icon={<FiCheckCircle />}><ActionSpinner label="Loading endorsement" /></ToolCard>;
-
-  return (
-    <ToolCard title="Adviser endorsement" icon={<FiCheckCircle />}>
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-mutedSlate">
-          Endorsement is required before a defense schedule can be proposed.
-        </p>
-        {data ? <StatusBadge status={data.endorsed ? 'approved' : 'pending'} /> : null}
-      </div>
-      {data?.endorsed ? (
-        <p className="text-xs text-[#0c5c3f]">
-          Endorsed by {data.adviser || data.reviewer || 'the adviser'}{data.decided_at ? ` on ${data.decided_at}` : ''}.
-        </p>
-      ) : null}
-      <textarea
-        aria-label="Endorsement comments"
-        value={comments}
-        onChange={(event) => setComments(event.target.value)}
-        placeholder="Optional endorsement comments (required reason when returning/withdrawing)"
-        rows={2}
-        className="rk-input"
-      />
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => void submit(true)} disabled={saving} className="rk-btn-primary">
-          {saving ? <ActionSpinner label="Saving" /> : 'Endorse'}
-        </button>
-        {data?.endorsed ? (
-          <button type="button" onClick={() => void submit(false)} disabled={saving} className="rk-btn-secondary">
-            Withdraw
-          </button>
-        ) : null}
-      </div>
-      {notice ? <Notice tone={notice.tone} title="Endorsement" message={notice.text} /> : null}
-    </ToolCard>
   );
 }
 
@@ -305,7 +252,7 @@ function RevisionVerificationCard({ applicationID }: { applicationID: number }) 
  * defense application form (not the dashboard) so students can mark items
  * addressed for panel verification in context.
  */
-export function ApplicationRevisionItemsCard({ applicationID }: { applicationID: number }) {
+export function ApplicationRevisionItemsCard({ applicationID, inline }: { applicationID: number; inline?: boolean }) {
   const { data: items = [], isLoading, refetch } = useGetRevisionItemsQuery(applicationID);
   const [act, { isLoading: saving }] = useActOnRevisionItemMutation();
   const [notes, setNotes] = useState<Record<number, string>>({});
@@ -322,8 +269,9 @@ export function ApplicationRevisionItemsCard({ applicationID }: { applicationID:
     }
   };
 
+  if (inline && !items.length) return null;
   return (
-    <ToolCard title="Revision items" icon={<FiClipboard />}>
+    <ToolCard title="Revision items" icon={<FiClipboard />} inline={inline}>
       {isLoading ? <ActionSpinner label="Loading revisions" /> : items.length === 0 ? (
         <p className="text-xs text-mutedSlate">No revision items for this application.</p>
       ) : (

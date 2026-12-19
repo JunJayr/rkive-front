@@ -40,7 +40,7 @@ export function DhRecommendCard({ application }: { application: WorkflowApplicat
       return;
     }
     try {
-      await recommend({ applicationID: application.application_id, approved, comments: comments.trim() }).unwrap();
+      await recommend({ applicationID: application.application_id, attempt: application.attempt, approved, comments: comments.trim() }).unwrap();
       setNotice({ tone: 'success', text: approved ? 'Recommended to the Dean for final approval.' : 'Application returned to the research group.' });
       setComments('');
     } catch (error) {
@@ -126,6 +126,7 @@ export function DeanFinalApproveCard({
     try {
       await finalApprove({
         applicationID: application.application_id,
+        attempt: application.attempt,
         approved,
         comments: comments.trim(),
         signature: approved ? signature : null,

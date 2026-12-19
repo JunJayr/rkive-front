@@ -242,7 +242,7 @@ export default function PanelAssignmentsPage() {
                           ) : '—'}
                         </td>
                         <td>
-                          <StatusBadge status={row.response} label={row.response === 'accepted' ? 'Accepted' : row.response === 'declined' ? 'Declined' : 'Pending'} />
+                          {row.position === 'adviser' ? <StatusBadge status="active" label="Assigned" /> : <StatusBadge status={row.response} />}
                           <span className="mt-0.5 block text-[11px] text-mutedSlate">Application: {row.application_status.replace(/_/g, ' ')}</span>
                         </td>
                         <td>

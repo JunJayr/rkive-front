@@ -38,7 +38,7 @@ export function InvitationDrawer({ invitation, busy, canAccept, onRespond, close
     </Submission>
     <Team leader={app.lead_researcher} email={app.student_email} people={app.proponents} />
     {detail && <>
-      <Members members={detail.panel} decisions={detail.approvals?.filter(d => d.attempt === app.attempt)} />
+      <Members members={detail.panel} decisions={invitation.nomination_id ? undefined : detail.approvals?.filter(d => d.attempt === app.attempt)} />
       <Documents path={`application/${app.application_id}/${app.attempt}`} file={detail.pdf_file}
         signed={detail.signed_form_ready ? app.application_id : undefined} />
     </>}
