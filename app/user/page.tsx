@@ -52,7 +52,7 @@ export default function UserDashboardPage() {
   const { data: workflowStatus, isLoading: workflowLoading } = useGetWorkflowStatusQuery(undefined, { pollingInterval: 30000 });
   const { data: me } = useRetrieveUserQuery();
   const { data: registration } = useGetStudentRegistrationQuery();
-  const { data: myApplications = [] } = useGetApplicationsQuery({ scope: 'mine' });
+  const { data: myApplications = [] } = useGetApplicationsQuery({ scope: 'mine' }, { pollingInterval: 30000, refetchOnMountOrArgChange: true });
 
   const recent = (Array.isArray(data) ? data : (data as any)?.results ?? []).slice(0, 5);
   const stages = workflowStatus?.stages ?? [];
@@ -60,7 +60,7 @@ export default function UserDashboardPage() {
   const nextStage = stages.find((s) => s.available && s.status !== 'approved');
   const firstIncomplete = stages.find((s) => s.status !== 'approved');
   const schedules = myApplications
-    .flatMap((a) => (a.schedule ? [{ ...a.schedule, _title: a.research_title }] : []))
+    .flatMap((a) => (a.schedule?.published ? [{ ...a.schedule, _title: a.research_title }] : []))
     .sort((a, b) => `${a.date} ${a.start_time}`.localeCompare(`${b.date} ${b.start_time}`));
   const nextSchedule = schedules[0];
   const registrationGate = getRegistrationGate(registration);

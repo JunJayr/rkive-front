@@ -18,6 +18,7 @@ export function InvitationDrawer({ invitation, busy, canAccept, onRespond, close
   const item = invitationItem(invitation);
   const app = invitation.application;
   const { currentData } = useGetApplicationQuery(app.application_id, {
+    pollingInterval: 30000, refetchOnMountOrArgChange: true,
     skip: !invitation.is_active || !!invitation.previous_attempt || invitation.response === 'declined',
   });
   const detail = invitation.is_active && !invitation.previous_attempt && currentData?.attempt === app.attempt
@@ -39,8 +40,7 @@ export function InvitationDrawer({ invitation, busy, canAccept, onRespond, close
     <Team leader={app.lead_researcher} email={app.student_email} people={app.proponents} />
     {detail && <>
       <Members members={detail.panel} decisions={invitation.nomination_id ? undefined : detail.approvals?.filter(d => d.attempt === app.attempt)} />
-      <Documents path={`application/${app.application_id}/${app.attempt}`} file={detail.pdf_file}
-        signed={detail.signed_form_ready ? app.application_id : undefined} />
+      {detail.signed_form_ready && <Documents key={detail.pdf_file} path={`application/${detail.application_id}/${detail.attempt}`} file={detail.pdf_file} />}
     </>}
     {!invitation.can_respond && (invitation.responded_at || invitation.response_reason) && <Section title="Your response">
       {invitation.responded_at && <p>Responded {formatDateTime(invitation.responded_at)}</p>}

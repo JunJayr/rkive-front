@@ -317,7 +317,7 @@ export default function ApprovalProgress({ application }: { application: Workflo
       {application.schedule && (
         <p className="text-xs text-mutedSlate">
           Schedule: <span className="font-semibold text-ink">{application.schedule.date} · {application.schedule.start_time}–{application.schedule.end_time}</span> ·{' '}
-          {application.schedule.venue_or_link} <StatusBadge status={application.schedule.status} withDot={false} />
+          {application.schedule.venue_or_link} <StatusBadge status={application.schedule.published ? 'confirmed' : 'proposed'} label={application.scheduling_status_label} withDot={false} />
         </p>
       )}
     </section>

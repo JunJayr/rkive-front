@@ -25,7 +25,7 @@ export default function StudentSchedulePage() {
   const { data: applications = [], isLoading, isError, error, refetch } = useGetApplicationsQuery({ scope: 'mine' }, { pollingInterval: 30000, refetchOnMountOrArgChange: true });
 
   const schedules = useMemo<DefenseSchedule[]>(
-    () => applications.flatMap((app) => (app.schedule ? [app.schedule] : [])),
+    () => applications.flatMap((app) => (app.schedule?.published ? [app.schedule] : [])),
     [applications],
   );
 
@@ -38,7 +38,7 @@ export default function StudentSchedulePage() {
         <DashboardHeader
           eyebrow="Schedule"
           title="Defense Schedule Calendar"
-          subtitle="Proposed and confirmed defense schedules for your research group."
+          subtitle="Approved defense schedules for your research group."
         />
         {isLoading ? (
           <ActionSpinner label="Loading schedules" />

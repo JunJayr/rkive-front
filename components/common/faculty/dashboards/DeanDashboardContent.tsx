@@ -8,6 +8,8 @@ import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/com
 import ApprovalProgress from '@/components/common/workflow/ApprovalProgress';
 import { DeanFinalApproveCard } from '@/components/common/workflow/ApprovalActions';
 import ScheduleCalendar from '@/components/common/workflow/ScheduleCalendar';
+import { ScheduleActions } from '@/components/common/workflow/DefenseScheduleFields';
+import { Documents } from '@/components/common/workflow/ReviewContent';
 import StatCard from '@/components/common/workflow/StatCard';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import Panel from '@/components/common/workflow/Panel';
@@ -62,7 +64,9 @@ export function DeanDashboardContent() {
     refetch,
   } = useGetApplicationsQuery({ scope: 'all' }, { pollingInterval: 30000, refetchOnMountOrArgChange: true });
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const { data: detail } = useGetApplicationQuery(selectedId ?? 0, { skip: !selectedId });
+  const { currentData: detail } = useGetApplicationQuery(selectedId ?? 0, {
+    skip: !selectedId, refetchOnMountOrArgChange: true, pollingInterval: 30000,
+  });
   const [getSignedForm] = useLazyGetSignedFormQuery();
   const [downloading, setDownloading] = useState(false);
   const [query, setQuery] = useState('');
@@ -229,9 +233,12 @@ export function DeanDashboardContent() {
                         <div><dt className="font-bold text-mutedSlate">Proponents</dt><dd className="mt-0.5 text-sm text-ink">{selected.proponents?.length ? selected.proponents.map((p) => (typeof p === 'string' ? p : p.name)).filter(Boolean).join('; ') : '—'}</dd></div>
                         <div><dt className="font-bold text-mutedSlate">Panel signatures</dt><dd className="mt-0.5 text-sm text-ink">{selected.panel_confirmations ? `${selected.panel_confirmations.approved.length} approved` : '—'}</dd></div>
                         <div><dt className="font-bold text-mutedSlate">Defense schedule</dt><dd>{selected.scheduling_status_label} · {selected.approval_status_label}
-                          {selected.schedule && <p>{selected.schedule.date} · {selected.schedule.start_time}–{selected.schedule.end_time} · {selected.schedule.venue_or_link}</p>}</dd></div>
+                          {selected.schedule && <p>{selected.schedule.date} · {selected.schedule.start_time}–{selected.schedule.end_time} · {selected.schedule.venue_or_link}</p>}
+                          {selected.schedule?.can_authorize && <ScheduleActions schedule={selected.schedule} />}</dd></div>
                         <div><dt className="font-bold text-mutedSlate">Official form</dt><dd className="mt-0.5 text-sm text-ink">{selected.signed_form_ready ? 'Ready — all approvals and signatures complete' : selected.signed_form_reason || 'Locked until Dean final approval'}</dd></div>
                       </dl>
+                      {selected.signed_form_ready && <Documents inline previewOnly key={selected.pdf_file}
+                        file={selected.pdf_file} path={`application/${selected.application_id}/${selected.attempt}`} />}
                       {selected.signed_form_ready && (
                         <button
                           type="button"
@@ -268,7 +275,7 @@ export function DeanDashboardContent() {
 
       <section id="dean-schedules" className="mt-8">
         <ScheduleCalendar
-          schedules={applications.flatMap((a) => (a.schedule ? [a.schedule] : []))}
+          schedules={applications.flatMap((a) => (a.schedule?.published ? [a.schedule] : []))}
           title="Defense schedules"
           emptyText="No defense schedules are attached to applications in this list."
         />

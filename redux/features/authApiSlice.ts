@@ -455,6 +455,7 @@ export interface DefenseSchedule {
   reschedule_reason?: string;
   can_reschedule?: boolean;
   can_authorize?: boolean;
+  published: boolean;
   revision_number: number;
   schedule_id: number;
   application_id: number;
@@ -476,19 +477,13 @@ export interface DefenseSchedule {
 }
 
 export interface ScheduleConflict {
-  schedule_id: number;
-  application_id: number;
-  stage: string;
   stage_label: string;
-  research_title: string;
-  lead_researcher: string;
   group: string;
   date: string;
   start_time: string;
   end_time: string;
-  venue_or_link: string;
-  status: string;
   conflicting_panelists: string[];
+  conflict_identifier: string;
 }
 
 export interface StageGate {

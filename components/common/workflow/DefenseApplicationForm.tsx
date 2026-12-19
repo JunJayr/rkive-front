@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { toast } from 'react-toastify';
 import {
   FiArrowLeft,
@@ -13,7 +13,6 @@ import {
   FiRefreshCw,
   FiUser,
   FiUsers,
-  FiX,
 } from 'react-icons/fi';
 
 import {
@@ -26,9 +25,6 @@ import {
   useUpdateApplicationMutation,
   useSubmitApplicationMutation,
   useReviseApplicationMutation,
-  useApplicationGenerateMutation,
-  useProposalGenerateMutation,
-  useFinalGenerateMutation,
   useGetUserProfileQuery,
   useLazyGetSignedFormQuery,
   type Proponent,
@@ -142,9 +138,6 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
   const [updateApplication, { isLoading: updating }] = useUpdateApplicationMutation();
   const [submitApplication, { isLoading: submitting }] = useSubmitApplicationMutation();
   const [reviseApplication, { isLoading: revising }] = useReviseApplicationMutation();
-  const [generateConcept, { isLoading: generatingConcept }] = useApplicationGenerateMutation();
-  const [generateProposal, { isLoading: generatingProposal }] = useProposalGenerateMutation();
-  const [generateFinal, { isLoading: generatingFinal }] = useFinalGenerateMutation();
   const [getSignedForm] = useLazyGetSignedFormQuery();
 
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -156,22 +149,9 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
   const loadedRef = useRef('');
   const seededRegistrationRef = useRef(false);
   const seededProponentsRef = useRef(false);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const generating = generatingConcept || generatingProposal || generatingFinal;
-  const busy = creating || updating || submitting || revising || generating;
-
-  useEffect(() => {
-    return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-    };
-  }, [previewUrl]);
-
-  // The generator saves a PDF or DOCX, including when preview created the draft.
-  useEffect(() => {
-    if (previewUrl && applicationId) void refetchApplication();
-  }, [previewUrl, applicationId, refetchApplication]);
+  const busy = creating || updating || submitting || revising;
 
   useEffect(() => {
     if (!application) return;
@@ -285,34 +265,6 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
     return created.application_id;
   };
 
-  const handleGenerate = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!editable || busy || !stageState?.available) return;
-    setNotice(null);
-    try {
-      const id = await ensureDraft();
-      const coResearchers: Record<string, string> = {};
-      applicantProponents.slice(0, 5).forEach((item, index) => {
-        coResearchers[`co_researcher${index + 1}`] = item.name;
-      });
-      const documentPayload = {
-        ...applicationPayload,
-        ...coResearchers,
-        application_id: id,
-      };
-      const url = stage === 'concept'
-        ? await generateConcept(documentPayload as any).unwrap()
-        : stage === 'proposal'
-          ? await generateProposal(documentPayload as any).unwrap()
-          : await generateFinal(documentPayload as any).unwrap();
-      setPreviewUrl(url);
-      toast.success('Application document generated.');
-    } catch (error) {
-      setNotice({ type: 'err', text: errorText(error) });
-      toast.error('Unable to generate the application.');
-    }
-  };
-
   const handleSubmit = async () => {
     setNotice(null);
     try {
@@ -320,7 +272,6 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       // student never has to click a separate "save" button.
       const id = await ensureDraft();
       await submitApplication(id).unwrap();
-      setPreviewUrl(null);
       await refresh();
       toast.success('Application submitted for adviser endorsement.');
     } catch (error) {
@@ -333,9 +284,8 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
     setNotice(null);
     try {
       const revised = await reviseApplication(applicationId).unwrap();
-      // Carry edits into the new draft; preview or submit will persist them.
+      // Carry edits into the new draft until submission.
       loadedRef.current = `${revised.application_id}:${revised.attempt}:${revised.status}`;
-      setPreviewUrl(null);
       await refresh();
       toast.success('New revision attempt started.');
     } catch (error) {
@@ -400,7 +350,6 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       }
     : null);
 
-  const preview = previewUrl ? `${previewUrl}#toolbar=0` : null;
 
   const lead = form.lead_researcher.trim();
   const people = proponents.filter(person => person.name.trim());
@@ -456,7 +405,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
               {row.date} · {row.start_time}–{row.end_time} · {row.venue_or_link}</p>)}
           </details>}
           <Information entries={[['Date', schedule.date], ['Time', `${schedule.start_time}–${schedule.end_time}`], ['Venue or Link', schedule.venue_or_link]]} />
-          {schedule.conflicts?.map(conflict => <p key={conflict.schedule_id} className="text-xs text-danger">
+          {schedule.conflicts?.map((conflict, index) => <p key={index} className="text-xs text-danger">
             Schedule conflict: {conflict.date} · {conflict.start_time}–{conflict.end_time} · {conflict.conflicting_panelists.join(', ')}
           </p>)}
         </div>}
@@ -505,9 +454,8 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       <section>
         <Subheading icon={<FiFileText aria-hidden />}>Documentation</Subheading>
         {editable ? field('documenter', 'Documenter', 'text', 'Full name') : <Information entries={[['Documenter', form.documenter]]} />}
-        {application?.pdf_file && application.permissions?.can_view && (
-          <Documents inline generatedUrl={editable ? preview : null} onClose={() => setPreviewUrl(null)}
-            key={`${application.application_id}-${application.attempt}-${application.pdf_file}-${preview}`}
+        {signedFormReady && application?.pdf_file && application.permissions?.can_view && (
+          <Documents inline previewOnly key={application.pdf_file}
             path={`application/${application.application_id}/${application.attempt}`} file={application.pdf_file} />
         )}
         {application && <ApplicationRevisionItemsCard inline applicationID={application.application_id} />}
@@ -519,10 +467,6 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
         {!editable && !signedFormReady && application?.signed_form_reason && (
           <p className="mt-3 text-xs text-mutedSlate">{application.signed_form_reason}</p>
         )}
-        {preview && editable && !application?.pdf_file && <div className="mt-3">
-          <button type="button" className="rk-btn-secondary rk-btn-sm mb-2" onClick={() => setPreviewUrl(null)}><FiX aria-hidden /> Close preview</button>
-          <iframe src={preview} title={`${stage} defense application preview`} className="h-[65dvh] w-full rounded-lg border border-brandBorder" />
-        </div>}
         <div className="mt-4 flex flex-wrap justify-end gap-3 empty:hidden">
           {signedFormReady && application?.permissions?.can_view && (
             <button type="button" onClick={() => void handleSignedForm()} className="rk-btn-primary">
@@ -530,9 +474,6 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
             </button>
           )}
           {editable && <>
-            <button type="submit" disabled={busy || !stageState?.available} className="rk-btn-secondary disabled:opacity-50">
-              {generating ? <Spinner sm /> : <><FiFileText aria-hidden /> Preview form</>}
-            </button>
             {needsRevision ? (
               <button type="button" onClick={() => void handleRevision()} disabled={busy} className="rk-btn-amber disabled:opacity-50">
                 <FiRefreshCw aria-hidden /> Start revision
@@ -568,7 +509,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
               {editable ? (
                 <section className={card} aria-labelledby="details-title">
                   <h2 className={heading} id="details-title">Defense Application Details</h2>
-                  <form onSubmit={handleGenerate} onChange={() => setPreviewUrl(null)}>{details}</form>
+                  <form onSubmit={event => event.preventDefault()}>{details}</form>
                 </section>
               ) : (
                 <details className={`group ${card}`} open>

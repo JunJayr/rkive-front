@@ -17,7 +17,6 @@ import { useGetPanelSchedulesQuery } from '@/redux/features/authApiSlice';
 const STATUS_OPTIONS = [
   { value: '', label: 'All statuses' },
   { value: 'confirmed', label: 'Confirmed' },
-  { value: 'proposed', label: 'Proposed' },
 ];
 
 export default function PanelSchedulesPage() {
@@ -54,7 +53,7 @@ export default function PanelSchedulesPage() {
       <DashboardHeader
         eyebrow="Panel / Adviser workspace"
         title="Defense Schedules"
-        subtitle="Proposed and confirmed defenses where you are assigned as adviser or panel member."
+        subtitle="Approved defenses where you are assigned as adviser or panel member."
       />
 
       <Panel title="Filter schedules" description="Filter by date range, status, or research group. The calendar and list below share the same filtered results." padded={false} className="mb-6">
@@ -105,7 +104,7 @@ export default function PanelSchedulesPage() {
           <ScheduleCalendar
             schedules={schedules}
             title="Your assigned defenses"
-            emptyText={hasFilters ? 'No schedules match these filters.' : 'Proposed and confirmed defenses assigned to you will appear here.'}
+            emptyText={hasFilters ? 'No schedules match these filters.' : 'Approved defenses assigned to you will appear here.'}
           />
 
           <Panel title="Schedule list" description={`${schedules.length} schedule(s) matching the current filters.`} padded={false}>

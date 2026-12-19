@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { emptySchedule, ScheduleFields, scheduleSummary, useScheduleCheck } from '@/components/common/workflow/DefenseScheduleFields';
+import { emptySchedule, ScheduleActions, ScheduleFields, scheduleSummary, useScheduleCheck } from '@/components/common/workflow/DefenseScheduleFields';
 import { ClipboardList } from 'lucide-react';
 import { ActionSpinner, Notice } from '@/components/common/Feedback';
 import { InvitationDrawer } from '@/components/common/panel/InvitationCard';
@@ -28,7 +28,7 @@ function DefenseDrawer({ summary, ...props }: DrawerProps & { summary: Summary }
   const id = summary.application_id;
   const adviser = item.kind === 'adviser';
   const pending = item.outcome === 'Needs Review';
-  const detail = useGetApplicationQuery(id!, { skip: !id, refetchOnMountOrArgChange: true });
+  const detail = useGetApplicationQuery(id!, { skip: !id, ...refresh });
   const registration = useGetPanelRegistrationQuery(undefined, { skip: !pending || adviser });
   const profile = useGetUserProfileQuery(undefined, { skip: !pending || adviser });
   const [endorse] = useEndorseApplicationMutation();
@@ -60,7 +60,8 @@ function DefenseDrawer({ summary, ...props }: DrawerProps & { summary: Summary }
         decision: decision === 'approved' ? 'approve' : decision === 'rejected' ? 'reject' : 'revision' }).unwrap() : undefined}>
     <Submission title={item.title} department={item.department} adviser={summary.adviser_name}
       date={summary.submitted_at} attempt={summary.attempt}>
-      {app?.datetime_defense && <p>Defense: {app.datetime_defense} {app.place_defense}</p>}
+      {app?.datetime_defense && <p>{app.schedule?.published ? 'Defense' : 'Provisional defense'}: {app.datetime_defense} {app.place_defense}</p>}
+      {app?.schedule?.can_reschedule && <ScheduleActions key={app.schedule.schedule_id} schedule={app.schedule} />}
     </Submission>
     <Team leader={summary.lead_researcher} email={summary.student_email} people={summary.proponents} />
     {loading ? <ActionSpinner label="Loading defense details" /> : detail.isError ?
@@ -74,8 +75,7 @@ function DefenseDrawer({ summary, ...props }: DrawerProps & { summary: Summary }
     </Section>}
     {app && <>
       <Members members={app.panel} decisions={decisions} />
-      <Documents path={`application/${app.application_id}/${app.attempt}`} file={app.pdf_file}
-        signed={app.signed_form_ready ? app.application_id : undefined} />
+      {app.signed_form_ready && <Documents key={app.pdf_file} path={`application/${app.application_id}/${app.attempt}`} file={app.pdf_file} />}
       <Section title="Approval timeline">
         {app.approval_stage_label && <p className="font-semibold text-brandNavy">{app.approval_stage_label}</p>}
         {[...records].reverse().map(rec => <div key={rec.record_id} className="border-l-2 border-brandGold pl-3">

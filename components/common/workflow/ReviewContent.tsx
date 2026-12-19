@@ -70,7 +70,8 @@ export function Members({ members, decisions, children }: {
   </Section>;
 }
 
-export function Documents({ path, file, signed, inline, generatedUrl, onClose }: {
+export function Documents({ path, file, signed, inline, generatedUrl, onClose, previewOnly }: {
+  previewOnly?: boolean;
   path: string; file?: string; signed?: number; inline?: boolean;
   generatedUrl?: string | null; onClose?: () => void;
 }) {
@@ -117,7 +118,7 @@ export function Documents({ path, file, signed, inline, generatedUrl, onClose }:
       <button type="button" className="rk-btn-secondary rk-btn-sm" disabled={isFetching}
         onClick={() => generatedUrl ? onClose?.() : preview ? setPreview(undefined) : load('preview')}>
         <Eye size={14} />{preview || generatedUrl ? 'Hide preview' : 'Preview'}</button>
-      <button type="button" className="rk-btn-secondary rk-btn-sm" disabled={isFetching} onClick={() => load('download')}><Download size={14} /> Download</button>
+      {!previewOnly && <button type="button" className="rk-btn-secondary rk-btn-sm" disabled={isFetching} onClick={() => load('download')}><Download size={14} /> Download</button>}
     </div>}
     {generatedUrl && !wordFile ? <iframe title="Application preview" className="h-[65dvh] w-full rounded-lg border" src={generatedUrl} />
       : preview instanceof Blob ? url && <iframe title="Document preview" className="h-[55dvh] w-full rounded-lg border" src={url} />

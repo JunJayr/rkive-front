@@ -14,6 +14,7 @@ import { DepartmentClearanceCard } from '@/components/common/academic/AcademicWo
 import { StatusBadge } from '@/components/common/Feedback';
 import ApprovalProgress from '@/components/common/workflow/ApprovalProgress';
 import { DhRecommendCard } from '@/components/common/workflow/ApprovalActions';
+import { Documents } from '@/components/common/workflow/ReviewContent';
 import { DepartmentHeadNominationReviews } from '@/components/common/workflow/NominationReviews';
 import {
   PanelRegistrationReviewQueue,
@@ -125,7 +126,7 @@ export function DepartmentHeadContent() {
         <StatCard label="Total applications" value={(applications ?? []).length} icon={Layers} tone="navy" detail={profile?.department || 'Your department'} href="#applications" />
         <StatCard label="In panel review" value={(applications ?? []).filter((a) => a.status === 'panel_review').length} icon={ClipboardList} tone="gold" detail="Awaiting panel / your recommendation" href="#applications" />
         <StatCard label="Awaiting Dean" value={(applications ?? []).filter((a) => a.status === 'recommended').length} icon={ShieldCheck} tone="navy" detail="Recommended for final approval" href="#applications" />
-        <StatCard label="Schedules on record" value={(applications ?? []).filter((a) => a.schedule).length} icon={CalendarDays} tone="navy" detail="Proposed or confirmed" href="#schedule-calendar" />
+        <StatCard label="Schedules on record" value={(applications ?? []).filter((a) => a.schedule?.published).length} icon={CalendarDays} tone="navy" detail="Fully approved" href="#schedule-calendar" />
       </section>
 
       <section id="student-registrations" className="mb-6">
@@ -308,7 +309,7 @@ export function DepartmentHeadContent() {
 
       <section id="schedule-calendar" className="mb-6">
         <ScheduleCalendar
-          schedules={(applications ?? []).flatMap((a) => (a.schedule ? [a.schedule] : []))}
+          schedules={(applications ?? []).flatMap((a) => (a.schedule?.published ? [a.schedule] : []))}
           title="Department defense schedule calendar"
           emptyText="No defense schedules in your department yet."
         />
@@ -317,6 +318,8 @@ export function DepartmentHeadContent() {
       {selected && <Panel id="schedules" title="Defense schedule" className="mb-6">
         <p>{selected.scheduling_status_label} · {selected.approval_status_label}</p>
         {selected.schedule && <p>{selected.schedule.date} · {selected.schedule.start_time}–{selected.schedule.end_time} · {selected.schedule.venue_or_link}</p>}
+        {selected.signed_form_ready && <Documents inline key={selected.pdf_file} file={selected.pdf_file}
+          path={`application/${selected.application_id}/${selected.attempt}`} />}
       </Panel>}
 
       <Panel

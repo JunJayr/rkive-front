@@ -74,7 +74,7 @@ export function ScheduleActions({ schedule }: { schedule: DefenseSchedule }) {
             const result = await move({ applicationID: schedule.application_id, schedule_id: schedule.schedule_id,
               attempt: schedule.attempt, reason, schedule: values });
             if ('data' in result) setEditing(false);
-          }}>Save and notify</button>
+          }}>Save schedule</button>
         <button type="button" className="rk-btn-secondary" onClick={() => setEditing(false)}>Cancel</button>
       </fieldset>)}
     {error && <p role="alert" className="text-danger">{workflowErrorText(error)}</p>}
