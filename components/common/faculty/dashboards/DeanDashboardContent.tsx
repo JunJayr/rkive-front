@@ -220,28 +220,13 @@ export function DeanDashboardContent({ page = '', initialId = null }: { page?: s
                       </div>
                     </div>
 
-                    {!!selected.proponents?.length && (
-                      <p className="text-xs leading-5 text-mutedSlate">
-                        <span className="font-semibold text-ink">Proponents:</span>{' '}
-                        {selected.proponents.map((p) => (typeof p === 'string' ? p : p.name)).filter(Boolean).join('; ')}
-                      </p>
-                    )}
-
                     <FacultyDefenseReview key={`${selected.application_id}:${selected.attempt}`} application={selected} role="dean" />
 
-                    <div className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
-                      <h4 className="font-sans text-sm font-bold text-ink">Application summary</h4>
-                      <dl className="mt-3 grid gap-x-6 gap-y-3 text-xs sm:grid-cols-2">
-                        <div><dt className="font-bold text-mutedSlate">Defense stage</dt><dd className="mt-0.5 text-sm text-ink">{selected.stage_label}</dd></div>
-                        <div><dt className="font-bold text-mutedSlate">Department</dt><dd className="mt-0.5 text-sm text-ink">{selected.department || '—'}</dd></div>
-                        <div><dt className="font-bold text-mutedSlate">Lead researcher</dt><dd className="mt-0.5 text-sm text-ink">{selected.lead_researcher || '—'}</dd></div>
-                        <div><dt className="font-bold text-mutedSlate">Proponents</dt><dd className="mt-0.5 text-sm text-ink">{selected.proponents?.length ? selected.proponents.map((p) => (typeof p === 'string' ? p : p.name)).filter(Boolean).join('; ') : '—'}</dd></div>
-                        <div><dt className="font-bold text-mutedSlate">Panel signatures</dt><dd className="mt-0.5 text-sm text-ink">{selected.panel_confirmations ? `${selected.panel_confirmations.approved.length} approved` : '—'}</dd></div>
-                        <div><dt className="font-bold text-mutedSlate">Defense schedule</dt><dd>{selected.scheduling_status_label} · {selected.approval_status_label}
-                          {selected.schedule && <p>{selected.schedule.date} · {selected.schedule.start_time}–{selected.schedule.end_time} · {selected.schedule.venue_or_link}</p>}
-                          {selected.schedule?.can_authorize && <ScheduleActions schedule={selected.schedule} />}</dd></div>
-                        <div><dt className="font-bold text-mutedSlate">Official form</dt><dd className="mt-0.5 text-sm text-ink">{selected.signed_form_ready ? 'Ready — all approvals and signatures complete' : selected.signed_form_reason || 'Locked until Dean final approval'}</dd></div>
-                      </dl>
+                    {selected.schedule?.can_authorize && <div className="text-sm">
+                      <p>{selected.schedule.date} · {selected.schedule.start_time}–{selected.schedule.end_time} · {selected.schedule.venue_or_link}</p>
+                      <ScheduleActions schedule={selected.schedule} />
+                    </div>}
+                    {selected.signed_form_ready && <div>
                       {selected.signed_form_ready && <Documents inline previewOnly key={selected.pdf_file}
                         file={selected.pdf_file} path={`application/${selected.application_id}/${selected.attempt}`} />}
                       {selected.signed_form_ready && (
@@ -254,7 +239,7 @@ export function DeanDashboardContent({ page = '', initialId = null }: { page?: s
                           <Download size={15} aria-hidden /> {downloading ? 'Preparing…' : 'Download official signed form'}
                         </button>
                       )}
-                    </div>
+                    </div>}
                   </div>
                 </Panel>
 
