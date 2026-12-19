@@ -73,7 +73,7 @@ export function NominationReviewQueue({ head = false }: { head?: boolean }) {
       token: nomination.review_token, role: head ? 'Department Head' : 'Adviser',
       outcome: nominationOutcome(nomination, head),
     })),
-    ...(invitations.currentData ?? []).filter(row => row.nomination_id != null && row.position !== 'adviser').map(invitationItem),
+    ...(invitations.currentData ?? []).filter(row => row.position !== 'adviser').map(invitationItem),
   ];
   return <ReviewQueue title="Panel Nominations" icon={<Users size={18} />} items={items}
     description={head ? "Review endorsed nominations after all panel members accept." : "Review nominations and respond to invitations."}

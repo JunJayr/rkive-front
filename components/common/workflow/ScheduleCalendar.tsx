@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { ScheduleActions } from './DefenseScheduleFields';
 import { useMemo, useState } from 'react';
 import { AlertCircle, CalendarDays, ChevronLeft, ChevronRight, Clock, LayoutList, MapPin } from 'lucide-react';
@@ -39,10 +40,14 @@ type RangeFilter = 'all' | 'upcoming' | 'past';
  */
 export default function ScheduleCalendar({
   schedules,
+  groupLinks = false,
+  initialView = 'calendar',
   title = 'Defense schedule calendar',
   emptyText = 'No defense schedules are visible to your account yet.',
 }: {
   schedules: DefenseSchedule[];
+  groupLinks?: boolean;
+  initialView?: ViewMode;
   title?: string;
   emptyText?: string;
 }) {
@@ -62,7 +67,7 @@ export default function ScheduleCalendar({
     return { year: now.getFullYear(), month: now.getMonth() };
   }, [sorted]);
 
-  const [view, setView] = useState<ViewMode>('calendar');
+  const [view, setView] = useState<ViewMode>(initialView);
   const [month, setMonth] = useState<typeof initialMonth>();
   const cursor = month ?? initialMonth;
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
@@ -151,7 +156,9 @@ export default function ScheduleCalendar({
         </span>
       </div>
       <h5 className="mt-2 font-sans text-sm font-bold text-ink">
-        {schedule.research_title || schedule.group || 'Untitled defense'}
+        {groupLinks ? <Link className="rk-link" href={`/panel/students/${schedule.application_id}`}>
+          {schedule.research_title || schedule.group || 'Untitled defense'}
+        </Link> : schedule.research_title || schedule.group || 'Untitled defense'}
       </h5>
       <p className="mt-1 text-xs text-mutedSlate">
         {schedule.lead_researcher ? `Research group / lead: ${schedule.lead_researcher}` : `Group: ${schedule.group}`}
@@ -234,7 +241,7 @@ export default function ScheduleCalendar({
                     onClick={() => setSelectedDay(cell.iso)}
                     aria-label={`${formatDay(cell.iso)}${daySchedules.length ? `, ${daySchedules.length} defense(s)` : ''}`}
                     aria-pressed={isSelected}
-                    className={`min-h-[4.25rem] rounded-lg p-1.5 text-left align-top ring-1 transition sm:min-h-[5.5rem] ${
+                    className={`min-w-0 min-h-[4.25rem] rounded-lg p-1.5 text-left align-top ring-1 transition sm:min-h-[5.5rem] ${
                       isSelected
                         ? 'bg-brandNavy text-white ring-brandNavy'
                         : isToday

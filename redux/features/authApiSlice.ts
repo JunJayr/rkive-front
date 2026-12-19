@@ -141,6 +141,8 @@ export interface FacultyRosterEntry {
 }
 
 export interface RosterGroup {
+  lead_researcher: string;
+  proponents: {name: string; email?: string; is_lead?: boolean}[];
   has_defenses: boolean;
   student_id: number;
   student: string;
@@ -439,6 +441,9 @@ export interface ApprovalRecord {
 }
 
 export interface DefenseSchedule {
+  group_key?: string;
+  superseded?: boolean;
+  confirmed_at?: string | null;
   scheduling_status_label: string;
   approval_status: string;
   approval_status_label: string;
@@ -858,6 +863,8 @@ export interface PanelNextDefense {
 }
 
 export interface PanelStudentStats {
+  active_advisees: number;
+  panel_assignments: number;
   total_students: number;
   active_research_groups: number;
   students_with_upcoming_defenses: number;
@@ -866,8 +873,8 @@ export interface PanelStudentStats {
 
 /** One row of GET /panel/students/ (assigned student / research group). */
 export interface PanelStudentRow {
-  application_id: number;
-  id?: number;
+  application_id: number | null;
+  id: number | string;
   nomination_id?: number | null;
   research_title: string;
   lead_researcher: string;
@@ -894,11 +901,15 @@ export interface PanelStudentRow {
   registration_status?: string;
 }
 
-export type PanelStudentsEnvelope = PagedEnvelope<PanelStudentRow> & { stats: PanelStudentStats };
+export type PanelStudentsEnvelope = PagedEnvelope<PanelStudentRow> & {
+  stats: PanelStudentStats;
+  initial_groups?: PanelStudentRow[];
+};
 
 /** GET /panel/students/{id}/ — dedicated student detail sections. */
 export interface PanelStudentDetail {
-  defense_history: Pick<WorkflowApplication, 'application_id' | 'stage_label' | 'status' | 'approval_status_label' | 'schedule' | 'attempt' | 'approval_records' | 'approvals' | 'created_at'>[];
+  can_edit_names: boolean;
+  defense_history: Array<{ can_score: boolean; has_scores: boolean; has_revisions: boolean } & Pick<WorkflowApplication, 'schedule_history' | 'application_id' | 'stage_label' | 'status' | 'approval_status_label' | 'schedule' | 'attempt' | 'approval_records' | 'approvals' | 'created_at'>>;
   application: WorkflowApplication;
   student: {
     user_id: number | null;
@@ -1462,9 +1473,9 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: () => '/workflow/status/',
 		providesTags: ['Workflow'],
 	  }),
-	  getRosterGroups: builder.query<RosterGroup[], void>({
-		query: () => '/panel/rosters/',
-		providesTags: ['Workflow'],
+	  getRosterGroups: builder.query<RosterGroup[], number | void>({
+		query: student => student ? `/panel/rosters/?student_id=${student}` : '/panel/rosters/',
+		providesTags: ['Workflow', 'Registrations'],
 	  }),
 	  updateRoster: builder.mutation<RosterGroup, Pick<RosterGroup, 'student_id' | 'nomination_id' | 'attempt'> & {
 		previous_ids: number[];

@@ -22,7 +22,6 @@ import {
   useGetPanelRegistrationQuery,
   useRespondAssignmentMutation,
   type PanelInvitation,
-  useGetRosterGroupsQuery,
   useGetPanelStudentsQuery,
   type PanelListParams,
 } from '@/redux/features/authApiSlice';
@@ -74,8 +73,6 @@ function AssignedStudentsInner() {
 
   const assignments = getParam('tab') === 'assignments';
   const response = getParam('response');
-  const { data: groups = [] } = useGetRosterGroupsQuery();
-  const initialGroups = groups.filter(group => !group.has_defenses);
   const q = getParam('q');
   const department = getParam('department');
   const status = getParam('status');
@@ -108,6 +105,7 @@ function AssignedStudentsInner() {
   }, [searchInput]);
 
   const queryParams: PanelListParams = useMemo(() => ({
+    tab: 'students',
     ...(q ? { q } : {}),
     ...(department ? { department } : {}),
     ...(status ? { status } : {}),
@@ -118,7 +116,8 @@ function AssignedStudentsInner() {
     page_size: pageSize,
   }), [q, department, status, stage, role, sort, page, pageSize]);
 
-  const students = useGetPanelStudentsQuery(queryParams);
+  const students = useGetPanelStudentsQuery(queryParams, { refetchOnMountOrArgChange: true });
+  const initialGroups = students.currentData?.initial_groups ?? [];
   const assigned = useGetMyPanelAssignmentsQuery({ q, department, stage, response, page, page_size: pageSize }, { skip: !assignments });
   const { data, isLoading, isFetching, isError, error, refetch } = assignments ? assigned : students;
   const rows = (data?.results ?? []).map(row => ({
@@ -179,9 +178,9 @@ function AssignedStudentsInner() {
       </section>
 
       {!!initialGroups.length && <Panel title="Groups awaiting nomination" className="mb-6">
-        {initialGroups.map(g => <Link className="rk-link block py-2" key={`${g.student_id}:${g.nomination_id}`}
-          href={`/panel/students/group-${g.student_id}-${g.nomination_id ?? 'new'}`}>
-          {g.student} · {g.research_title || g.department} · View details
+        {initialGroups.map(g => <Link className="rk-link block py-2" key={g.id}
+          href={`/panel/students/${g.id}`}>
+          {g.student.name} · {g.research_title || g.department} · View details
         </Link>)}
       </Panel>}
       <div className="mb-4 flex flex-wrap gap-2">

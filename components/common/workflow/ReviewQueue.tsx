@@ -37,15 +37,16 @@ function ReviewMenu({ token, archived, title }: { token: string; archived: boole
 }
 
 export default function ReviewQueue<T extends ReviewItem>({
-  title, icon, description, items: allItems, loading, failed, onRetry, children,
+  title, icon, description, initialSelection, items: allItems, loading, failed, onRetry, children,
 }: {
+  initialSelection?: string | null;
   title: string; icon: ReactNode; description: string; items: T[];
   loading: boolean; failed: boolean; onRetry: () => void;
   children: (item: T, close: () => void) => ReactNode;
 }) {
   const visibility = useGetReviewVisibilityQuery();
   const [archived, setArchived] = useState(false);
-  const [selection, setSelection] = useState('');
+  const [selection, setSelection] = useState(initialSelection ? `${initialSelection}:Needs Review` : '');
   const state = (item: T) => item.token && ['Approved', 'Declined'].includes(item.outcome) ? visibility.data?.[item.token] : undefined;
   const items = allItems.filter(item => archived ? state(item) === 'archive' : !state(item));
   const selected = items.find(item => `${item.id}:${item.outcome}` === selection);

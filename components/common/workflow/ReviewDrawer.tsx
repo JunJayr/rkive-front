@@ -37,7 +37,7 @@ export default function ReviewDrawer({ item, category, close, children, decide, 
   const endorsement = item.kind === 'adviser';
   const primary = invite ? 'Accept' : endorsement ? 'Endorse' : 'Approve';
   const personal = item.outcome === 'Approved' ? (invite ? 'Accepted' : endorsement ? 'Endorsed' : 'Approved')
-    : item.outcome === 'Declined' ? 'Declined' : '';
+    : item.outcome === 'Declined' ? 'Declined' : item.outcome === 'Needs Review' ? 'Pending' : '';
   const disabled = busy || saving || closing;
 
   useLayoutEffect(() => {
@@ -96,7 +96,7 @@ export default function ReviewDrawer({ item, category, close, children, decide, 
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-mutedSlate">
             {item.role && <span>{item.role}</span>}
             {item.status && <StatusBadge status={item.status} label={`Overall: ${item.status.replaceAll('_', ' ')}`} />}
-            {personal && personal.toLowerCase() !== item.status &&
+            {personal &&
               <StatusBadge status={item.outcome} label={`You: ${personal}`} />}
           </div>
         </div>

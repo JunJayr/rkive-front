@@ -9,7 +9,7 @@ import { FacultySelector } from './FacultySelector';
 const keyOf = (g: RosterGroup) => `${g.student_id}:${g.nomination_id ?? 'new'}`;
 const label = (i: number) => i === 0 ? 'Adviser' : `Panel ${i}${i === 1 ? ' (chair)' : ''}`;
 
-function Editor({ group, saved }: { group: RosterGroup; saved: (g: RosterGroup) => void }) {
+export function RosterEditor({ group, saved }: { group: RosterGroup; saved: (g: RosterGroup) => void }) {
   const [ids, setIds] = useState(() => {
     const positions = new Map(group.faculty_roster.map(m => [m.role, String(m.faculty_id)]));
     return Array.from({ length: Math.max(4, group.faculty_roster.length) }, (_, i) =>
@@ -71,11 +71,11 @@ function Editor({ group, saved }: { group: RosterGroup; saved: (g: RosterGroup) 
   </form>;
 }
 
-export default function ManagePanelRoster({ groupKey }: { groupKey?: string }) {
+export default function ManagePanelRoster({ groupKey, onCreated }: { groupKey?: string; onCreated?: (id: number) => void }) {
   const [open, setOpen] = useState(Boolean(groupKey));
   const [selected, setSelected] = useState('');
-  const { currentData: groups = [], isFetching, isError, refetch } = useGetRosterGroupsQuery(undefined, {
-    skip: !open && !groupKey, refetchOnMountOrArgChange: true,
+  const { currentData: groups = [], isFetching, isError, refetch } = useGetRosterGroupsQuery(groupKey ? Number(groupKey.split(':')[0]) : undefined, {
+    skip: !open && !groupKey, refetchOnMountOrArgChange: !onCreated,
   });
   const group = groups.find(g => keyOf(g) === (selected || groupKey));
   if (groupKey && !group && !isFetching && !isError) return null;
@@ -95,8 +95,11 @@ export default function ManagePanelRoster({ groupKey }: { groupKey?: string }) {
             </option>)}
           </select>
         </label>}
-      {group && <Editor key={`${keyOf(group)}:${group.attempt}:${group.faculty_roster.map(m => m.faculty_id).join()}`}
-        group={group} saved={g => setSelected(keyOf(g))} />}
+      {group && <RosterEditor key={`${keyOf(group)}:${group.attempt}:${group.faculty_roster.map(m => m.faculty_id).join()}`}
+        group={group} saved={g => {
+          setSelected(keyOf(g));
+          if (!group.nomination_id && g.nomination_id) onCreated?.(g.nomination_id);
+        }} />}
     </div>}
   </details>;
 }

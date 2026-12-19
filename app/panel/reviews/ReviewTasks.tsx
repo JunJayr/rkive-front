@@ -1,15 +1,16 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { emptySchedule, ScheduleActions, ScheduleFields, scheduleSummary, useScheduleCheck } from '@/components/common/workflow/DefenseScheduleFields';
 import { ClipboardList } from 'lucide-react';
+import { emptySchedule, ScheduleActions, ScheduleFields, scheduleSummary, useScheduleCheck } from '@/components/common/workflow/DefenseScheduleFields';
 import { ActionSpinner, Notice } from '@/components/common/Feedback';
-import { InvitationDrawer } from '@/components/common/panel/InvitationCard';
+
 import {
   useAttachSignatureMutation, useDecideApplicationMutation, useEndorseApplicationMutation,
   useGetApplicationQuery, useGetApplicationsQuery, useGetPanelEvaluationsQuery,
-  useGetPanelInvitationsQuery, useGetPanelRegistrationQuery, useGetUserProfileQuery,
+  useGetPanelRegistrationQuery, useGetUserProfileQuery,
   type PanelEvaluationCompletedRow, type PanelEvaluationPendingRow, type WorkflowApplication,
 } from '@/redux/features/authApiSlice';
 import ReviewQueue from '@/components/common/workflow/ReviewQueue';
@@ -17,7 +18,7 @@ import ReviewDrawer, { Section, type DrawerProps } from '@/components/common/wor
 import { Documents, Members, Submission, Team } from '@/components/common/workflow/ReviewContent';
 import { REGISTERED_SIGNATURE_NOTICE } from '@/components/common/workflow/Registrations';
 import { formatDateTime, workflowErrorText } from '@/components/common/workflow/errors';
-import { decisionOutcome, endorsementOutcome, invitationItem, researchFields } from '@/components/common/workflow/reviewFilters';
+import { decisionOutcome, endorsementOutcome, researchFields } from '@/components/common/workflow/reviewFilters';
 
 type Stage = 'concept' | 'proposal' | 'final';
 const refresh = { refetchOnMountOrArgChange: true, pollingInterval: 30000 };
@@ -102,8 +103,8 @@ export function DefenseReviews({ stage, label }: { stage: Stage; label: string }
   const adviser = useGetApplicationsQuery({ stage, scope: 'endorsements' }, refresh);
   const panel = useGetPanelEvaluationsQuery({ stage, tab: 'pending', full: '1' }, refresh);
   const completed = useGetPanelEvaluationsQuery({ stage, tab: 'completed', full: '1' }, refresh);
-  const invitations = useGetPanelInvitationsQuery({ include_history: true }, refresh);
-  const queries = [adviser, panel, completed, invitations];
+  const target = useSearchParams().get('request');
+  const queries = [adviser, panel, completed];
   const items = [
     ...(adviser.currentData ?? []).map(app => ({
       ...researchFields(app), kind: 'adviser' as const, id: `adviser-${app.application_id}-${app.attempt}`,
@@ -118,14 +119,11 @@ export function DefenseReviews({ stage, label }: { stage: Stage; label: string }
       app, outcome: decisionOutcome(app.decision), date: app.decided_at ?? app.submitted_at,
       role: 'Panel', token: app.review_token, status: app.status,
     })),
-    ...(invitations.currentData ?? []).filter(row => row.nomination_id == null && row.application.stage === stage
-      && row.position !== 'adviser' && row.response !== 'accepted').map(invitationItem),
   ];
-  return <ReviewQueue title={label} icon={<ClipboardList size={18} aria-hidden />} items={items}
+  return <ReviewQueue initialSelection={target} title={label} icon={<ClipboardList size={18} aria-hidden />} items={items}
     description="Endorse your advisees’ applications or review defenses assigned to you as a panelist."
     loading={queries.some(q => q.isLoading)} failed={queries.some(q => q.isError)}
     onRetry={() => queries.forEach(q => void q.refetch())}>
-    {(item, close) => item.kind === 'invitation' ? <InvitationDrawer invitation={item.invitation} close={close} />
-      : <DefenseDrawer key={`${item.app.application_id}-${item.app.attempt}`} item={item} category={label} summary={item.app} close={close} />}
+    {(item, close) => <DefenseDrawer key={`${item.app.application_id}-${item.app.attempt}`} item={item} category={label} summary={item.app} close={close} />}
   </ReviewQueue>;
 }

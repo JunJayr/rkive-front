@@ -1,14 +1,13 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
-  FiCheckCircle,
   FiClipboard,
   FiList,
   FiSave,
 } from 'react-icons/fi';
 
-import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
+import { ActionSpinner, Notice, StatusBadge } from '@/components/common/Feedback';
 import {
   useGetPanelScoresQuery,
   useGetRevisionItemsQuery,
@@ -16,7 +15,6 @@ import {
   useActOnRevisionItemMutation,
   useCreateRubricMutation,
   useSavePanelScoresMutation,
-  type WorkflowApplication,
 } from '@/redux/features/authApiSlice';
 
 type NoticeState = { tone: 'success' | 'error'; text: string } | null;
@@ -45,65 +43,8 @@ function ToolCard({ title, icon, children, inline }: { title: string; icon: Reac
 /* Panel / Adviser tools                                                       */
 /* -------------------------------------------------------------------------- */
 
-export function AcademicReviewTools({
-  applications,
-  facultyId,
-}: {
-  applications: WorkflowApplication[];
-  facultyId: number | null;
-}) {
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const selected = useMemo(
-    () => applications.find((app) => app.application_id === selectedId) || applications[0] || null,
-    [applications, selectedId]
-  );
-  const isAdviser = Boolean(
-    selected && facultyId && (selected.adviser_id === facultyId ||
-      selected.panel?.some((member) => member.faculty_id === facultyId && member.position === 'adviser'))
-  );
-
-  if (!applications.length) {
-    return <EmptyState title="No assigned applications" description="Endorsement, scoring and revision verification appear once you are assigned to an application." />;
-  }
-
-  return (
-    <div className="space-y-5">
-      <label className="rk-label">
-        Application
-        <select
-          value={selected?.application_id ?? ''}
-          onChange={(event) => setSelectedId(Number(event.target.value))}
-          className="rk-input mt-1"
-        >
-          {applications.map((app) => (
-            <option key={app.application_id} value={app.application_id}>
-              {app.research_title || 'Untitled'} · {app.stage_label}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      {selected && isAdviser ? (
-        <ToolCard title="Adviser endorsement" icon={<FiCheckCircle />}>
-          {selected.adviser_endorsed_at ? <StatusBadge status="approved" label="Endorsed" /> :
-            selected.action === 'adviser_endorse' ?
-              <a className="rk-btn-primary" href={`/panel/reviews?queue=${selected.stage}`}>Review application</a> :
-              <StatusBadge status={selected.status} />}
-        </ToolCard>
-      ) : null}
-      {selected && !isAdviser ? <RubricScoringCard applicationID={selected.application_id} /> : null}
-      {selected ? <RevisionVerificationCard applicationID={selected.application_id} /> : null}
-
-      {selected && !isAdviser ? (
-        <p className="text-xs text-mutedSlate">Adviser endorsement is managed by the assigned adviser for this application.</p>
-      ) : null}
-    </div>
-  );
-}
-
-function RubricScoringCard({ applicationID }: { applicationID: number }) {
+export function RubricScoringCard({ applicationID }: { applicationID: number }) {
   const { data: allRubrics = [], isLoading: loadingRubrics } = useGetRubricsQuery();
-  const { data: scores = [], refetch: refetchScores } = useGetPanelScoresQuery(applicationID);
   const [saveScores, { isLoading: saving }] = useSavePanelScoresMutation();
   const [rubricId, setRubricId] = useState<number | null>(null);
   const [values, setValues] = useState<Record<number, string>>({});
@@ -128,16 +69,15 @@ function RubricScoringCard({ applicationID }: { applicationID: number }) {
       }
       await saveScores({ applicationID, rubric_id: rubric.rubric_id, scores: payload }).unwrap();
       setNotice({ tone: 'success', text: 'Scores saved.' });
-      await refetchScores();
     } catch (error) {
       setNotice({ tone: 'error', text: messageOf(error) });
     }
   };
 
-  if (loadingRubrics) return <ToolCard title="CITC rubric scoring" icon={<FiClipboard />}><ActionSpinner label="Loading rubrics" /></ToolCard>;
+  if (loadingRubrics) return <ToolCard inline title="Rubric scoring" icon={<FiClipboard />}><ActionSpinner label="Loading rubrics" /></ToolCard>;
 
   return (
-    <ToolCard title="CITC rubric scoring" icon={<FiClipboard />}>
+    <ToolCard inline title="Rubric scoring" icon={<FiClipboard />}>
       {!rubrics.length ? (
         <p className="text-xs text-mutedSlate">No scoring rubric has been published yet.</p>
       ) : (
@@ -170,9 +110,6 @@ function RubricScoringCard({ applicationID }: { applicationID: number }) {
           <button type="button" onClick={() => void save()} disabled={saving} className="rk-btn-primary">
             {saving ? <ActionSpinner label="Saving" /> : <><FiSave size={15} /> Save scores</>}
           </button>
-          {scores.length ? (
-            <p className="text-xs text-mutedSlate">{scores.length} score record(s) saved for this attempt.</p>
-          ) : null}
           {notice ? <Notice tone={notice.tone} title="Scores" message={notice.text} /> : null}
         </>
       )}
@@ -180,7 +117,20 @@ function RubricScoringCard({ applicationID }: { applicationID: number }) {
   );
 }
 
-function RevisionVerificationCard({ applicationID }: { applicationID: number }) {
+export function ScoreResults({ applicationID }: { applicationID: number }) {
+  const { data, isLoading, isError, refetch } = useGetPanelScoresQuery(applicationID);
+  if (isLoading) return <ActionSpinner label="Loading results" />;
+  if (isError) return <Notice tone="error" title="Unable to load scores" onRetry={refetch} />;
+  if (!data?.length) return null;
+  return <div className="space-y-1 text-sm">
+    <h4 className="font-semibold">Evaluation results</h4>
+    {data.map(score => <p key={score.id}>{score.panelist} · {score.criterion_name}: {score.score}/{score.max_score}
+      {score.recorded_at && <span className="text-xs text-mutedSlate"> · {new Date(score.recorded_at).toLocaleString()}</span>}
+    </p>)}
+  </div>;
+}
+
+export function RevisionVerificationCard({ applicationID }: { applicationID: number }) {
   const { data: items = [], isLoading, refetch } = useGetRevisionItemsQuery(applicationID);
   const [act, { isLoading: saving }] = useActOnRevisionItemMutation();
   const [notes, setNotes] = useState<Record<number, string>>({});
@@ -197,10 +147,10 @@ function RevisionVerificationCard({ applicationID }: { applicationID: number }) 
     }
   };
 
-  if (isLoading) return <ToolCard title="Revision verification" icon={<FiClipboard />}><ActionSpinner label="Loading revisions" /></ToolCard>;
+  if (isLoading) return <ToolCard inline title="Revision verification" icon={<FiClipboard />}><ActionSpinner label="Loading revisions" /></ToolCard>;
 
   return (
-    <ToolCard title="Revision verification" icon={<FiClipboard />}>
+    <ToolCard inline title="Revision verification" icon={<FiClipboard />}>
       {!items.length ? (
         <p className="text-xs text-mutedSlate">No revision items have been recorded for this application.</p>
       ) : (

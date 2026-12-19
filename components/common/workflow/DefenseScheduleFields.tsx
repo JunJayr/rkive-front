@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { toast } from 'react-toastify';
 import {
   useCheckScheduleMutation, useRescheduleMutation, useAuthorizeReissueMutation,
   type DefenseSchedule, type ScheduleInput,
@@ -63,19 +64,30 @@ export function ScheduleActions({ schedule }: { schedule: DefenseSchedule }) {
       onClick={() => { if (window.confirm(`Authorize reuse of recorded signatures for the revised PDF: ${scheduleSummary(schedule)}?`)) void authorize(schedule.schedule_id); }}>
       Authorize revised signed PDF
     </button>}
-    {schedule.can_reschedule && (!editing ? <button type="button" className="rk-link" onClick={() => setEditing(true)}>Reschedule</button>
+    {schedule.can_reschedule && (!editing ? <button type="button" className="rk-btn-secondary rk-btn-sm" onClick={() => {
+      setValues({ date: schedule.date, start_time: schedule.start_time, end_time: schedule.end_time, venue_or_link: schedule.venue_or_link });
+      setReason('');
+      moving.reset();
+      setEditing(true);
+    }}>Edit Schedule</button>
       : <fieldset disabled={moving.isLoading} className="space-y-3">
         <ScheduleFields value={values} change={setValues} warning={warning} />
         <label className="block"><span className="rk-label">Reason for rescheduling</span>
           <textarea className="rk-textarea" required value={reason} onChange={e => setReason(e.target.value)} /></label>
         {schedule.approval_status === 'approved' && <p>The approving Dean must authorize reissuing the signed PDF.</p>}
+        <div className="flex flex-wrap gap-2">
         <button type="button" className="rk-btn-primary" disabled={!!warning || !reason.trim() || scheduleSummary(schedule) === scheduleSummary(values)}
           onClick={async () => {
             const result = await move({ applicationID: schedule.application_id, schedule_id: schedule.schedule_id,
               attempt: schedule.attempt, reason, schedule: values });
-            if ('data' in result) setEditing(false);
+            if ('data' in result) {
+              setEditing(false);
+              toast.success(schedule.approval_status === 'approved'
+                ? 'Schedule saved. Awaiting Dean authorization to reissue the PDF.' : 'Schedule saved.');
+            }
           }}>Save schedule</button>
-        <button type="button" className="rk-btn-secondary" onClick={() => setEditing(false)}>Cancel</button>
+        <button type="button" className="rk-btn-secondary" onClick={() => { moving.reset(); setEditing(false); }}>Cancel</button>
+        </div>
       </fieldset>)}
     {error && <p role="alert" className="text-danger">{workflowErrorText(error)}</p>}
   </div>;

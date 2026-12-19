@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scheduleWarning, scheduleSummary } from '../components/common/workflow/schedule.ts';
+import { defenseWeek, upcomingDefenses, scheduleWarning, scheduleSummary } from '../components/common/workflow/schedule.ts';
 
 const slot = { date: '2030-01-12', start_time: '09:00', end_time: '10:30', venue_or_link: ' Hall A ' };
 test('endorsement requires all fields and an increasing interval', () => {
@@ -11,4 +11,16 @@ test('endorsement requires all fields and an increasing interval', () => {
 });
 test('confirmation retains local calendar date and both times', () => {
   assert.equal(scheduleSummary(slot), '2030-01-12 · 09:00–10:30 · Hall A');
+});
+
+test('seven local calendar days exclude ended sessions and roll over years', () => {
+  const now = new Date(2026, 11, 28, 10, 30);
+  assert.deepEqual(defenseWeek(now), { from: '2026-12-28', to: '2027-01-03' });
+  const rows = [
+    { date: '2026-12-28', end_time: '10:30' },
+    { date: '2026-12-28', end_time: '11:00' },
+    { date: '2027-01-03', end_time: '16:00' },
+    { date: '2027-01-04', end_time: '09:00' },
+  ];
+  assert.deepEqual(upcomingDefenses(rows, now), rows.slice(1, 3));
 });

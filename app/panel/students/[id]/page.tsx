@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'react-toastify';
@@ -9,13 +9,15 @@ import { toast } from 'react-toastify';
 import PanelSidebar from '@/components/common/panel/Sidebar';
 import PanelBreadcrumbs from '@/components/common/panel/PanelBreadcrumbs';
 import ManagePanelRoster from '@/components/common/workflow/ManagePanelRoster';
+import { ScheduleActions, scheduleSummary } from '@/components/common/workflow/DefenseScheduleFields';
+import { RevisionVerificationCard, RubricScoringCard, ScoreResults } from '@/components/common/academic/AcademicWorkflowTools';
 import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 import Panel from '@/components/common/workflow/Panel';
 import { formatDateTime, workflowErrorText } from '@/components/common/workflow/errors';
 import {
-  useGetPanelStudentDetailQuery,
+  useGetPanelStudentDetailQuery, useGetRosterGroupsQuery,
   useUpdateProponentsMutation, type PanelStudentDetail,
 } from '@/redux/features/authApiSlice';
 
@@ -55,13 +57,54 @@ function NameEditor({ detail }: { detail: PanelStudentDetail }) {
     </div>
   </form>;
 }
+function RegistrationDetails({ studentId, nomination }: { studentId: number; nomination: string }) {
+  const router = useRouter();
+  const { currentData, isFetching, isError, refetch } = useGetRosterGroupsQuery(studentId, { refetchOnMountOrArgChange: true });
+  const group = currentData?.find(g => g.student_id === studentId && String(g.nomination_id ?? 'new') === nomination);
+  if (!group && isFetching) return <ActionSpinner label="Loading student details" />;
+  if (isError || !group) return <Notice tone="error" title="Research group unavailable." onRetry={refetch} />;
+  return <>
+    <DashboardHeader eyebrow={`Panel Nomination · ${group.department}`} title={group.research_title || 'Untitled research'}
+      subtitle={`${group.student} · Your role: Adviser`}>
+      <StatusBadge status={group.status} label={group.status === 'draft' ? 'Awaiting Submission' : undefined} />
+    </DashboardHeader>
+    <ManagePanelRoster groupKey={`${studentId}:${nomination}`} onCreated={id => router.replace(`/panel/students/group-${studentId}-${id}`)} />
+    <Panel title="Research Information" description="Awaiting defense application submission.">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Lead researcher" value={group.lead_researcher || group.student} />
+        <Field label="Proponents" value={group.proponents.map(p => p.name).join(', ')} />
+      </div>
+    </Panel>
+  </>;
+}
+
+function EvaluationDetails({ stage }: { stage: PanelStudentDetail['defense_history'][number] }) {
+  const [open, setOpen] = useState(false);
+  if (!stage.can_score && !stage.has_scores && !stage.has_revisions) return null;
+  return <details className="mt-2 rounded-lg border border-brandBorder px-4 py-3" onToggle={e => setOpen(e.currentTarget.open)}>
+    <summary className="cursor-pointer text-xs font-bold text-brandNavy">
+      {[stage.can_score && 'Rubric scoring', stage.has_scores && 'Evaluation results', stage.has_revisions && 'Revision verification'].filter(Boolean).join(' · ')}
+    </summary>
+    {open && <div className="mt-3">
+      {(stage.has_scores || stage.can_score) && <ScoreResults applicationID={stage.application_id} />}
+      {stage.can_score && <RubricScoringCard key={stage.attempt} applicationID={stage.application_id} />}
+      {stage.has_revisions && <RevisionVerificationCard applicationID={stage.application_id} />}
+    </div>}
+  </details>;
+}
+
 export default function PanelStudentDetailPage() {
   const params = useParams();
   const applicationId = Number(params?.id);
   const validId = Number.isInteger(applicationId) && applicationId > 0;
-  const { currentData: detail, isLoading, isError, error, refetch } = useGetPanelStudentDetailQuery(applicationId, { skip: !validId });
+  const { currentData: detail, isLoading, isError, error, refetch } = useGetPanelStudentDetailQuery(applicationId, {
+    skip: !validId, refetchOnMountOrArgChange: true, pollingInterval: 30000,
+  });
   const initial = /^group-(\d+)-(new|\d+)$/.exec(String(params?.id));
   const adviser = detail?.my_role.startsWith('adviser');
+  const app = detail?.application;
+  const schedule = app?.schedule && app.schedule.application_id === applicationId &&
+    app.schedule.stage === app.stage && app.schedule.attempt === app.attempt ? app.schedule : null;
 
   return (
     <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel/notifications" dashboardHref="/panel" maxWidth="max-w-6xl">
@@ -76,7 +119,7 @@ export default function PanelStudentDetailPage() {
         <ArrowLeft size={13} aria-hidden /> Back to assigned students
       </Link>
 
-      {initial ? <ManagePanelRoster groupKey={`${initial[1]}:${initial[2]}`} /> : isLoading ? (
+      {initial ? <RegistrationDetails studentId={Number(initial[1])} nomination={initial[2]} /> : isLoading ? (
         <ActionSpinner label="Loading student details" />
       ) : isError || !detail ? (
         <Notice
@@ -96,7 +139,7 @@ export default function PanelStudentDetailPage() {
           </DashboardHeader>
 
           <div className="space-y-6">
-            {adviser && detail.student.user_id && <ManagePanelRoster groupKey={`${detail.student.user_id}:${detail.nomination_id ?? 'new'}`} />}
+            {adviser && detail.student.user_id && detail.nomination_id && <ManagePanelRoster groupKey={`${detail.student.user_id}:${detail.nomination_id}`} />}
             <Panel title="Research Information" description="Submitted defense application details for this stage." padded={false}>
               <div className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-3">
                 <Field label="Research title" value={detail.research.research_title} />
@@ -107,16 +150,29 @@ export default function PanelStudentDetailPage() {
                 <Field label="Attempt" value={detail.research.attempt} />
                 <Field label="Submitted" value={formatDateTime(detail.research.submitted_at)} />
                 <Field label="Approved" value={formatDateTime(detail.research.approved_at)} />
-                <Field label="Defense date and time" value={detail.research.datetime_defense} />
-                <Field label="Defense venue" value={detail.research.place_defense} />
+                <Field label="Defense date and time" value={schedule && `${schedule.date} · ${schedule.start_time}–${schedule.end_time}`} />
+                <Field label="Defense venue" value={schedule?.venue_or_link} />
                 <Field label="Documenter" value={detail.research.documenter} />
                 <Field label="Decision reason" value={detail.research.decision_reason} />
+                <div className="text-sm text-mutedSlate sm:col-span-2 lg:col-span-3">
+                  {schedule && <StatusBadge status={schedule.status} label={schedule.scheduling_status_label} />}
+                  {adviser && schedule?.can_reschedule ?
+                    <ScheduleActions key={schedule.schedule_id} schedule={{ ...schedule, can_authorize: false }} />
+                    : app?.status === 'draft' ? <p>Awaiting defense application submission.</p>
+                    : adviser && app?.action === 'adviser_endorse' ?
+                      <Link className="rk-btn-primary rk-btn-sm" href={`/panel/reviews?queue=${app.stage}&request=adviser-${applicationId}-${app.attempt}`}>
+                        Schedule &amp; Endorse
+                      </Link>
+                    : <p>{!adviser ? 'Only the assigned adviser can change the schedule.'
+                      : app?.status === 'approved' ? 'This completed record has no editable schedule.'
+                      : 'Editing requires an endorsed application with an active, confirmed schedule.'}</p>}
+                </div>
               </div>
             </Panel>
 
             <Panel title="Proponents" description="Research group members on this application." padded={false}>
               <div className="p-5 sm:p-6">
-                {adviser && detail.research.status !== 'approved' && detail.proponents.length > 0 &&
+                {adviser && detail.can_edit_names &&
                   <NameEditor key={JSON.stringify([detail.application.application_id, detail.research.attempt, detail.proponents])} detail={detail} />}
                 {detail.proponents.length === 0 && detail.group_members.length === 0 ? (
                   <EmptyState title="No proponents listed" description="This application does not list proponent records." />
@@ -146,7 +202,13 @@ export default function PanelStudentDetailPage() {
               </div>
             </Panel>
 
-            <Panel title="Defense History">
+            {!!app?.faculty_roster.length && <Panel title="Adviser and Panel Members">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {app.faculty_roster.map(person => <Field key={person.faculty_id} label={person.label || person.role} value={person.name} />)}
+              </div>
+            </Panel>}
+            <Panel id="history" title="Defense History">
+              {!detail.defense_history.length && <p className="text-sm text-mutedSlate">No defenses submitted yet.</p>}
               <ol className="ml-2 space-y-6 border-l border-brandNavy-200 pl-5">
                 {detail.defense_history.map(stage => (
                   <li key={stage.application_id} className="relative">
@@ -177,6 +239,14 @@ export default function PanelStudentDetailPage() {
                         {!stage.approval_records?.length && !stage.approvals?.length && <li>No approvals recorded yet.</li>}
                       </ul>
                     </details>
+                    {!!stage.schedule_history?.length && <details className="mt-2 rounded-lg border border-brandBorder px-4 py-3">
+                      <summary className="cursor-pointer text-xs font-bold text-brandNavy">Schedule history</summary>
+                      {stage.schedule_history.map(s => <p className="mt-2 text-xs text-mutedSlate" key={s.schedule_id}>
+                        {s.superseded ? 'Superseded' : s.scheduling_status_label} · {scheduleSummary(s)} {s.reschedule_reason}
+                        {s.confirmed_at && ` · Recorded ${formatDateTime(s.confirmed_at)}`}
+                      </p>)}
+                    </details>}
+                    <EvaluationDetails stage={stage} />
                   </li>
                 ))}
               </ol>
