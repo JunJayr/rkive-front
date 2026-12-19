@@ -6,7 +6,6 @@ import { useSearchParams } from 'next/navigation';
 import PanelSidebar from '@/components/common/panel/Sidebar';
 import { OutstandingBadge, queues, useReviewCounts } from '@/components/common/panel/ReviewCounts';
 import { DefenseReviews } from './ReviewTasks';
-import PanelBreadcrumbs from '@/components/common/panel/PanelBreadcrumbs';
 import { NominationReviewQueue } from '@/components/common/workflow/NominationReviews';
 import { StudentRegistrationReviewQueue } from '@/components/common/workflow/Registrations';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
@@ -37,7 +36,6 @@ function ReviewQueues() {
 export default function PanelReviewsPage() {
   return (
     <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel/notifications" dashboardHref="/panel/dashboard" maxWidth="max-w-6xl">
-      <PanelBreadcrumbs items={[{ label: 'Dashboard', href: '/panel/dashboard' }, { label: 'Academic Requests' }]} />
       <DashboardHeader
         eyebrow="Panel Workspace"
         title="Academic Requests"

@@ -42,7 +42,6 @@ export default function NotificationsPage({
   dashboardHref,
   eyebrow,
   subtitle,
-  breadcrumbs,
   maxWidth = 'max-w-4xl',
 }: {
   sidebar: ReactNode;
@@ -50,7 +49,6 @@ export default function NotificationsPage({
   dashboardHref: string;
   eyebrow: string;
   subtitle: string;
-  breadcrumbs?: ReactNode;
   maxWidth?: string;
 }) {
   const router = useRouter();
@@ -135,7 +133,6 @@ export default function NotificationsPage({
 
   return (
     <DashboardShell sidebar={sidebar} notificationsHref={notificationsHref} dashboardHref={dashboardHref} maxWidth={maxWidth}>
-      {breadcrumbs}
       <DashboardHeader
         eyebrow={eyebrow}
         title="Notifications"

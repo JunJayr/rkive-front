@@ -7,7 +7,6 @@ import { defenseWeek, upcomingDefenses } from '@/components/common/workflow/sche
 import { Search } from 'lucide-react';
 
 import PanelSidebar from '@/components/common/panel/Sidebar';
-import PanelBreadcrumbs from '@/components/common/panel/PanelBreadcrumbs';
 import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
@@ -60,7 +59,6 @@ function ScheduleList() {
 
   return (
     <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel/notifications" dashboardHref="/panel/dashboard" maxWidth="max-w-6xl">
-      <PanelBreadcrumbs items={[{ label: 'Dashboard', href: '/panel/dashboard' }, { label: 'Defense Schedules' }]} />
       <DashboardHeader
         eyebrow="Panel Workspace"
         title="Defense Schedules"

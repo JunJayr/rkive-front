@@ -7,7 +7,6 @@ import { useState } from 'react';
 import { toast } from 'react-toastify';
 
 import PanelSidebar from '@/components/common/panel/Sidebar';
-import PanelBreadcrumbs from '@/components/common/panel/PanelBreadcrumbs';
 import ManagePanelRoster from '@/components/common/workflow/ManagePanelRoster';
 import { ScheduleActions, scheduleSummary } from '@/components/common/workflow/DefenseScheduleFields';
 import { RevisionVerificationCard } from '@/components/common/academic/AcademicWorkflowTools';
@@ -104,13 +103,6 @@ export default function PanelStudentDetailPage() {
 
   return (
     <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel/notifications" dashboardHref="/panel/dashboard" maxWidth="max-w-6xl">
-      <PanelBreadcrumbs
-        items={[
-          { label: 'Dashboard', href: '/panel/dashboard' },
-          { label: 'Assigned Students', href: '/panel/students' },
-          { label: detail?.research.research_title || 'Student details' },
-        ]}
-      />
       <Link href="/panel/students" className="rk-link mb-4 inline-flex items-center gap-1.5 !text-xs">
         <ArrowLeft size={13} aria-hidden /> Back to assigned students
       </Link>
