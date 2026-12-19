@@ -21,6 +21,9 @@ import {
 
 type Stage = PanelStudentDetail['defense_history'][number];
 
+// Share header and body tracks across each pair, even when actions wrap.
+const cardClass = 'h-full min-w-0 [&>div:first-child]:items-center lg:row-span-2 lg:grid lg:grid-rows-subgrid lg:gap-y-0';
+
 function Heading({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
   return <span className="flex items-center gap-2"><Icon size={18} aria-hidden />{children}</span>;
 }
@@ -86,7 +89,7 @@ function Research({ detail, group }: { detail?: PanelStudentDetail; group?: Rost
     String(p.user_id) === String(member.user_id) || (p.email && p.email === member.email) || p.name === member.name)) ?? [];
   const names = [...people, ...members].filter(p => p.name !== lead);
   const leader = people.find(p => p.name === lead);
-  return <Panel title={<Heading icon={BookOpen}>Research Information</Heading>}
+  return <Panel className={cardClass} title={<Heading icon={BookOpen}>Research Information</Heading>}
     actions={detail?.can_edit_names && detail.my_role.startsWith('adviser') &&
       <Editor label="Edit names" title="Edit proponent names" key={detail.research.attempt}>
         {close => <NameEditor detail={detail} close={close} />}
@@ -113,18 +116,27 @@ function Research({ detail, group }: { detail?: PanelStudentDetail; group?: Rost
 }
 
 function Schedule({ detail, adviser }: { detail?: PanelStudentDetail; adviser: boolean }) {
+  const [editingId, setEditingId] = useState<number | null>(null);
   const app = detail?.application;
   const schedule = app?.schedule && app.schedule.application_id === app.application_id &&
     app.schedule.stage === app.stage && app.schedule.attempt === app.attempt ? app.schedule : null;
-  return <Panel title={<Heading icon={CalendarDays}>Defense Schedule</Heading>}
-    actions={schedule && <StatusBadge status={schedule.status} label={schedule.scheduling_status_label} />}>
+  const editable = adviser && schedule?.can_reschedule;
+  return <Panel className={cardClass} title={<Heading icon={CalendarDays}>Defense Schedule</Heading>}
+    actions={schedule && <>
+      <StatusBadge status={schedule.status} label={schedule.scheduling_status_label} />
+      {editable && editingId !== schedule.schedule_id &&
+        <button type="button" className="rk-btn-secondary rk-btn-sm" onClick={() => setEditingId(schedule.schedule_id)}>
+          <Pencil size={13} aria-hidden />Edit Schedule
+        </button>}
+    </>}>
     {schedule ? <>
       <dl className="grid gap-4 sm:grid-cols-2">
         <Field label="Date" value={new Date(`${schedule.date}T00:00:00`).toLocaleDateString('en-US', { dateStyle: 'long' })} />
         <Field label="Time" value={`${schedule.start_time} – ${schedule.end_time}`} />
         <div className="sm:col-span-2"><Field label="Venue or meeting link" value={schedule.venue_or_link || 'To be confirmed'} /></div>
       </dl>
-      {adviser && schedule.can_reschedule && <ScheduleActions key={schedule.schedule_id} confirmChange schedule={{ ...schedule, can_authorize: false }} />}
+      {editable && editingId === schedule.schedule_id && <ScheduleActions confirmChange
+        onClose={() => setEditingId(null)} schedule={{ ...schedule, can_authorize: false }} />}
     </> : <div className="space-y-2 text-sm text-mutedSlate">
       <p className="font-semibold text-ink">No schedule on record</p>
       <p>{!app || app.status === 'draft' ? 'Scheduling starts after the defense application is submitted.'
@@ -141,7 +153,7 @@ function Schedule({ detail, adviser }: { detail?: PanelStudentDetail; adviser: b
 function Members({ group, detail }: { group?: RosterGroup; detail?: PanelStudentDetail }) {
   const router = useRouter();
   const roster = group?.faculty_roster ?? detail?.application.faculty_roster ?? [];
-  return <Panel title={<Heading icon={Users}>Adviser &amp; Panel Members</Heading>}
+  return <Panel className={cardClass} title={<Heading icon={Users}>Adviser &amp; Panel Members</Heading>}
     actions={group && <Editor label="Edit Panel Members" title="Edit Panel Members"
       key={`${group.attempt}:${group.faculty_roster.map(m => m.faculty_id).join()}`}>
       {close => <RosterEditor group={group} cancel={close} saved={saved => {
@@ -214,7 +226,7 @@ function DefenseHistory({ detail }: { detail?: PanelStudentDetail }) {
     if (!stages.has(stage.stage_label)) stages.set(stage.stage_label, []);
     stages.get(stage.stage_label)?.push(stage);
   }
-  return <Panel id="history" title={<Heading icon={History}>Defense History</Heading>}>
+  return <Panel id="history" className={cardClass} title={<Heading icon={History}>Defense History</Heading>}>
     <ol className="ml-1.5 space-y-3 border-l border-brandBorder pl-5">
       {Array.from(stages, ([label, entries]) => <li key={label} className="relative">
         <span className={`absolute -left-[26px] top-3.5 h-2.5 w-2.5 rounded-full ring-4 ring-white ${entries.length ? 'bg-brandGold' : 'bg-brandBorder'}`} />
@@ -260,7 +272,7 @@ export default function PanelStudentDetailPage() {
           subtitle={`Your role: ${detail?.my_role_label || (adviser ? 'Adviser' : 'Panel')}`}>
           <StatusBadge status={status} label={status === 'awaiting_submission' || (initial && status === 'draft') ? 'Awaiting Nomination' : undefined} />
         </DashboardHeader>
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
           <Research detail={detail} group={group} />
           <Schedule detail={detail} adviser={adviser} />
           <Members group={group} detail={detail} />

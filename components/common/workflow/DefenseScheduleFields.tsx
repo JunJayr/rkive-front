@@ -49,8 +49,11 @@ export function ScheduleFields({ value, change, warning }: {
   </div>;
 }
 
-export function ScheduleActions({ schedule, confirmChange }: { schedule: DefenseSchedule; confirmChange?: boolean }) {
-  const [editing, setEditing] = useState(false);
+export function ScheduleActions({ schedule, confirmChange, onClose }: {
+  schedule: DefenseSchedule; confirmChange?: boolean; onClose?: () => void;
+}) {
+  const [editing, setEditing] = useState(Boolean(onClose));
+  const close = () => onClose ? onClose() : setEditing(false);
   const [values, setValues] = useState<ScheduleInput>(() => ({
     date: schedule.date, start_time: schedule.start_time, end_time: schedule.end_time, venue_or_link: schedule.venue_or_link,
   }));
@@ -82,12 +85,12 @@ export function ScheduleActions({ schedule, confirmChange }: { schedule: Defense
             const result = await move({ applicationID: schedule.application_id, schedule_id: schedule.schedule_id,
               attempt: schedule.attempt, reason, schedule: values });
             if ('data' in result) {
-              setEditing(false);
+              close();
               toast.success(schedule.approval_status === 'approved'
                 ? 'Schedule saved. Awaiting Dean authorization to reissue the PDF.' : 'Schedule saved.');
             }
           }}>Save schedule</button>
-        <button type="button" className="rk-btn-secondary" onClick={() => { moving.reset(); setEditing(false); }}>Cancel</button>
+        <button type="button" className="rk-btn-secondary" onClick={() => { moving.reset(); close(); }}>Cancel</button>
         </div>
       </fieldset>)}
     {error && <p role="alert" className="text-danger">{workflowErrorText(error)}</p>}
