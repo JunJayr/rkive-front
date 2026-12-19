@@ -574,6 +574,8 @@ export interface WorkflowApplication {
     can_edit: boolean;
     can_submit: boolean;
     can_assign_panels: boolean;
+    can_recommend?: boolean;
+    can_final_approve?: boolean;
   };
 }
 
@@ -1468,6 +1470,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  // Exact nomination sequence: student submit -> adviser review ->
 	  // invitations -> panelist responses -> Department Head final review.
 	  reviewNominationAsAdviser: builder.mutation<PanelNomination, {
+	    signature_consent: boolean;
 	    nomination_id: number;
 	    attempt?: number;
 	    decision: RegistrationDecision;
@@ -1477,6 +1480,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 		invalidatesTags: ['Workflow', 'Notifications'],
 	  }),
 	  reviewNominationAsDepartmentHead: builder.mutation<PanelNomination, {
+	    signature_consent: boolean;
 	    nomination_id: number;
 	    attempt?: number;
 	    decision: RegistrationDecision;
@@ -1645,6 +1649,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  // Department Head recommendation -> Dean final approval. Only the Dean
 	  // final-approval step sets status 'approved'.
 	  endorseApplication: builder.mutation<WorkflowApplication, {
+	    signature_consent: boolean;
 	    applicationID: number;
 	    attempt?: number;
 	    stage: string;
@@ -1656,6 +1661,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 		invalidatesTags: ['Workflow', 'Notifications'],
 	  }),
 	  recommendApplication: builder.mutation<WorkflowApplication, {
+	    signature_consent: boolean;
 	    applicationID: number;
 	    attempt?: number;
 	    approved: boolean;
@@ -1665,18 +1671,18 @@ const authApiSlice = apiSlice.injectEndpoints({
 		invalidatesTags: ['Workflow', 'Notifications'],
 	  }),
 	  deanFinalApproveApplication: builder.mutation<WorkflowApplication, {
+	    signature_consent: boolean;
 	    applicationID: number;
 	    attempt?: number;
 	    approved: boolean;
 	    comments?: string;
-	    signature?: File | null;
 	  }>({
-		query: ({ applicationID, attempt, approved, comments, signature }) => {
+		query: ({ applicationID, attempt, approved, comments, signature_consent }) => {
 		  const body = new FormData();
 		  if (attempt != null) body.append('attempt', String(attempt));
 		  body.append('approved', String(approved));
 		  if (comments) body.append('comments', comments);
-		  if (signature) body.append('signature', signature);
+		  body.append('signature_consent', String(signature_consent));
 		  return { url: `/applications/${applicationID}/final-approve/`, method: 'POST', body };
 		},
 		invalidatesTags: ['Workflow', 'Notifications'],
@@ -1758,30 +1764,22 @@ const authApiSlice = apiSlice.injectEndpoints({
 		}),
 		invalidatesTags: ['Accounts'],
 	  }),
-	  respondAssignment: builder.mutation<any, { assignmentID: number; decision: 'accept' | 'decline'; reason?: string }>({
+	  respondAssignment: builder.mutation<any, { assignmentID: number; signature_consent: boolean; decision: 'accept' | 'decline'; reason?: string }>({
 		query: ({ assignmentID, ...body }) => ({ url: `/panel/assignments/${assignmentID}/respond/`, method: 'POST', body }),
 		invalidatesTags: ['Workflow', 'Notifications'],
 	  }),
-	  attachSignature: builder.mutation<any, { applicationID: number; signature?: File | null }>({
-		query: ({ applicationID, signature }) => {
-		  const body = new FormData();
-		  if (signature) body.append('signature', signature);
-		  return { url: `/applications/${applicationID}/signature/`, method: 'POST', body };
-		},
-		invalidatesTags: ['Workflow'],
-	  }),
 	  decideApplication: builder.mutation<any, {
+	    signature_consent: boolean;
 	    applicationID: number;
 	    attempt?: number;
 	    decision: 'approve' | 'reject' | 'revision';
-	    signature?: File | null;
 	    reason?: string;
 	    comments?: string;
 	  }>({
-		query: ({ applicationID, attempt, decision, signature, reason, comments }) => {
+		query: ({ applicationID, attempt, decision, signature_consent, reason, comments }) => {
 		  const body = new FormData();
 		  if (attempt != null) body.append('attempt', String(attempt));
-		  if (signature) body.append('signature', signature);
+		  body.append('signature_consent', String(signature_consent));
 		  if (reason) body.append('reason', reason);
 		  if (comments) body.append('comments', comments);
 		  return { url: `/applications/${applicationID}/${decision}/`, method: 'POST', body };
@@ -2018,7 +2016,6 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useGetPanelRegistrationReconciliationQuery,
 	useApplyPanelRegistrationReconciliationMutation,
 	useRespondAssignmentMutation,
-	useAttachSignatureMutation,
 	useDecideApplicationMutation,
 	useGetSignedFormQuery,
 	useLazyGetSignedFormQuery,

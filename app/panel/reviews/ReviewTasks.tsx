@@ -1,22 +1,20 @@
 'use client';
 
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { ClipboardList } from 'lucide-react';
-import { emptySchedule, ScheduleActions, ScheduleFields, scheduleSummary, useScheduleCheck } from '@/components/common/workflow/DefenseScheduleFields';
+import { emptySchedule, ScheduleFields, scheduleSummary, useScheduleCheck } from '@/components/common/workflow/DefenseScheduleFields';
 import { ActionSpinner, Notice } from '@/components/common/Feedback';
 
 import {
-  useAttachSignatureMutation, useDecideApplicationMutation, useEndorseApplicationMutation,
+  useDecideApplicationMutation, useEndorseApplicationMutation,
   useGetApplicationQuery, useGetApplicationsQuery, useGetPanelEvaluationsQuery,
   useGetPanelRegistrationQuery, useGetUserProfileQuery,
   type PanelEvaluationCompletedRow, type PanelEvaluationPendingRow, type WorkflowApplication,
 } from '@/redux/features/authApiSlice';
 import ReviewQueue from '@/components/common/workflow/ReviewQueue';
 import ReviewDrawer, { Section, type DrawerProps } from '@/components/common/workflow/ReviewDrawer';
-import { Documents, Members, Submission, Team } from '@/components/common/workflow/ReviewContent';
-import { REGISTERED_SIGNATURE_NOTICE } from '@/components/common/workflow/Registrations';
+import { DefenseScheduleSection, Documents, Members, Submission, Team } from '@/components/common/workflow/ReviewContent';
 import { formatDateTime, workflowErrorText } from '@/components/common/workflow/errors';
 import { decisionOutcome, endorsementOutcome, researchFields } from '@/components/common/workflow/reviewFilters';
 
@@ -36,66 +34,43 @@ function DefenseDrawer({ summary, ...props }: DrawerProps & { summary: Summary }
   const [schedule, setSchedule] = useState(emptySchedule);
   const warning = useScheduleCheck(id!, schedule, adviser && pending);
   const [record] = useDecideApplicationMutation();
-  const [attach, attachment] = useAttachSignatureMutation();
   const app = detail.currentData?.attempt === summary.attempt ? detail.currentData : undefined;
   const decisions = app?.approvals?.filter(d => d.attempt === summary.attempt) ?? [];
   const mine = decisions.find(d => d.faculty_id === profile.data?.faculty_id);
   const eligible = registration.data?.eligible ?? registration.data?.status === 'approved';
   const canAct = app && pending && (adviser ? app.action === 'adviser_endorse'
     : app.action === 'panel_evaluate' && eligible && (!mine || mine.status === 'pending'));
-  const signed = mine?.has_signature || attachment.isSuccess;
-  const signatureReady = signed || registration.data?.has_signature;
-  const records = app?.approval_records ?? [];
   const pastReview = 'decision' in summary && !decisions.some(d => d.approval_id === summary.evaluation_id) ? summary : null;
   const loading = detail.isLoading || registration.isLoading || profile.isLoading;
-  return <ReviewDrawer {...props} busy={attachment.isLoading}
+  return <ReviewDrawer {...props} signing="panel"
     beforeActions={adviser && canAct && <Section title="Defense Schedule">
       <ScheduleFields value={schedule} change={setSchedule} warning={warning} />
     </Section>}
-    blockApproval={adviser ? warning : !signatureReady ? 'Save your signature in Account settings before approving.' : undefined}
-    confirmApproval={`${adviser ? scheduleSummary(schedule) + '. ' : ''}Your saved signature will be attached to "${item.title}". This decision is final for this attempt.`}
-    decide={canAct ? (decision, reason, comments) => adviser
-      ? endorse({ applicationID: app.application_id, attempt: app.attempt, stage: app.stage,
+    blockApproval={adviser ? warning : undefined}
+    confirmApproval={adviser ? `Endorse this defense for ${scheduleSummary(schedule)}?` : `Approve "${item.title}"?`}
+    decide={canAct ? (decision, reason, signature_consent) => adviser
+      ? endorse({ signature_consent, applicationID: app.application_id, attempt: app.attempt, stage: app.stage,
           schedule: decision === 'approved' ? schedule : undefined, endorsed: decision === 'approved', comments: reason }).unwrap()
-      : record({ applicationID: app.application_id, attempt: app.attempt, comments, reason: decision === 'approved' ? '' : reason,
+      : record({ signature_consent, applicationID: app.application_id, attempt: app.attempt, comments: decision === 'approved' ? reason : '', reason: decision === 'approved' ? '' : reason,
         decision: decision === 'approved' ? 'approve' : decision === 'rejected' ? 'reject' : 'revision' }).unwrap() : undefined}>
     <Submission title={item.title} department={item.department} adviser={summary.adviser_name}
-      date={summary.submitted_at} attempt={summary.attempt}>
-      {app?.datetime_defense && <p>{app.schedule?.published ? 'Defense' : 'Provisional defense'}: {app.datetime_defense} {app.place_defense}</p>}
-      {app?.schedule?.can_reschedule && <ScheduleActions key={app.schedule.schedule_id} schedule={app.schedule} />}
+      date={summary.submitted_at}>
+      {app?.signed_form_ready && <Documents inline key={app.pdf_file} path={`application/${app.application_id}/${app.attempt}`} file={app.pdf_file} />}
     </Submission>
     <Team leader={summary.lead_researcher} email={summary.student_email} people={summary.proponents} />
     {loading ? <ActionSpinner label="Loading defense details" /> : detail.isError ?
       <Notice title="The full application is unavailable" tone="error" message={workflowErrorText(detail.error)} onRetry={detail.refetch} />
-      : pending && !canAct && <Notice title={!adviser && !eligible ? 'Approved panel registration required' : 'This attempt is no longer awaiting your review'} tone="error" />}
-    {pastReview && !loading && <Section title="Your decision">
-      <p>{pastReview.decision.replaceAll('_', ' ')} · {formatDateTime(pastReview.decided_at)}</p>
-      {pastReview.reason && <p>Reason: {pastReview.reason}</p>}
-      {pastReview.comments && <p>{pastReview.comments}</p>}
-      {pastReview.has_signature && <p>Signature attached</p>}
-    </Section>}
+      : pending && !canAct && <Notice title={!adviser && !eligible ? 'Approved panel registration required' : 'This request is no longer awaiting your review'} tone="error" />}
     {app && <>
       <Members members={app.panel} decisions={decisions} />
-      {app.signed_form_ready && <Documents key={app.pdf_file} path={`application/${app.application_id}/${app.attempt}`} file={app.pdf_file} />}
-      <Section title="Approval timeline">
-        {app.approval_stage_label && <p className="font-semibold text-brandNavy">{app.approval_stage_label}</p>}
-        {[...records].reverse().map(rec => <div key={rec.record_id} className="border-l-2 border-brandGold pl-3">
-          <p className="font-semibold capitalize text-ink">{rec.action.replaceAll('_', ' ').replace(/^dh /, 'Department Head ')}</p>
-          <p>{[rec.actor_name || rec.actor, formatDateTime(rec.created_at), `Attempt ${rec.attempt}`, rec.has_signature && 'Signed'].filter(Boolean).join(' · ')}</p>
-          {rec.comments && <p className="whitespace-pre-wrap">{rec.comments}</p>}
-        </div>)}
-        {app.decision_reason && !records.some(rec => rec.comments === app.decision_reason) &&
-          !decisions.some(d => d.reason === app.decision_reason) && <p>Reason: {app.decision_reason}</p>}
-      </Section>
-      {canAct && <Section title="Your signature">
-        <p>{adviser ? 'Endorsing snapshots your saved profile signature for this attempt.' : REGISTERED_SIGNATURE_NOTICE}</p>
-        {!adviser && (signed ? <p className="font-semibold text-success">Signature attached</p>
-          : signatureReady ? <button className="rk-btn-secondary rk-btn-sm" disabled={attachment.isLoading}
-            onClick={() => attach({ applicationID: app.application_id })}>Attach my saved signature</button>
-          : <Link className="rk-link" href="/panel/settings">Add signature in Account settings</Link>)}
-        {attachment.error && <p className="text-danger" role="alert">{workflowErrorText(attachment.error)}</p>}
-      </Section>}
+      {!(adviser && canAct) && <DefenseScheduleSection app={app} editable={adviser} />}
     </>}
+    {pastReview && !loading ? <Section title="Remarks">
+      <p>{pastReview.decision.replaceAll('_', ' ')} · {formatDateTime(pastReview.decided_at)}</p>
+      {pastReview.reason && <p>{pastReview.reason}</p>}
+      {pastReview.comments && <p>{pastReview.comments}</p>}
+    </Section> : !pending && app?.decision_reason && !decisions.some(d => d.reason === app.decision_reason)
+      ? <Section title="Remarks">{app.decision_reason}</Section> : null}
   </ReviewDrawer>;
 }
 

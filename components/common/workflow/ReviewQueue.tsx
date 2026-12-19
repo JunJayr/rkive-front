@@ -4,9 +4,9 @@ import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { Archive, ArchiveRestore, ArrowDownUp, Building2, Ellipsis, Eye, FilePenLine, Search, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { ActionSpinner, EmptyState, Notice } from '@/components/common/Feedback';
-import { useGetReviewVisibilityQuery, useSetReviewVisibilityMutation, type PersonalReview } from '@/redux/features/authApiSlice';
+import { useGetReviewVisibilityQuery, useSetReviewVisibilityMutation } from '@/redux/features/authApiSlice';
 import Panel from './Panel';
-import { formatDateTime, workflowErrorText } from './errors';
+import { workflowErrorText } from './errors';
 import { filterReviews, tabs, type Outcome, type ReviewItem, type Tab } from './reviewFilters';
 
 const columns = 'xl:grid xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_6.5rem_8rem_10rem] xl:items-center xl:gap-3';
@@ -153,17 +153,6 @@ export default function ReviewQueue<T extends ReviewItem>({
       {selected && <Fragment key={selection}>{children(selected, () => setSelection(''))}</Fragment>}
     </Panel>
   );
-}
-
-export function DecisionHistory({ reviews }: { reviews?: PersonalReview[] }) {
-  if (!reviews?.length) return null;
-  return <div className="space-y-1 text-xs text-mutedSlate"><strong>Your decision history</strong>
-    {reviews.map((review, index) => <p key={index} className="whitespace-pre-wrap">
-      {formatDateTime(review.date)} · {review.decision === 'approved' ? 'Approved'
-        : review.decision === 'revision_required' ? 'Revision requested' : 'Declined'}
-      {review.reason && ` — ${review.reason}`}
-    </p>)}
-  </div>;
 }
 
 export function PersonalBadge({ outcome, positive = 'Approved', invitation }: { outcome: Outcome; positive?: string; invitation?: boolean }) {

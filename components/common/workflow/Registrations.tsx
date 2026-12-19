@@ -30,7 +30,9 @@ import {
 } from '@/redux/features/authApiSlice';
 import { FacultySelector } from './FacultySelector';
 import RegistrationInbox from './RegistrationInbox';
-import DecisionButtons from './DecisionButtons';
+import ReviewDrawer, { Section } from './ReviewDrawer';
+import { Submission } from './ReviewContent';
+import { decisionOutcome } from './reviewFilters';
 import { formatDateTime, workflowErrorText, workflowInputClass } from './errors';
 
 type NoticeState = { tone: 'success' | 'error'; text: string } | null;
@@ -505,27 +507,10 @@ export function PanelRegistrationCard() {
 /* -------------------------------------------------------------------------- */
 
 export function PanelRegistrationReviewQueue() {
-  const { data: registrations = [], isLoading, refetch } = useGetDepartmentPanelRegistrationsQuery();
+  const { data: registrations = [], isLoading } = useGetDepartmentPanelRegistrationsQuery();
   const [review, { isLoading: reviewing }] = useReviewPanelRegistrationMutation();
-  const [reasons, setReasons] = useState<Record<number, string>>({});
-  const [notice, setNotice] = useState<NoticeState>(null);
-
-  const decide = async (registrationId: number, decision: RegistrationDecision) => {
-    setNotice(null);
-    const reason = (reasons[registrationId] ?? '').trim();
-    if (decision !== 'approved' && !reason) {
-      setNotice({ tone: 'error', text: 'A reason is required when rejecting or requesting revision.' });
-      return;
-    }
-    try {
-      await review({ registration_id: registrationId, decision, reason }).unwrap();
-      setNotice({ tone: 'success', text: `Panel registration ${decision.replace('_', ' ')}.` });
-      await refetch();
-    } catch (error) {
-      setNotice({ tone: 'error', text: workflowErrorText(error) });
-    }
-  };
-
+  const [selected, setSelected] = useState<number>();
+  const row = registrations.find(r => r.registration_id === selected);
   return (
     <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Panel registration approvals">
       <div>
@@ -550,33 +535,24 @@ export function PanelRegistrationReviewQueue() {
                 </div>
                 <StatusBadge status={registration.status} />
               </div>
-              <div className="mt-2 text-xs text-mutedSlate">
-                {registration.has_signature
-                  ? <PanelSignatureImage registrationId={registration.registration_id} />
-                  : <span className="text-[#9c2b2b]">No e-signature on file</span>}
-                {!!registration.decision_reason && <span className="block text-[#9c2b2b]">Previous reason: {registration.decision_reason}</span>}
-              </div>
-              {registration.status === 'submitted' && (
-                <>
-                  <label htmlFor={`panel-reg-reason-${registration.registration_id}`} className={`${labelClass} mt-3`}>Reason (required to reject / request revision)</label>
-                  <textarea
-                    id={`panel-reg-reason-${registration.registration_id}`}
-                    value={reasons[registration.registration_id] ?? ''}
-                    onChange={(e) => setReasons((prev) => ({ ...prev, [registration.registration_id]: e.target.value }))}
-                    rows={2}
-                    placeholder="Explain the decision when returning this registration…"
-                    className={workflowInputClass}
-                  />
-                  <div className="mt-3">
-                    <DecisionButtons busy={reviewing} onDecide={(d) => void decide(registration.registration_id, d)} />
-                  </div>
-                </>
-              )}
+              <button type="button" className="rk-btn-secondary rk-btn-sm mt-2"
+                onClick={() => setSelected(registration.registration_id)}>View Details</button>
             </li>
           ))}
         </ul>
       )}
-      {notice ? <Notice tone={notice.tone} title="Panel registration" message={notice.text} /> : null}
+      {row && <ReviewDrawer category="Panel Registration" busy={reviewing} close={() => setSelected(undefined)}
+        item={{ id: String(row.registration_id), title: row.full_name, department: row.department, search: row.email,
+          kind: 'registration', status: row.status, outcome: row.status === 'submitted' ? 'Needs Review' : decisionOutcome(row.status) }}
+        decide={async (decision, reason) => {
+          await review({ registration_id: row.registration_id, decision, reason }).unwrap();
+        }}>
+        <Submission title={row.full_name} department={row.department} date={row.submitted_at}>
+          <p>{row.email}</p>
+          {row.has_signature ? <PanelSignatureImage registrationId={row.registration_id} /> : <p>No applicant e-signature on file</p>}
+        </Submission>
+        {row.decision_reason && row.status !== 'submitted' && <Section title="Remarks">{row.decision_reason}</Section>}
+      </ReviewDrawer>}
     </section>
   );
 }
@@ -625,32 +601,10 @@ export function PendingPanelSignatureImage({ pendingId }: { pendingId: number })
  * account creation, scoped to the Department Head's department. Approval
  * creates the panel login account and its PanelRegistration record. */
 export function PendingPanelRegistrationQueue() {
-  const { data: registrations = [], isLoading, refetch } = useGetPendingPanelQueueQuery();
+  const { data: registrations = [], isLoading } = useGetPendingPanelQueueQuery();
   const [review, { isLoading: reviewing }] = useReviewPendingPanelRegistrationMutation();
-  const [reasons, setReasons] = useState<Record<number, string>>({});
-  const [notice, setNotice] = useState<NoticeState>(null);
-
-  const decide = async (pendingId: number, decision: RegistrationDecision) => {
-    setNotice(null);
-    const reason = (reasons[pendingId] ?? '').trim();
-    if (decision !== 'approved' && !reason) {
-      setNotice({ tone: 'error', text: 'A reason is required when rejecting or requesting revision.' });
-      return;
-    }
-    try {
-      await review({ pending_id: pendingId, decision, reason }).unwrap();
-      setNotice({
-        tone: 'success',
-        text: decision === 'approved'
-          ? 'Panel registration approved — the panel account has been created and the applicant can now sign in.'
-          : `Panel registration ${decision.replace('_', ' ')}. No account was created.`,
-      });
-      await refetch();
-    } catch (error) {
-      setNotice({ tone: 'error', text: workflowErrorText(error) });
-    }
-  };
-
+  const [selected, setSelected] = useState<number>();
+  const row = registrations.find(r => r.pending_id === selected);
   return (
     <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Pending panel registration applications">
       <div>
@@ -675,33 +629,24 @@ export function PendingPanelRegistrationQueue() {
                 </div>
                 <StatusBadge status={registration.status} />
               </div>
-              <div className="mt-2 text-xs text-mutedSlate">
-                {registration.has_signature
-                  ? <PendingPanelSignatureImage pendingId={registration.pending_id} />
-                  : <span className="text-[#9c2b2b]">No e-signature on file</span>}
-                {!!registration.decision_reason && <span className="block">Previous reason: {registration.decision_reason}</span>}
-              </div>
-              {registration.status === 'submitted' && (
-                <>
-                  <label htmlFor={`pending-panel-reason-${registration.pending_id}`} className={`${labelClass} mt-3`}>Reason (required to reject / request revision)</label>
-                  <textarea
-                    id={`pending-panel-reason-${registration.pending_id}`}
-                    value={reasons[registration.pending_id] ?? ''}
-                    onChange={(e) => setReasons((prev) => ({ ...prev, [registration.pending_id]: e.target.value }))}
-                    rows={2}
-                    placeholder="Explain the decision when returning this registration…"
-                    className={workflowInputClass}
-                  />
-                  <div className="mt-3">
-                    <DecisionButtons busy={reviewing} onDecide={(d) => void decide(registration.pending_id, d)} />
-                  </div>
-                </>
-              )}
+              <button type="button" className="rk-btn-secondary rk-btn-sm mt-2"
+                onClick={() => setSelected(registration.pending_id)}>View Details</button>
             </li>
           ))}
         </ul>
       )}
-      {notice ? <Notice tone={notice.tone} title="Panel registration" message={notice.text} /> : null}
+      {row && <ReviewDrawer category="Panel Registration" busy={reviewing} close={() => setSelected(undefined)}
+        item={{ id: String(row.pending_id), title: row.full_name, department: row.department, search: row.email,
+          kind: 'registration', status: row.status, outcome: row.status === 'submitted' ? 'Needs Review' : decisionOutcome(row.status) }}
+        decide={async (decision, reason) => {
+          await review({ pending_id: row.pending_id, decision, reason }).unwrap();
+        }}>
+        <Submission title={row.full_name} department={row.department} date={row.submitted_at}>
+          <p>{row.email}</p>
+          {row.has_signature ? <PendingPanelSignatureImage pendingId={row.pending_id} /> : <p>No applicant e-signature on file</p>}
+        </Submission>
+        {row.decision_reason && row.status !== 'submitted' && <Section title="Remarks">{row.decision_reason}</Section>}
+      </ReviewDrawer>}
     </section>
   );
 }

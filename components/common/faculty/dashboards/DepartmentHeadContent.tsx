@@ -13,8 +13,7 @@ import {
   useUnlockPanelCorrectionMutation,
 } from '@/redux/features/authApiSlice';
 import { StatusBadge } from '@/components/common/Feedback';
-import ApprovalProgress from '@/components/common/workflow/ApprovalProgress';
-import { DhRecommendCard } from '@/components/common/workflow/ApprovalActions';
+import { FacultyDefenseReview } from '@/components/common/workflow/ApprovalActions';
 import { Documents } from '@/components/common/workflow/ReviewContent';
 import { DepartmentHeadNominationReviews } from '@/components/common/workflow/NominationReviews';
 import {
@@ -195,7 +194,7 @@ export function DepartmentHeadContent({ page = '', initialId = null }: { page?: 
                     <div className="min-w-0">
                       <h3 className="font-sans text-base font-bold text-ink">{selected.research_title || 'Untitled research'}</h3>
                       <p className="mt-1 text-xs text-mutedSlate">
-                        {selected.stage_label} · Attempt {selected.attempt} · {selected.department || '—'} · Lead: {selected.lead_researcher || '—'}
+                        {selected.stage_label} · {selected.department || '—'} · Lead: {selected.lead_researcher || '—'}
                       </p>
                     </div>
                     <StatusBadge status={selected.status} />
@@ -210,9 +209,7 @@ export function DepartmentHeadContent({ page = '', initialId = null }: { page?: 
                   )}
                 </div>
 
-                <ApprovalProgress application={selected} />
-
-                <DhRecommendCard application={selected} />
+                <FacultyDefenseReview key={`${selected.application_id}:${selected.attempt}`} application={selected} role="department_head" />
 
                 {awaitingNomination ? <p className="text-sm text-mutedSlate">
                   Manage the roster on the Nominations page. Changes restart required approvals.

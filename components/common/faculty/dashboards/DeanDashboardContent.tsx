@@ -5,8 +5,7 @@ import { toast } from 'react-toastify';
 import { Download, FileCheck2, Inbox, Layers, RotateCcw, Search } from 'lucide-react';
 
 import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
-import ApprovalProgress from '@/components/common/workflow/ApprovalProgress';
-import { DeanFinalApproveCard } from '@/components/common/workflow/ApprovalActions';
+import { FacultyDefenseReview } from '@/components/common/workflow/ApprovalActions';
 import ScheduleCalendar from '@/components/common/workflow/ScheduleCalendar';
 import { ScheduleActions } from '@/components/common/workflow/DefenseScheduleFields';
 import { Documents } from '@/components/common/workflow/ReviewContent';
@@ -118,7 +117,7 @@ export function DeanDashboardContent({ page = '', initialId = null }: { page?: s
       <DashboardHeader
         eyebrow="RKIVE / Dean"
         title="Dean Final Approval"
-        subtitle="Review applications recommended by Department Heads, inspect the complete approval history and panel signatures, then give final approval or return the application with a required reason. A defense is not finally approved until you act here."
+        subtitle="Review recommended applications and record your final decision."
       />
 
       <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Dean queue at a glance">
@@ -209,7 +208,7 @@ export function DeanDashboardContent({ page = '', initialId = null }: { page?: s
                       <div className="min-w-0">
                         <h2 className="font-sans text-lg font-bold text-ink">{selected.research_title || 'Untitled research'}</h2>
                         <p className="mt-1 text-xs text-mutedSlate">
-                          {selected.stage_label} · Attempt {selected.attempt} · {selected.department || 'No department'} · Lead: {selected.lead_researcher || '—'}
+                          {selected.stage_label} · {selected.department || 'No department'} · Lead: {selected.lead_researcher || '—'}
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -228,12 +227,12 @@ export function DeanDashboardContent({ page = '', initialId = null }: { page?: s
                       </p>
                     )}
 
-                    <ApprovalProgress application={selected} />
+                    <FacultyDefenseReview key={`${selected.application_id}:${selected.attempt}`} application={selected} role="dean" />
 
                     <div className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
                       <h4 className="font-sans text-sm font-bold text-ink">Application summary</h4>
                       <dl className="mt-3 grid gap-x-6 gap-y-3 text-xs sm:grid-cols-2">
-                        <div><dt className="font-bold text-mutedSlate">Defense stage</dt><dd className="mt-0.5 text-sm text-ink">{selected.stage_label} · Attempt {selected.attempt}</dd></div>
+                        <div><dt className="font-bold text-mutedSlate">Defense stage</dt><dd className="mt-0.5 text-sm text-ink">{selected.stage_label}</dd></div>
                         <div><dt className="font-bold text-mutedSlate">Department</dt><dd className="mt-0.5 text-sm text-ink">{selected.department || '—'}</dd></div>
                         <div><dt className="font-bold text-mutedSlate">Lead researcher</dt><dd className="mt-0.5 text-sm text-ink">{selected.lead_researcher || '—'}</dd></div>
                         <div><dt className="font-bold text-mutedSlate">Proponents</dt><dd className="mt-0.5 text-sm text-ink">{selected.proponents?.length ? selected.proponents.map((p) => (typeof p === 'string' ? p : p.name)).filter(Boolean).join('; ') : '—'}</dd></div>
@@ -259,18 +258,6 @@ export function DeanDashboardContent({ page = '', initialId = null }: { page?: s
                   </div>
                 </Panel>
 
-                <DeanFinalApproveCard
-                  application={selected}
-                  onDecided={() => void refetch()}
-                />
-
-                {selected.status === 'approved' && selected.dean_approved_at && (
-                  <Notice
-                    tone="success"
-                    title="Finally approved"
-                    message={`Dean final approval recorded on ${new Date(selected.dean_approved_at).toLocaleString()}${selected.dean_approved_by ? ` by ${selected.dean_approved_by}` : ''}${selected.has_final_signature ? ' · Dean signature attached to this defense.' : '.'}`}
-                  />
-                )}
               </>
             ) : (
               <EmptyState title="No application selected" description="Applications recommended by Department Heads will appear here for your final decision." />

@@ -4,25 +4,33 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { StatusBadge } from '@/components/common/Feedback';
-import type { RegistrationDecision } from '@/redux/features/authApiSlice';
+import Link from 'next/link';
+import { useGetProfileQuery, useGetPanelRegistrationQuery, type RegistrationDecision } from '@/redux/features/authApiSlice';
 import { workflowErrorText } from './errors';
 import type { ReviewItem } from './reviewFilters';
 import styles from './ReviewDrawer.module.css';
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="rounded-xl border border-brandBorder bg-white shadow-sm">
-    <h3 className="border-b border-brandBorder px-4 py-3 font-sans text-sm font-bold text-brandNavy sm:px-5">{title}</h3>
-    <div className="space-y-3 p-4 text-[13px] leading-5 text-slate-600 sm:px-5">{children}</div>
+    <h3 className="border-b border-brandBorder px-4 py-2.5 font-sans text-sm font-bold text-brandNavy sm:px-5">{title}</h3>
+    <div className="space-y-2 px-4 py-3 text-[13px] leading-5 text-slate-600 sm:px-5">{children}</div>
   </section>;
 }
 
-type Action = (decision: RegistrationDecision, reason: string, comments: string) => Promise<unknown>;
+type Action = (decision: RegistrationDecision, remarks: string, consent: boolean) => Promise<unknown>;
 export type DrawerProps = { item: ReviewItem; category: string; close: () => void };
 
-export default function ReviewDrawer({ item, category, close, children, decide, busy, blockApproval, confirmApproval, beforeActions }: DrawerProps & {
+type Props = DrawerProps & {
+  signing?: 'profile' | 'panel';
   beforeActions?: ReactNode;
   children: ReactNode; decide?: Action; busy?: boolean; blockApproval?: string; confirmApproval?: string;
-}) {
+};
+
+export default function ReviewDrawer(props: Props) {
+  return <DecisionDrawer key={`${props.item.id}:${props.item.outcome}:${!!props.decide}`} {...props} />;
+}
+
+function DecisionDrawer({ item, category, close, children, decide, busy, blockApproval, confirmApproval, beforeActions, signing }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const title = useId();
@@ -30,12 +38,24 @@ export default function ReviewDrawer({ item, category, close, children, decide, 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [reason, setReason] = useState('');
-  const [comments, setComments] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [missingSignature, setMissingSignature] = useState(false);
   const [confirm, setConfirm] = useState<RegistrationDecision | null>(null);
   const actionable = item.outcome === 'Needs Review' && !!decide;
   const invite = item.kind === 'invitation';
   const endorsement = item.kind === 'adviser';
-  const primary = invite ? 'Accept' : endorsement ? 'Endorse' : 'Approve';
+  const recommend = item.kind === 'department_head';
+  const returnOnly = endorsement || recommend || item.kind === 'dean';
+  const primary = invite ? 'Accept' : endorsement ? 'Endorse' : recommend ? 'Recommend' : 'Approve';
+  const needsSignature = actionable && !!signing;
+  const profile = useGetProfileQuery(undefined, { skip: !needsSignature, refetchOnMountOrArgChange: true });
+  const registration = useGetPanelRegistrationQuery(undefined, {
+    skip: !needsSignature || signing !== 'panel' || !profile.currentData || profile.currentData.has_signature,
+  });
+  const checking = profile.isFetching || registration.isFetching;
+  const available = !missingSignature && !profile.isError && !registration.isError &&
+    (profile.currentData?.has_signature || registration.currentData?.has_signature);
+  const blocked = !!blockApproval || (needsSignature && (checking || !available || !consent));
   const personal = item.outcome === 'Approved' ? (invite ? 'Accepted' : endorsement ? 'Endorsed' : 'Approved')
     : item.outcome === 'Declined' ? 'Declined' : item.outcome === 'Needs Review' ? 'Pending' : '';
   const disabled = busy || saving || closing;
@@ -62,7 +82,7 @@ export default function ReviewDrawer({ item, category, close, children, decide, 
     else setClosing(true);
   };
   const submit = async (decision: RegistrationDecision) => {
-    if (!decide || disabled || !actionable) return;
+    if (!decide || disabled || !actionable || (decision === 'approved' && blocked)) return;
     setError('');
     if (decision !== 'approved' && !reason.trim()) {
       setError('Enter a reason before declining or requesting a revision.');
@@ -75,12 +95,14 @@ export default function ReviewDrawer({ item, category, close, children, decide, 
     }
     setSaving(true);
     try {
-      await decide(decision, reason.trim(), comments.trim());
-      toast.success(decision === 'approved' ? (invite ? 'Invitation accepted.' : endorsement ? 'Application endorsed.' : 'Submission approved.')
+      await decide(decision, reason.trim(), decision === 'approved' && needsSignature && consent);
+      toast.success(decision === 'approved' ? (invite ? 'Invitation accepted.' : endorsement ? 'Application endorsed.' : recommend ? 'Application recommended.' : 'Submission approved.')
         : decision === 'revision_required' ? 'Revision requested.' : 'Decline recorded.');
       close();
     } catch (err) {
-      setError(workflowErrorText(err));
+      if ((err as { data?: { code?: string } })?.data?.code === 'signature_required') setMissingSignature(true);
+      else setError(workflowErrorText(err));
+      setConsent(false);
       setConfirm(null);
       setSaving(false);
     }
@@ -102,35 +124,38 @@ export default function ReviewDrawer({ item, category, close, children, decide, 
         </div>
         <button type="button" disabled={saving} aria-label="Close review" onClick={dismiss} className="rounded-lg p-2 text-brandNavy hover:bg-brandSurface"><X size={20} /></button>
       </header>
-      <div tabIndex={0} aria-label="Submission details" role="region" className="rk-scroll min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 focus-visible:outline-brandGold sm:p-6">
+      <div tabIndex={0} aria-label="Submission details" role="region" className="rk-scroll min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 focus-visible:outline-brandGold sm:p-5">
         {children}
-        {actionable && <Section title={invite ? 'Invitation response' : 'Your review'}>
-          {!beforeActions && blockApproval && <p className="text-amber-900">{blockApproval}</p>}
-          <label className="block">
-            <span className="rk-label">{invite ? 'Reason for declining' : endorsement ? 'Remarks (required to return)'
-              : item.kind === 'nomination' ? 'Remarks (required for decline or revision)' : 'Reason for decline or revision'}</span>
-            <textarea ref={field} className="rk-textarea" value={reason} disabled={!!confirm || disabled} rows={3}
-              maxLength={invite ? 1000 : undefined} onChange={e => { setReason(e.target.value); setError(''); }} />
-          </label>
-          {item.kind === 'panel' && <label className="block"><span className="rk-label">Additional comments (optional)</span>
-            <textarea className="rk-textarea" rows={2} disabled={!!confirm || disabled} value={comments} onChange={e => setComments(e.target.value)} /></label>}
-        </Section>}
         {beforeActions && <fieldset disabled={disabled || !!confirm}>{beforeActions}</fieldset>}
+        {actionable && <Section title="Remarks">
+          {!beforeActions && blockApproval && <p className="text-amber-900">{blockApproval}</p>}
+          <textarea ref={field} aria-label="Remarks" className="rk-textarea" value={reason} disabled={!!confirm || disabled} rows={2}
+            placeholder={invite ? 'Required to decline' : returnOnly ? 'Required to return for revision' : 'Required to decline or request revision'}
+            maxLength={invite ? 1000 : undefined} onChange={e => { setReason(e.target.value); setError(''); }} />
+        </Section>}
       </div>
-      <footer className="max-h-[45dvh] shrink-0 space-y-3 overflow-y-auto border-t border-brandBorder bg-white px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
+      <footer className="sticky bottom-0 max-h-[45dvh] shrink-0 space-y-3 overflow-y-auto border-t border-brandBorder bg-white px-4 py-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-5">
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         {confirm && <p role="alert" className="text-sm text-ink">{confirm === 'approved' ? confirmApproval : 'Declining removes you from this panel and requests a replacement. Confirm your decision?'}</p>}
+        {needsSignature && confirm !== 'rejected' && (checking ? <p role="status" className="text-xs">Checking e-signature…</p>
+          : profile.isError || registration.isError ? <button className="rk-link" onClick={() => void (profile.isError ? profile : registration).refetch()}>Unable to check e-signature. Retry</button>
+          : !available ? <p className="text-sm">Please set up your e-signature in <Link className="rk-link" href="/profile">Profile</Link></p>
+          : <label className="flex items-start gap-2 text-[13px] leading-5 text-brandNavy">
+            <input type="checkbox" className="mt-0.5 rounded border-brandBorder text-brandNavy focus:ring-brandGold"
+              checked={consent} disabled={disabled || !!confirm} onChange={e => setConsent(e.target.checked)} />
+            I authorize the use of my saved e-signature on this document.
+          </label>)}
         <div className="flex flex-wrap items-center justify-end gap-2">
           {!actionable ? <button className="rk-btn-secondary" onClick={dismiss}>Close</button>
             : confirm ? <>
               <button className="rk-btn-secondary" disabled={disabled} onClick={() => setConfirm(null)}>Cancel</button>
-              <button className={confirm === 'approved' ? 'rk-btn-primary' : 'rk-btn-danger'} disabled={disabled} onClick={() => submit(confirm)}>
-                {confirm === 'approved' ? `Confirm ${endorsement ? 'endorsement' : 'approval'}` : 'Confirm decline'}
+              <button className={confirm === 'approved' ? 'rk-btn-primary' : 'rk-btn-danger'} disabled={disabled || (confirm === 'approved' && blocked)} onClick={() => submit(confirm)}>
+                {confirm === 'approved' ? `Confirm ${endorsement ? 'endorsement' : recommend ? 'recommendation' : 'approval'}` : 'Confirm decline'}
               </button>
             </> : <>
-              {!endorsement && <button className="rk-btn-danger-outline rk-btn-sm min-h-10" disabled={disabled} onClick={() => submit('rejected')}>Decline</button>}
-              {!invite && <button className="rk-btn-secondary rk-btn-sm min-h-10" disabled={disabled} onClick={() => submit('revision_required')}>{endorsement ? 'Return for revision' : 'Request revision'}</button>}
-              <button className="rk-btn-primary rk-btn-sm min-h-10" disabled={disabled || !!blockApproval} onClick={() => submit('approved')}><Check size={15} />{primary}</button>
+              {!returnOnly && <button className="rk-btn-danger-outline rk-btn-sm min-h-10" disabled={disabled} onClick={() => submit('rejected')}>Decline</button>}
+              {!invite && <button className="rk-btn-secondary rk-btn-sm min-h-10" disabled={disabled} onClick={() => submit('revision_required')}>{returnOnly ? 'Return for revision' : 'Request revision'}</button>}
+              <button className="rk-btn-primary rk-btn-sm min-h-10" disabled={disabled || blocked} onClick={() => submit('approved')}><Check size={15} />{primary}</button>
             </>}
         </div>
       </footer>

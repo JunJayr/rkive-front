@@ -5,18 +5,19 @@ import { Download, Eye, FileText } from 'lucide-react';
 import { StatusBadge } from '@/components/common/Feedback';
 import {
   useLazyGetReviewDocumentQuery, useLazyGetSignedFormQuery,
-  type ApprovalRecord, type PanelAssignment, type PanelNomination, type Proponent,
+  type ApprovalRecord, type PanelAssignment, type PanelNomination, type Proponent, type WorkflowApplication,
 } from '@/redux/features/authApiSlice';
 import { Section } from './ReviewDrawer';
+import { ScheduleActions } from './DefenseScheduleFields';
 import { formatDateTime, workflowErrorText } from './errors';
 
-export function Submission({ title, department, adviser, date, attempt, children }: {
-  title: string; department: string; adviser?: string; date?: string | null; attempt?: number; children?: ReactNode;
+export function Submission({ title, department, adviser, date, children }: {
+  title: string; department: string; adviser?: string; date?: string | null; children?: ReactNode;
 }) {
-  return <Section title="Submission information">
+  return <Section title="Submission Information">
     <p className="text-base font-bold leading-6 text-ink">{title}</p>
     <dl className="grid gap-3 sm:grid-cols-2">
-      {[['Department', department], ['Assigned adviser', adviser], ['Submitted', date && formatDateTime(date)], ['Attempt', attempt]]
+      {[['Department', department], ['Assigned adviser', adviser], ['Submitted', date && formatDateTime(date)]]
         .map(([label, value]) => value ? <div key={label}><dt className="text-xs text-mutedSlate">{label}</dt>
           <dd className="mt-0.5 font-semibold text-ink">{value}</dd></div> : null)}
     </dl>
@@ -30,7 +31,7 @@ export function Team({ leader, email, people = [] }: {
   const lead = people.find(p => p.is_lead) ?? people.find(p => p.name === leader) ?? people.find(p => email && p.email === email);
   const members = people.filter(p => p !== lead);
   if (!leader && !people.length) return null;
-  return <Section title="Research team">
+  return <Section title="Research Team">
     <ul className="divide-y divide-brandBorder">
       {[{ ...lead, name: lead?.name || leader, email: lead?.email || email }, ...members].map((person, index) => person.name && (
         <li key={index} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
@@ -47,15 +48,15 @@ export function Members({ members, decisions, children }: {
   members?: PanelNomination['panel_invitations'] | PanelAssignment[]; decisions?: ApprovalRecord[]; children?: ReactNode;
 }) {
   const panel = members?.filter(member => member.position !== 'adviser');
-  if (!panel?.length) return null;
-  return <Section title={decisions ? 'Panel members & decisions' : 'Panel invitations'}>
-    <ul className="divide-y divide-brandBorder">{panel.map(member => {
+  if (!panel?.length && !(Array.isArray(children) ? children.length : children)) return null;
+  return <Section title="Panel Members & Decisions">
+    <ul className="divide-y divide-brandBorder">{panel?.map(member => {
       const decision = decisions?.find(d => d.faculty_id === member.faculty_id);
       const reason = decision?.reason || member.response_reason;
       return <li key={member.assignment_id} className="py-3 first:pt-0 last:pb-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><p className="font-semibold text-ink">{member.name}</p>
-            <span className="text-xs">Panel</span></div>
+            <span className="text-xs">{member.position === 'panel_chair' ? 'Chair' : 'Member'}</span></div>
           {decisions && member.response === 'accepted'
             ? <StatusBadge status={decision?.status || 'pending'} label={!decision ? 'Awaiting review' : undefined} />
             : <StatusBadge status={member.response} />}
@@ -67,6 +68,18 @@ export function Members({ members, decisions, children }: {
       </li>;
     })}</ul>
     {children}
+  </Section>;
+}
+
+export function DefenseScheduleSection({ app, editable = false }: { app: WorkflowApplication; editable?: boolean }) {
+  const s = app.schedule;
+  if (!s && !app.datetime_defense) return null;
+  return <Section title="Defense Schedule">
+    {s ? <>
+      <StatusBadge status={s.status} label={s.scheduling_status_label} />
+      <p>{s.date} · {s.start_time}–{s.end_time} · {s.venue_or_link}</p>
+      {editable && (s.can_reschedule || s.can_authorize) && <ScheduleActions key={s.schedule_id} schedule={s} />}
+    </> : <p>{app.datetime_defense} {app.place_defense}</p>}
   </Section>;
 }
 

@@ -2,11 +2,10 @@
 
 import { UserCheck } from 'lucide-react';
 import type { PendingRegistrationRecord, RegistrationDecision, StudentRegistration } from '@/redux/features/authApiSlice';
-import ReviewQueue, { DecisionHistory } from './ReviewQueue';
+import ReviewQueue from './ReviewQueue';
 import ReviewDrawer, { Section } from './ReviewDrawer';
 import { Submission, Team } from './ReviewContent';
 import { decisionOutcome } from './reviewFilters';
-import { formatDateTime } from './errors';
 
 type Registration = StudentRegistration | PendingRegistrationRecord;
 type Props = {
@@ -36,19 +35,15 @@ export default function RegistrationInbox({ registrations, loading, failed, retr
     {(item, close) => {
       const { row } = item;
       const application = 'pending_id' in row;
-      const reviewed = application ? row.reviewed_at : row.approved_at;
+      const remarks = row.reason || row.my_reviews?.[0]?.reason;
       return <ReviewDrawer item={item} category="Student Registration" close={close} busy={busy}
         decide={(decision, reason) => decide(row, decision, reason)}>
         <Submission title={application ? 'New student account' : 'Existing student account'} department={row.department}
-          adviser={row.adviser_name} date={row.submitted_at} attempt={row.attempts}>
+          adviser={row.adviser_name} date={row.submitted_at}>
           {application && item.outcome === 'Needs Review' && <p>Approval creates the student’s login account.</p>}
         </Submission>
         <Team leader={item.title} email={row.email} people={row.proponents} />
-        {(row.my_reviews?.length || reviewed || row.reason) ? <Section title="Approval timeline">
-          <DecisionHistory reviews={row.my_reviews} />
-          {!row.my_reviews?.length && reviewed && <p>Reviewed {formatDateTime(reviewed)}</p>}
-          {row.reason && row.reason !== row.my_reviews?.[0]?.reason && <p>Reason: {row.reason}</p>}
-        </Section> : null}
+        {remarks && item.outcome !== 'Needs Review' && <Section title="Remarks">{remarks}</Section>}
       </ReviewDrawer>;
     }}
   </ReviewQueue>;

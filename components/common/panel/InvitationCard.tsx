@@ -2,7 +2,7 @@
 
 import { useGetApplicationQuery, useRespondAssignmentMutation, type PanelInvitation } from '@/redux/features/authApiSlice';
 import ReviewDrawer, { Section } from '../workflow/ReviewDrawer';
-import { Documents, Members, Submission, Team } from '../workflow/ReviewContent';
+import { DefenseScheduleSection, Documents, Members, Submission, Team } from '../workflow/ReviewContent';
 import { invitationItem } from '../workflow/reviewFilters';
 import { formatDateTime } from '../workflow/errors';
 
@@ -19,17 +19,18 @@ export function InvitationDrawer({ invitation, close }: { invitation: PanelInvit
   return <ReviewDrawer item={item} category={invitation.nomination_id ? 'Panel Nomination' : app.stage_label || `${app.stage} defense`}
     close={close} blockApproval={invitation.can_accept ? undefined :
       invitation.panel_eligibility?.message || 'An approved panel registration is required to accept.'}
-    decide={async (decision, reason) => {
+    signing="panel" decide={async (decision, reason, signature_consent) => {
       const accept = decision === 'approved';
-      await respond({ assignmentID: invitation.assignment_id, decision: accept ? 'accept' : 'decline', reason: accept ? '' : reason }).unwrap();
+      await respond({ assignmentID: invitation.assignment_id, decision: accept ? 'accept' : 'decline', reason: accept ? '' : reason, signature_consent }).unwrap();
     }}>
-    <Submission title={item.title} department={app.department} adviser={app.adviser_name} date={app.submitted_at} attempt={app.attempt}>
+    <Submission title={item.title} department={app.department} adviser={app.adviser_name} date={app.submitted_at}>
       <p>Invited as <strong>Panel</strong>{item.date && ` on ${formatDateTime(item.date)}`}</p>
+      {detail?.signed_form_ready && <Documents inline key={detail.pdf_file} path={`application/${detail.application_id}/${detail.attempt}`} file={detail.pdf_file} />}
     </Submission>
     <Team leader={app.lead_researcher} email={app.student_email} people={app.proponents} />
     {detail && <>
       <Members members={detail.panel} decisions={invitation.nomination_id ? undefined : detail.approvals?.filter(d => d.attempt === app.attempt)} />
-      {detail.signed_form_ready && <Documents key={detail.pdf_file} path={`application/${detail.application_id}/${detail.attempt}`} file={detail.pdf_file} />}
+      {!invitation.nomination_id && <DefenseScheduleSection app={detail} />}
     </>}
     {!invitation.can_respond && (invitation.responded_at || invitation.response_reason) && <Section title="Your response">
       {invitation.responded_at && <p>Responded {formatDateTime(invitation.responded_at)}</p>}
