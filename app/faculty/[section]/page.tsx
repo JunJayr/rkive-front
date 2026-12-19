@@ -8,6 +8,7 @@ import PanelBreadcrumbs from '@/components/common/panel/PanelBreadcrumbs';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 import RequireAuth from '@/components/utils/RequireAuth';
+import { useAppSelector } from '@/redux/hooks';
 
 const pages: Record<string, string> = {
   'student-registrations': 'Student Registrations',
@@ -24,12 +25,14 @@ const pages: Record<string, string> = {
 export default function FacultySection() {
   const { section } = useParams<{ section: string }>();
   const initialId = Number(useSearchParams().get('id')) || null;
+  const panel = useAppSelector(state => state.auth.roles.includes('panel'));
+  const home = panel ? '/panel/dashboard' : '/faculty';
   if (!Object.hasOwn(pages, section)) notFound();
   const dean = ['awaiting-dean', 'all-applications', 'dean-schedules'].includes(section);
   return (
     <RequireAuth allow={[dean ? 'dean' : 'department_head']}>
-      <DashboardShell sidebar={<FacultySidebar />} notificationsHref="/faculty/notifications" dashboardHref="/faculty" maxWidth="max-w-6xl">
-        <PanelBreadcrumbs items={[{ label: 'Faculty Overview', href: '/faculty' }, { label: pages[section] }]} />
+      <DashboardShell sidebar={<FacultySidebar />} notificationsHref={panel ? '/panel/notifications' : '/faculty/notifications'} dashboardHref={home} maxWidth="max-w-6xl">
+        <PanelBreadcrumbs items={[{ label: 'Dashboard', href: home }, { label: pages[section] }]} />
         <DashboardHeader eyebrow={dean ? 'Dean' : 'Department Head'} title={pages[section]} />
         {dean ? <DeanDashboardContent key={initialId} page={section} initialId={initialId} />
           : <DepartmentHeadContent key={initialId} page={section} initialId={initialId} />}

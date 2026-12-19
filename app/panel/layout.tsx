@@ -1,5 +1,7 @@
 import { RequireAuth } from '@/components/utils';
 
+export const metadata = { title: 'Panel Workspace | RKIVE' };
+
 interface Props {
   children: React.ReactNode;
 }

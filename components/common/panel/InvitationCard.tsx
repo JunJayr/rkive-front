@@ -1,19 +1,12 @@
 'use client';
 
-import { useState } from 'react';
-import { FilePenLine } from 'lucide-react';
 import { useGetApplicationQuery, useRespondAssignmentMutation, type PanelInvitation } from '@/redux/features/authApiSlice';
 import ReviewDrawer, { Section } from '../workflow/ReviewDrawer';
 import { Documents, Members, Submission, Team } from '../workflow/ReviewContent';
 import { invitationItem } from '../workflow/reviewFilters';
 import { formatDateTime } from '../workflow/errors';
 
-type Props = {
-  invitation: PanelInvitation; busy?: boolean; canAccept?: boolean;
-  onRespond?: (invitation: PanelInvitation, accept: boolean, reason: string) => Promise<boolean>;
-};
-
-export function InvitationDrawer({ invitation, busy, canAccept, onRespond, close }: Props & { close: () => void }) {
+export function InvitationDrawer({ invitation, close }: { invitation: PanelInvitation; close: () => void }) {
   const [respond] = useRespondAssignmentMutation();
   const item = invitationItem(invitation);
   const app = invitation.application;
@@ -24,15 +17,11 @@ export function InvitationDrawer({ invitation, busy, canAccept, onRespond, close
   const detail = invitation.is_active && !invitation.previous_attempt && currentData?.attempt === app.attempt
     ? currentData : undefined;
   return <ReviewDrawer item={item} category={invitation.nomination_id ? 'Panel Nomination' : app.stage_label || `${app.stage} defense`}
-    close={close} busy={busy} blockApproval={(canAccept ?? invitation.can_accept) ? undefined :
+    close={close} blockApproval={invitation.can_accept ? undefined :
       invitation.panel_eligibility?.message || 'An approved panel registration is required to accept.'}
     decide={async (decision, reason) => {
       const accept = decision === 'approved';
-      if (onRespond) {
-        if (!await onRespond(invitation, accept, reason)) throw new Error('Invitation response failed.');
-      } else {
-        await respond({ assignmentID: invitation.assignment_id, decision: accept ? 'accept' : 'decline', reason: accept ? '' : reason }).unwrap();
-      }
+      await respond({ assignmentID: invitation.assignment_id, decision: accept ? 'accept' : 'decline', reason: accept ? '' : reason }).unwrap();
     }}>
     <Submission title={item.title} department={app.department} adviser={app.adviser_name} date={app.submitted_at} attempt={app.attempt}>
       <p>Invited as <strong>Panel</strong>{item.date && ` on ${formatDateTime(item.date)}`}</p>
@@ -47,15 +36,4 @@ export function InvitationDrawer({ invitation, busy, canAccept, onRespond, close
       {invitation.response_reason && <p className="whitespace-pre-wrap">Reason: {invitation.response_reason}</p>}
     </Section>}
   </ReviewDrawer>;
-}
-
-export default function InvitationCard(props: Props) {
-  const [open, setOpen] = useState(false);
-  const { application } = props.invitation;
-  return <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-brandSurface">
-    <div><h3 className="text-sm font-bold text-brandNavy">{application.research_title}</h3>
-      <p className="text-xs text-mutedSlate">{application.stage_label} · Panel · {application.department}</p></div>
-    <button className="rk-btn-primary rk-btn-sm" onClick={() => setOpen(true)}><FilePenLine size={15} /> Review</button>
-    {open && <InvitationDrawer {...props} close={() => setOpen(false)} />}
-  </li>;
 }

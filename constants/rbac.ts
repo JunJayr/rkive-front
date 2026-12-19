@@ -109,6 +109,7 @@ export function permissionsForRoles(roles: Role[]): string[] {
 export function homeRouteForRoles(roles: Role[]): string {
   if (roles.includes('admin')) return '/admin';
   if (roles.includes('student')) return '/user';
+  if (roles.includes('panel')) return '/panel/dashboard';
   if (roles.some((role) => isFacultyRole(role))) return '/faculty';
   return '/no-access';
 }

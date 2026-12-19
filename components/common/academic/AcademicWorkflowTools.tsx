@@ -4,17 +4,14 @@ import { useState, type ReactNode } from 'react';
 import {
   FiClipboard,
   FiList,
-  FiSave,
 } from 'react-icons/fi';
 
 import { ActionSpinner, Notice, StatusBadge } from '@/components/common/Feedback';
 import {
-  useGetPanelScoresQuery,
   useGetRevisionItemsQuery,
   useGetRubricsQuery,
   useActOnRevisionItemMutation,
   useCreateRubricMutation,
-  useSavePanelScoresMutation,
 } from '@/redux/features/authApiSlice';
 
 type NoticeState = { tone: 'success' | 'error'; text: string } | null;
@@ -42,93 +39,6 @@ function ToolCard({ title, icon, children, inline }: { title: string; icon: Reac
 /* -------------------------------------------------------------------------- */
 /* Panel / Adviser tools                                                       */
 /* -------------------------------------------------------------------------- */
-
-export function RubricScoringCard({ applicationID }: { applicationID: number }) {
-  const { data: allRubrics = [], isLoading: loadingRubrics } = useGetRubricsQuery();
-  const [saveScores, { isLoading: saving }] = useSavePanelScoresMutation();
-  const [rubricId, setRubricId] = useState<number | null>(null);
-  const [values, setValues] = useState<Record<number, string>>({});
-  const [notice, setNotice] = useState<NoticeState>(null);
-
-  const rubrics = allRubrics.filter((item) => item.is_active);
-  const rubric = rubrics.find((item) => item.rubric_id === rubricId) || rubrics[0] || null;
-
-  const save = async () => {
-    if (!rubric) return;
-    setNotice(null);
-    try {
-      const payload = rubric.criteria
-        .filter((criterion) => (values[criterion.criterion_id] ?? '').trim() !== '')
-        .map((criterion) => ({
-          criterion_id: criterion.criterion_id,
-          score: values[criterion.criterion_id],
-        }));
-      if (!payload.length) {
-        setNotice({ tone: 'error', text: 'Enter at least one criterion score.' });
-        return;
-      }
-      await saveScores({ applicationID, rubric_id: rubric.rubric_id, scores: payload }).unwrap();
-      setNotice({ tone: 'success', text: 'Scores saved.' });
-    } catch (error) {
-      setNotice({ tone: 'error', text: messageOf(error) });
-    }
-  };
-
-  if (loadingRubrics) return <ToolCard inline title="Rubric scoring" icon={<FiClipboard />}><ActionSpinner label="Loading rubrics" /></ToolCard>;
-
-  return (
-    <ToolCard inline title="Rubric scoring" icon={<FiClipboard />}>
-      {!rubrics.length ? (
-        <p className="text-xs text-mutedSlate">No scoring rubric has been published yet.</p>
-      ) : (
-        <>
-          <label className="block text-xs font-semibold text-mutedSlate">
-            Rubric
-            <select
-              value={rubric?.rubric_id ?? ''}
-              onChange={(event) => { setRubricId(Number(event.target.value)); setValues({}); }}
-              className="rk-input mt-1"
-            >
-              {rubrics.map((item) => (
-                <option key={item.rubric_id} value={item.rubric_id}>{item.name} · v{item.version}</option>
-              ))}
-            </select>
-          </label>
-          {rubric?.criteria.map((criterion) => (
-            <label key={criterion.criterion_id} className="flex flex-col gap-1 text-xs font-semibold text-mutedSlate sm:flex-row sm:items-center sm:justify-between">
-              <span>{criterion.name} <span className="font-normal">/ {criterion.max_score}</span></span>
-              <input
-                type="number"
-                min={0}
-                max={Number(criterion.max_score)}
-                value={values[criterion.criterion_id] ?? ''}
-                onChange={(event) => setValues((prev) => ({ ...prev, [criterion.criterion_id]: event.target.value }))}
-                className="rk-input sm:w-28"
-              />
-            </label>
-          ))}
-          <button type="button" onClick={() => void save()} disabled={saving} className="rk-btn-primary">
-            {saving ? <ActionSpinner label="Saving" /> : <><FiSave size={15} /> Save scores</>}
-          </button>
-          {notice ? <Notice tone={notice.tone} title="Scores" message={notice.text} /> : null}
-        </>
-      )}
-    </ToolCard>
-  );
-}
-
-export function ScoreResults({ applicationID }: { applicationID: number }) {
-  const { data, isLoading, isError, refetch } = useGetPanelScoresQuery(applicationID);
-  if (isLoading) return <ActionSpinner label="Loading results" />;
-  if (isError) return <Notice tone="error" title="Unable to load scores" onRetry={refetch} />;
-  if (!data?.length) return null;
-  return <div className="space-y-1 text-sm">
-    <h4 className="font-semibold">Evaluation results</h4>
-    {data.map(score => <p key={score.id}>{score.panelist} · {score.criterion_name}: {score.score}/{score.max_score}
-      {score.recorded_at && <span className="text-xs text-mutedSlate"> · {new Date(score.recorded_at).toLocaleString()}</span>}
-    </p>)}
-  </div>;
-}
 
 export function RevisionVerificationCard({ applicationID }: { applicationID: number }) {
   const { data: items = [], isLoading, refetch } = useGetRevisionItemsQuery(applicationID);

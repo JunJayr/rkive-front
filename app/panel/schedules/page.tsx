@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { defenseWeek, upcomingDefenses } from '@/components/common/workflow/schedule';
 import { Search } from 'lucide-react';
 
 import PanelSidebar from '@/components/common/panel/Sidebar';
@@ -20,26 +22,35 @@ const STATUS_OPTIONS = [
 ];
 
 export default function PanelSchedulesPage() {
+  return <Suspense><ScheduleList /></Suspense>;
+}
+
+function ScheduleList() {
+  const params = useSearchParams();
+  const [week, setWeek] = useState(params.get('range') === 'week');
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [from, setFrom] = useState(() => week ? defenseWeek().from : '');
+  const [to, setTo] = useState(() => week ? defenseWeek().to : '');
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchInput.trim()), 300);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const { data: schedules = [], isLoading, isError, error, refetch } = useGetPanelSchedulesQuery({
+  const { currentData, isFetching, isError, error, refetch } = useGetPanelSchedulesQuery({
     ...(search ? { q: search } : {}),
     ...(status ? { status } : {}),
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
   }, { pollingInterval: 30000, refetchOnMountOrArgChange: true });
 
+  const schedules = week ? upcomingDefenses(currentData ?? []) : currentData ?? [];
+  const isLoading = !currentData && isFetching;
   const hasFilters = Boolean(search || status || from || to);
   const resetFilters = () => {
+    setWeek(false);
     setSearchInput('');
     setSearch('');
     setStatus('');
@@ -48,10 +59,10 @@ export default function PanelSchedulesPage() {
   };
 
   return (
-    <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel/notifications" dashboardHref="/panel" maxWidth="max-w-6xl">
-      <PanelBreadcrumbs items={[{ label: 'Dashboard', href: '/panel' }, { label: 'Defense Schedules' }]} />
+    <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel/notifications" dashboardHref="/panel/dashboard" maxWidth="max-w-6xl">
+      <PanelBreadcrumbs items={[{ label: 'Dashboard', href: '/panel/dashboard' }, { label: 'Defense Schedules' }]} />
       <DashboardHeader
-        eyebrow="Panel / Adviser workspace"
+        eyebrow="Panel Workspace"
         title="Defense Schedules"
         subtitle="Approved defenses where you are assigned as adviser or panel member."
       />
@@ -81,11 +92,11 @@ export default function PanelSchedulesPage() {
           </div>
           <div>
             <label htmlFor="schedule-from" className="rk-label">From</label>
-            <input id="schedule-from" type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="rk-input" />
+            <input id="schedule-from" type="date" value={from} onChange={(event) => { setWeek(false); setFrom(event.target.value); }} className="rk-input" />
           </div>
           <div>
             <label htmlFor="schedule-to" className="rk-label">To</label>
-            <input id="schedule-to" type="date" value={to} onChange={(event) => setTo(event.target.value)} className="rk-input" />
+            <input id="schedule-to" type="date" value={to} onChange={(event) => { setWeek(false); setTo(event.target.value); }} className="rk-input" />
           </div>
           {hasFilters ? (
             <div className="flex items-end md:col-span-2 lg:col-span-5">
@@ -102,6 +113,7 @@ export default function PanelSchedulesPage() {
       ) : (
         <div className="space-y-6">
           <ScheduleCalendar
+            initialView={week ? 'agenda' : 'calendar'}
             schedules={schedules}
             title="Your assigned defenses"
             emptyText={hasFilters ? 'No schedules match these filters.' : 'Approved defenses assigned to you will appear here.'}

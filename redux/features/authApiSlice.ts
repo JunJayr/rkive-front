@@ -349,19 +349,6 @@ export interface RubricRecord {
   criteria: RubricCriterionRecord[];
 }
 
-export interface PanelScoreRecord {
-  id: number;
-  panelist?: string | null;
-  criterion_id: number;
-  criterion_name: string;
-  score: string;
-  max_score: string;
-  rubric_id: number;
-  rubric: RubricRecord;
-  attempt: number;
-  recorded_at?: string | null;
-}
-
 export interface RevisionItemRecord {
   id: number;
   item_id: number;
@@ -903,13 +890,12 @@ export interface PanelStudentRow {
 
 export type PanelStudentsEnvelope = PagedEnvelope<PanelStudentRow> & {
   stats: PanelStudentStats;
-  initial_groups?: PanelStudentRow[];
 };
 
 /** GET /panel/students/{id}/ — dedicated student detail sections. */
 export interface PanelStudentDetail {
   can_edit_names: boolean;
-  defense_history: Array<{ can_score: boolean; has_scores: boolean; has_revisions: boolean } & Pick<WorkflowApplication, 'schedule_history' | 'application_id' | 'stage_label' | 'status' | 'approval_status_label' | 'schedule' | 'attempt' | 'approval_records' | 'approvals' | 'created_at'>>;
+  defense_history: Array<{ has_revisions: boolean } & Pick<WorkflowApplication, 'schedule_history' | 'application_id' | 'stage_label' | 'status' | 'approval_status_label' | 'schedule' | 'attempt' | 'approval_records' | 'approvals' | 'created_at'>>;
   application: WorkflowApplication;
   student: {
     user_id: number | null;
@@ -953,28 +939,6 @@ export interface PanelStudentDetail {
   schedules: DefenseSchedule[];
   documents: Array<{ label: string; file_name: string; has_file: boolean }>;
   nomination_id?: number | null;
-}
-
-export interface PanelAssignmentRow {
-  assignment_id: number;
-  application_id: number | null;
-  research_title: string;
-  lead_researcher: string;
-  group_members: string[];
-  department: string;
-  stage: string;
-  stage_label: string;
-  position: string;
-  position_label: string;
-  slot: number;
-  response: string;
-  response_reason: string;
-  responded_at?: string | null;
-  is_active: boolean;
-  attempt: number;
-  application_status: string;
-  next_defense: PanelNextDefense | null;
-  updated_at?: string | null;
 }
 
 export interface PanelEvaluationPendingRow {
@@ -1403,22 +1367,6 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: (body) => ({ url: '/academic/rubrics/', method: 'POST', body }),
 		invalidatesTags: ['Academic'],
 	  }),
-	  getPanelScores: builder.query<PanelScoreRecord[], number>({
-		query: (applicationID) => `/academic/applications/${applicationID}/scores/`,
-		providesTags: ['Academic'],
-	  }),
-	  savePanelScores: builder.mutation<{ saved: number[]; rubric: RubricRecord }, {
-	    applicationID: number;
-	    rubric_id: number;
-	    scores: Array<{ criterion_id: number; score: number | string }>;
-	  }>({
-		query: ({ applicationID, ...body }) => ({
-		  url: `/academic/applications/${applicationID}/scores/`,
-		  method: 'POST',
-		  body,
-		}),
-		invalidatesTags: ['Academic'],
-	  }),
 	  getRevisionItems: builder.query<RevisionItemRecord[], number>({
 		query: (applicationID) => `/academic/applications/${applicationID}/revisions/`,
 		providesTags: ['Academic'],
@@ -1643,10 +1591,6 @@ const authApiSlice = apiSlice.injectEndpoints({
         query: ({ id, ...body }) => ({ url: `/panel/students/${id}/`, method: 'PATCH', body }),
         invalidatesTags: ['Workflow', 'Notifications'],
       }),
-	  getMyPanelAssignments: builder.query<PagedEnvelope<PanelAssignmentRow>, PanelListParams | void>({
-		query: (params) => `/panel/assignments/${panelQueryString(params as Record<string, string | number | undefined> | undefined)}`,
-		providesTags: ['Workflow'],
-	  }),
 	  getPanelEvaluations: builder.query<PanelEvaluationsEnvelope, PanelListParams | void>({
 		query: (params) => `/panel/evaluations/${panelQueryString(params as Record<string, string | number | undefined> | undefined)}`,
 		providesTags: ['Workflow'],
@@ -2000,8 +1944,6 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useSetEndorsementMutation,
 	useGetRubricsQuery,
 	useCreateRubricMutation,
-	useGetPanelScoresQuery,
-	useSavePanelScoresMutation,
 	useGetRevisionItemsQuery,
 	useCreateRevisionItemMutation,
 	useActOnRevisionItemMutation,
@@ -2041,7 +1983,6 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useGetPanelStudentsQuery,
 	useGetPanelStudentDetailQuery,
     useUpdateProponentsMutation,
-	useGetMyPanelAssignmentsQuery,
 	useGetPanelEvaluationsQuery,
 	useGetNotificationPageQuery,
 	useMarkAllNotificationsReadMutation,

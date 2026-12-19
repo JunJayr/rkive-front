@@ -77,7 +77,8 @@ export default function Sidebar() {
   const portalItems: SidebarSection['items'] = [];
   const assignedRoles = auth.roles?.length ? auth.roles : [];
   if (assignedRoles.some((r) => r === 'panel' || r === 'department_head' || r === 'dean')) {
-    portalItems.push({ name: 'Faculty Workspace', href: '/faculty', icon: SquareCheckBig });
+    const panel = assignedRoles.includes('panel');
+    portalItems.push({ name: panel ? 'Panel Workspace' : 'Faculty Workspace', href: panel ? '/panel/dashboard' : '/faculty', icon: SquareCheckBig });
   }
   if (portalItems.length) {
     sections.push({ label: 'Academic portals', items: portalItems });

@@ -10,7 +10,7 @@ import PanelSidebar from '@/components/common/panel/Sidebar';
 import PanelBreadcrumbs from '@/components/common/panel/PanelBreadcrumbs';
 import ManagePanelRoster from '@/components/common/workflow/ManagePanelRoster';
 import { ScheduleActions, scheduleSummary } from '@/components/common/workflow/DefenseScheduleFields';
-import { RevisionVerificationCard, RubricScoringCard, ScoreResults } from '@/components/common/academic/AcademicWorkflowTools';
+import { RevisionVerificationCard } from '@/components/common/academic/AcademicWorkflowTools';
 import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
@@ -66,7 +66,7 @@ function RegistrationDetails({ studentId, nomination }: { studentId: number; nom
   return <>
     <DashboardHeader eyebrow={`Panel Nomination · ${group.department}`} title={group.research_title || 'Untitled research'}
       subtitle={`${group.student} · Your role: Adviser`}>
-      <StatusBadge status={group.status} label={group.status === 'draft' ? 'Awaiting Submission' : undefined} />
+      <StatusBadge status={group.status} label={group.status === 'draft' ? 'Awaiting Nomination' : undefined} />
     </DashboardHeader>
     <ManagePanelRoster groupKey={`${studentId}:${nomination}`} onCreated={id => router.replace(`/panel/students/group-${studentId}-${id}`)} />
     <Panel title="Research Information" description="Awaiting defense application submission.">
@@ -78,18 +78,14 @@ function RegistrationDetails({ studentId, nomination }: { studentId: number; nom
   </>;
 }
 
-function EvaluationDetails({ stage }: { stage: PanelStudentDetail['defense_history'][number] }) {
+function RevisionDetails({ stage }: { stage: PanelStudentDetail['defense_history'][number] }) {
   const [open, setOpen] = useState(false);
-  if (!stage.can_score && !stage.has_scores && !stage.has_revisions) return null;
+  if (!stage.has_revisions) return null;
   return <details className="mt-2 rounded-lg border border-brandBorder px-4 py-3" onToggle={e => setOpen(e.currentTarget.open)}>
     <summary className="cursor-pointer text-xs font-bold text-brandNavy">
-      {[stage.can_score && 'Rubric scoring', stage.has_scores && 'Evaluation results', stage.has_revisions && 'Revision verification'].filter(Boolean).join(' · ')}
+      Revision verification
     </summary>
-    {open && <div className="mt-3">
-      {(stage.has_scores || stage.can_score) && <ScoreResults applicationID={stage.application_id} />}
-      {stage.can_score && <RubricScoringCard key={stage.attempt} applicationID={stage.application_id} />}
-      {stage.has_revisions && <RevisionVerificationCard applicationID={stage.application_id} />}
-    </div>}
+    {open && <RevisionVerificationCard applicationID={stage.application_id} />}
   </details>;
 }
 
@@ -107,10 +103,10 @@ export default function PanelStudentDetailPage() {
     app.schedule.stage === app.stage && app.schedule.attempt === app.attempt ? app.schedule : null;
 
   return (
-    <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel/notifications" dashboardHref="/panel" maxWidth="max-w-6xl">
+    <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel/notifications" dashboardHref="/panel/dashboard" maxWidth="max-w-6xl">
       <PanelBreadcrumbs
         items={[
-          { label: 'Dashboard', href: '/panel' },
+          { label: 'Dashboard', href: '/panel/dashboard' },
           { label: 'Assigned Students', href: '/panel/students' },
           { label: detail?.research.research_title || 'Student details' },
         ]}
@@ -246,7 +242,7 @@ export default function PanelStudentDetailPage() {
                         {s.confirmed_at && ` · Recorded ${formatDateTime(s.confirmed_at)}`}
                       </p>)}
                     </details>}
-                    <EvaluationDetails stage={stage} />
+                    <RevisionDetails stage={stage} />
                   </li>
                 ))}
               </ol>

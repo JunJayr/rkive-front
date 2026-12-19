@@ -17,7 +17,7 @@ function ReviewMenu({ token, archived, title }: { token: string; archived: boole
   const [update, { isLoading }] = useSetReviewVisibilityMutation();
   const change = async (action: 'delete' | 'archive' | 'restore') => {
     setOpen(false);
-    if (action === 'delete' && !window.confirm(`Delete “${title}” from your review queue? This cannot be undone. The official decision and signed records will remain intact.`)) return;
+    if (action === 'delete' && !window.confirm(`Delete “${title}” from your requests? This cannot be undone. The official decision and signed records will remain intact.`)) return;
     try {
       await update({ token, action }).unwrap();
       toast.success(action === 'delete' ? 'Removed from your queue.' : action === 'archive' ? 'Review archived.' : 'Review restored.');
@@ -102,8 +102,8 @@ export default function ReviewQueue<T extends ReviewItem>({
           <option value="new">Newest first</option><option value="old">Oldest first</option>
         </select></div>
       </div>
-      {failed || visibility.isError ? <div className="p-4"><Notice title="This review queue could not be loaded" tone="error" onRetry={() => { onRetry(); void visibility.refetch(); }} /></div>
-        : loading || visibility.isLoading ? <div className="p-5"><ActionSpinner label="Loading review queue" /></div>
+      {failed || visibility.isError ? <div className="p-4"><Notice title="Requests could not be loaded" tone="error" onRetry={() => { onRetry(); void visibility.refetch(); }} /></div>
+        : loading || visibility.isLoading ? <div className="p-5"><ActionSpinner label="Loading requests" /></div>
         : !rows.length ? <div className="p-5">
           <EmptyState title={filtered ? 'No matching submissions' : archived ? 'No archived reviews here' : tab === 'Needs Review' ? 'You’re all caught up'
             : tab === 'All Submissions' ? 'No submissions yet' : `No ${labels[tab].toLowerCase()} submissions`}

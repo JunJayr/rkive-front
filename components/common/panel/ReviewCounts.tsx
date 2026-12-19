@@ -29,9 +29,14 @@ export function useFacultyCounts(head: boolean, dean: boolean, panel: boolean) {
   };
 }
 
-export function useReviewCounts() {
+export const queues = [
+  ['registrations', 'Student Registrations'], ['nominations', 'Panel Nominations'],
+  ['concept', 'Concept Defense'], ['proposal', 'Proposal Defense'], ['final', 'Final Defense'],
+] as const;
+
+export function useReviewCounts(skip = false) {
   return useGetReviewQueueCountsQuery(undefined, {
-    pollingInterval: 30000, refetchOnMountOrArgChange: true,
+    skip, pollingInterval: 30000, refetchOnMountOrArgChange: true,
   }).data;
 }
 

@@ -9,10 +9,10 @@ export default function PanelNotificationsPage() {
     <NotificationsPage
       sidebar={<PanelSidebar />}
       notificationsHref="/panel/notifications"
-      dashboardHref="/panel"
-      eyebrow="Panel / Adviser workspace"
+      dashboardHref="/panel/dashboard"
+      eyebrow="Panel Workspace"
       subtitle="Invitations, decisions, schedule updates, and other activity relevant to your panel assignments."
-      breadcrumbs={<PanelBreadcrumbs items={[{ label: 'Dashboard', href: '/panel' }, { label: 'Notifications' }]} />}
+      breadcrumbs={<PanelBreadcrumbs items={[{ label: 'Dashboard', href: '/panel/dashboard' }, { label: 'Notifications' }]} />}
       maxWidth="max-w-4xl"
     />
   );

@@ -1,105 +1,48 @@
 'use client';
 
 import Link from 'next/link';
-import {
-  ArrowRight,
-  CalendarDays,
-  CheckCircle2,
-  ClipboardCheck,
-  ClipboardList,
-  ListChecks,
-  Users,
-} from 'lucide-react';
-
-import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
+import { ArrowRight, CalendarDays, ClipboardCheck, ClipboardList, Users } from 'lucide-react';
+import { EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
+import { queues, useReviewCounts } from '@/components/common/panel/ReviewCounts';
+import { defenseWeek, upcomingDefenses } from '@/components/common/workflow/schedule';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import Panel from '@/components/common/workflow/Panel';
 import StatCard from '@/components/common/workflow/StatCard';
-import { formatDateTime, workflowErrorText } from '@/components/common/workflow/errors';
-import {
-  useGetNotificationsQuery,
-  useGetPanelEvaluationsQuery,
-  useGetPanelInvitationsQuery,
-  useGetPanelSchedulesQuery,
-  useGetPanelStudentsQuery,
-  useGetPendingStudentQueueQuery,
-} from '@/redux/features/authApiSlice';
+import { workflowErrorText } from '@/components/common/workflow/errors';
+import { useGetPanelSchedulesQuery, useGetPanelStudentsQuery } from '@/redux/features/authApiSlice';
 
-/**
- * Panel workspace overview. Detailed work lives on dedicated routes:
- * assigned students, assignments (invitations), schedules, evaluations,
- * review queue, notifications, and account settings.
- */
 export function PanelDashboardContent() {
-  const { data: studentsPage, isLoading: loadingStudents } = useGetPanelStudentsQuery({ page: 1, page_size: 1 });
-  const { data: invitations = [] } = useGetPanelInvitationsQuery(undefined, { refetchOnMountOrArgChange: true, pollingInterval: 30000 });
-  const { data: schedules = [], isError: schedulesError, error: schedulesErr, refetch: refetchSchedules } = useGetPanelSchedulesQuery(undefined, { pollingInterval: 30000, refetchOnMountOrArgChange: true });
-  const { data: pendingEvals } = useGetPanelEvaluationsQuery({ tab: 'pending', page: 1, page_size: 1 });
-  const { data: completedEvals } = useGetPanelEvaluationsQuery({ tab: 'completed', page: 1, page_size: 1 });
-  const { data: pendingStudentRegs = [] } = useGetPendingStudentQueueQuery();
-  const { data: notifications = [] } = useGetNotificationsQuery();
-
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const upcoming = [...schedules]
-    .filter((s) => s.date >= todayIso)
+  const refresh = { pollingInterval: 30000, refetchOnMountOrArgChange: true };
+  const counts = useReviewCounts();
+  const { data: students } = useGetPanelStudentsQuery({ page_size: 1 }, refresh);
+  const { currentData: schedules, isError: schedulesError, error: schedulesErr, refetch: refetchSchedules } =
+    useGetPanelSchedulesQuery(defenseWeek(), refresh);
+  const upcoming = upcomingDefenses(schedules ?? [])
     .sort((a, b) => `${a.date} ${a.start_time}`.localeCompare(`${b.date} ${b.start_time}`));
-  const nextUpcoming = upcoming[0];
-  const pendingStudentCount = pendingStudentRegs.filter((r) => r.status === 'submitted').length;
-  const unreadCount = notifications.filter((n) => !n.is_read).length;
-  const stats = studentsPage?.stats;
-
-  const tasks = [
-    {
-      label: 'Pending evaluations',
-      detail: pendingEvals ? `${pendingEvals.count} defense(s) awaiting your decision` : 'Defenses awaiting your panel decision',
-      href: '/panel/evaluations',
-      icon: ListChecks,
-    },
-    {
-      label: 'Panel invitations',
-      detail: `${invitations.length} invitation(s) awaiting your response`,
-      href: '/panel/students?tab=assignments',
-      icon: ClipboardList,
-    },
-    {
-      label: 'Student registration reviews',
-      detail: pendingStudentCount ? `${pendingStudentCount} new student registration(s) assigned to you` : 'New student registrations assigned to you',
-      href: '/panel/reviews',
-      icon: ClipboardCheck,
-    },
-    {
-      label: 'Next upcoming defense',
-      detail: nextUpcoming
-        ? `${nextUpcoming.research_title || 'Untitled defense'} · ${nextUpcoming.date} ${nextUpcoming.start_time}`
-        : 'No upcoming defenses scheduled',
-      href: '/panel/schedules',
-      icon: CalendarDays,
-    },
-  ];
+  const tasks = queues.filter(([key]) => counts?.[key]).map(([key, label]) => ({
+    label, detail: `${counts?.[key]} pending`, href: `/panel/reviews?queue=${key}`,
+    icon: key === 'registrations' ? Users : ClipboardCheck,
+  }));
+  const total = counts && Object.values(counts).reduce((sum, count) => sum + count, 0);
 
   return (
     <>
       <DashboardHeader
-        eyebrow="Panel / Adviser workspace"
-        title="Panel Dashboard"
-        subtitle="Your assigned students, upcoming defenses, and pending reviews at a glance. Detailed work lives on its own pages."
+        eyebrow="Panel Workspace"
+        title="Dashboard"
+        subtitle="Your assigned students, upcoming defenses, and pending requests at a glance."
       />
 
-      <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Panel overview statistics">
-        <StatCard label="Assigned students" value={loadingStudents ? '…' : stats?.total_students ?? 0} icon={Users} tone="navy" detail="Students in your groups" href="/panel/students" />
-        <StatCard label="Active research groups" value={loadingStudents ? '…' : stats?.active_research_groups ?? 0} icon={ClipboardList} tone="navy" detail="Advised or panel-assigned" href="/panel/students" />
-        <StatCard label="Upcoming defenses" value={upcoming.length} icon={CalendarDays} tone="gold" detail="Scheduled defenses ahead" href="/panel/schedules" />
-        <StatCard label="Pending evaluations" value={pendingEvals?.count ?? 0} icon={ListChecks} tone="warning" detail="Awaiting your decision" href="/panel/evaluations" />
-        <StatCard label="Completed evaluations" value={completedEvals?.count ?? 0} icon={CheckCircle2} tone="success" detail="Decisions you have recorded" href="/panel/evaluations" />
+      <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Panel overview statistics">
+        <StatCard label="Pending Requests" value={total ?? '—'} icon={ClipboardCheck} tone="warning" detail="Requests requiring my action" href={tasks[0]?.href ?? '/panel/reviews'} />
+        <StatCard label="Active Advisees" value={students?.stats.active_advisees ?? '—'} icon={Users} tone="navy" detail="Active groups I advise" href="/panel/students?role=adviser&status=active" />
+        <StatCard label="Panel Assignments" value={students?.stats.panel_assignments ?? '—'} icon={ClipboardList} tone="navy" detail="Active groups where I am a panelist" href="/panel/students?role=panelist&status=active" />
+        <StatCard label="Upcoming Defenses" value={schedules ? upcoming.length : '—'} icon={CalendarDays} tone="gold" detail="Scheduled within 7 days" href="/panel/schedules?range=week" />
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Panel
-          title="Pending tasks"
-          description="Actions that need your attention, each on its dedicated page."
-          actions={unreadCount ? <span className="rounded-md bg-brandSurface px-2 py-0.5 text-xs font-semibold text-mutedSlate ring-1 ring-brandBorder">{unreadCount} unread notification(s)</span> : undefined}
-          padded={false}
-        >
+        <Panel title="Pending Actions" description="Requests requiring your attention." padded={false}>
+          {total === 0 && <div className="p-5"><EmptyState title="No pending requests" /></div>}
           <ul className="divide-y divide-brandBorder/70">
             {tasks.map((task) => {
               const Icon = task.icon;
@@ -122,8 +65,8 @@ export function PanelDashboardContent() {
         </Panel>
 
         <Panel
-          title="Upcoming defenses"
-          description="Your next scheduled defenses."
+          title="Upcoming Defenses"
+          description="Your scheduled defenses in the next 7 days."
           actions={<Link href="/panel/schedules" className="rk-link !text-xs">View schedules</Link>}
           padded={false}
         >
@@ -133,7 +76,7 @@ export function PanelDashboardContent() {
             </div>
           ) : upcoming.length === 0 ? (
             <div className="p-5">
-              <EmptyState title="No upcoming defenses" description="Confirmed and proposed defenses assigned to you will appear here." />
+              <EmptyState title="No upcoming defenses" description="Confirmed defenses assigned to you will appear here." />
             </div>
           ) : (
             <ul className="divide-y divide-brandBorder/70">
@@ -157,37 +100,6 @@ export function PanelDashboardContent() {
           )}
         </Panel>
       </div>
-
-      <Panel
-        title="Recent activity"
-        description="Latest notifications relevant to your panel work."
-        actions={<Link href="/panel/notifications" className="rk-link !text-xs">View all notifications</Link>}
-        padded={false}
-        className="mt-6"
-      >
-        {notifications.length === 0 ? (
-          <div className="p-5">
-            <EmptyState title="No notifications yet" description="Invitations, decisions, and schedule updates will appear here." />
-          </div>
-        ) : (
-          <ul className="divide-y divide-brandBorder/70">
-            {notifications.slice(0, 5).map((notification) => (
-              <li key={notification.notification_id} className="flex items-start gap-3 px-5 py-4 sm:px-6">
-                {!notification.is_read ? <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brandGold" /> : <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0" />}
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-ink">{notification.title}</span>
-                  {notification.message ? <span className="mt-0.5 line-clamp-2 block text-xs leading-5 text-mutedSlate">{notification.message}</span> : null}
-                  <span className="mt-0.5 block text-[11px] text-mutedSlate/80">{formatDateTime(notification.created_at)}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
-
-      {loadingStudents ? (
-        <div className="sr-only" aria-live="polite"><ActionSpinner label="Loading overview" /></div>
-      ) : null}
     </>
   );
 }

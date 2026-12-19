@@ -1,7 +1,5 @@
-'use client';
-
-import LegacyFacultyRedirect from '@/components/common/faculty/LegacyFacultyRedirect';
+import { redirect } from 'next/navigation';
 
 export default function PanelDashboardPage() {
-  return <LegacyFacultyRedirect />;
+  redirect('/panel/dashboard');
 }

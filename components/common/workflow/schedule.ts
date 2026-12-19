@@ -13,7 +13,7 @@ export function defenseWeek(now = new Date()) {
 export function upcomingDefenses(schedules: DefenseSchedule[], now = new Date()) {
   const { from, to } = defenseWeek(now);
   const time = now.toTimeString().slice(0, 5);
-  return schedules.filter(s => s.date <= to && (s.date > from || (s.date === from && s.end_time > time)));
+  return schedules.filter(s => s.date <= to && (s.date > from || (s.date === from && s.end_time.slice(0, 5) > time)));
 }
 
 export function scheduleWarning(s: ScheduleInput) {

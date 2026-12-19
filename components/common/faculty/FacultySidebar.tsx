@@ -8,7 +8,6 @@ import {
   Inbox,
   Layers,
   LayoutDashboard,
-  ListChecks,
   ShieldCheck,
   Users,
 } from 'lucide-react';
@@ -26,30 +25,31 @@ import { hasRole, type Role } from '@/constants/rbac';
 export default function FacultySidebar() {
   const roles = useAppSelector((state) => state.auth.roles) as Role[];
   const department = useAppSelector((state) => state.auth.department);
-  const counts = useReviewCounts();
+  const panel = hasRole(roles, 'panel');
+  const home = panel ? '/panel/dashboard' : '/faculty';
+  const counts = useReviewCounts(!panel);
   const pending = useFacultyCounts(hasRole(roles, 'department_head'), hasRole(roles, 'dean'), hasRole(roles, 'panel'));
   const total = counts && Object.values(counts).reduce((sum, count) => sum + count, 0);
 
   const sections: SidebarSection[] = [
     {
       label: 'Workspace',
-      items: [{ name: 'Faculty Overview', href: '/faculty', icon: LayoutDashboard, exact: true }],
+      items: [{ name: 'Dashboard', href: home, icon: LayoutDashboard, exact: true }],
     },
   ];
 
-  if (hasRole(roles, 'panel')) {
+  if (panel) {
     sections.push({
       label: 'Panel / Adviser',
       items: [
         { name: 'Assigned Students', href: '/panel/students', icon: Users },
-        { name: 'Defense Schedules', href: '/panel/schedules', icon: CalendarDays },
         {
-          name: 'Review Queue',
+          name: 'Academic Requests',
           href: '/panel/reviews',
           icon: ClipboardCheck,
           badge: total ? <OutstandingBadge count={total} /> : null,
         },
-        { name: 'Evaluation and Results', href: '/panel/evaluations', icon: ListChecks },
+        { name: 'Defense Schedules', href: '/panel/schedules', icon: CalendarDays },
       ],
     });
   }
@@ -93,9 +93,9 @@ export default function FacultySidebar() {
 
   return (
     <AppSidebar
-      workspaceLabel="Faculty workspace"
-      homeHref="/faculty"
-      navLabel="Faculty navigation"
+      workspaceLabel={panel ? 'Panel Workspace' : 'Faculty workspace'}
+      homeHref={home}
+      navLabel={panel ? 'Panel navigation' : 'Faculty navigation'}
       footerNote={
         hasRole(roles, 'department_head') && department ? (
           <>

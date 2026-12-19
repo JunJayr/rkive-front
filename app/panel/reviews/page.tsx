@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import PanelSidebar from '@/components/common/panel/Sidebar';
-import { OutstandingBadge, useReviewCounts } from '@/components/common/panel/ReviewCounts';
+import { OutstandingBadge, queues, useReviewCounts } from '@/components/common/panel/ReviewCounts';
 import { DefenseReviews } from './ReviewTasks';
 import PanelBreadcrumbs from '@/components/common/panel/PanelBreadcrumbs';
 import { NominationReviewQueue } from '@/components/common/workflow/NominationReviews';
@@ -12,18 +12,13 @@ import { StudentRegistrationReviewQueue } from '@/components/common/workflow/Reg
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 
-const queues = [
-  ['registrations', 'Student Registrations'], ['nominations', 'Panel Nominations'],
-  ['concept', 'Concept Defense'], ['proposal', 'Proposal Defense'], ['final', 'Final Defense'],
-] as const;
-
 function ReviewQueues() {
   const counts = useReviewCounts();
   const value = useSearchParams().get('queue');
   const [queue, label] = queues.find(([key]) => key === value) ?? queues[0];
   return (
     <div className="space-y-5">
-      <nav aria-label="Review queues" className="flex flex-wrap gap-1 rounded-xl border border-brandBorder bg-white p-1.5">
+      <nav aria-label="Academic request categories" className="flex flex-wrap gap-1 rounded-xl border border-brandBorder bg-white p-1.5">
         {queues.map(([key, title]) => (
           <Link key={key} href={`/panel/reviews?queue=${key}`} scroll={false}
             aria-current={key === queue ? 'page' : undefined}
@@ -41,15 +36,15 @@ function ReviewQueues() {
 
 export default function PanelReviewsPage() {
   return (
-    <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel/notifications" dashboardHref="/panel" maxWidth="max-w-6xl">
-      <PanelBreadcrumbs items={[{ label: 'Dashboard', href: '/panel' }, { label: 'Review Queue' }]} />
+    <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel/notifications" dashboardHref="/panel/dashboard" maxWidth="max-w-6xl">
+      <PanelBreadcrumbs items={[{ label: 'Dashboard', href: '/panel/dashboard' }, { label: 'Academic Requests' }]} />
       <DashboardHeader
-        eyebrow="Panel / Adviser workspace"
-        title="Review Queue"
-        subtitle="Choose a queue to review submissions and respond to your invitations."
+        eyebrow="Panel Workspace"
+        title="Academic Requests"
+        subtitle="Choose a category to review submissions and respond to your invitations."
       />
 
-      <Suspense fallback={<p>Loading review queues.</p>}><ReviewQueues /></Suspense>
+      <Suspense fallback={<p>Loading academic requests.</p>}><ReviewQueues /></Suspense>
     </DashboardShell>
   );
 }
