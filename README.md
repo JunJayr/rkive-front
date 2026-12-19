@@ -1,40 +1,97 @@
-<<<<<<< HEAD
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# RKIVE Frontend
 
-## Getting Started
+Next.js client for RKIVE, a research defense management system. It provides role-specific dashboards and review drawers for students, advisers, panelists, Department Heads, Deans, and administrators, including signature consent, defense scheduling, and signed document downloads.
 
-First, run the development server:
+## Tech Stack
+
+- Next.js 15 (App Router) and React 19
+- TypeScript
+- Tailwind CSS 3
+- Redux Toolkit and RTK Query
+- React Toastify, Lucide icons, Framer Motion
+
+## Prerequisites
+
+- Node.js 22.18+ or 24+
+- npm
+- A running RKIVE API
+
+## Setup
+
+```bash
+npm install
+```
+
+Create `.env.local`:
+
+```env
+NEXT_PUBLIC_HOST=http://localhost:8000
+```
+
+`NEXT_PUBLIC_HOST` is the API origin without `/api`. RTK Query appends `/api` itself.
+
+## Running Locally
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000/auth/login`. The development server writes to `.next-dev`, while production builds use `.next`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Production build:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build
+npm start
+```
 
-## Learn More
+## Checks
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npx tsc --noEmit   # typecheck
+npm run lint       # ESLint
+node --test tests/*.mjs
+npm run build      # production build
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The `tests/*.mjs` suites import TypeScript modules directly, so they require a Node version with type stripping enabled by default (22.18+ or 24+).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Routes
 
-## Deploy on Vercel
+| Area | Path |
+| --- | --- |
+| Authentication | `/auth/login`, `/auth/register` |
+| Student / applicant | `/user/...` |
+| Adviser | `/faculty/...` |
+| Panelist | `/panel/...` |
+| Department Head | `/department-head` |
+| Dean | `/dean` |
+| Administrator | `/admin/...` |
+| Profile and e-signature | `/profile` |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Project Structure
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-=======
-# rkive-front
->>>>>>> origin/main
+```text
+rkive_front/
+├── app/                  # App Router routes grouped by role
+├── components/
+│   ├── common/           # shared UI, dashboards, workflow drawers
+│   └── utils/
+├── constants/
+├── hooks/
+├── redux/
+│   ├── features/         # auth API slice and auth state
+│   ├── services/         # RTK Query base API
+│   └── store.ts
+├── styles/
+├── tests/                # node:test suites
+├── public/
+├── next.config.ts
+└── tailwind.config.ts
+```
+
+Workflow API types and mutations live in `redux/features/authApiSlice.ts`. Shared review UI lives in `components/common/workflow/`.
+
+## Additional Documentation
+
+- [Authentication and registration](AUTHENTICATION.md)

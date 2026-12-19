@@ -1349,6 +1349,9 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  setEndorsement: builder.mutation<AcademicEndorsement, {
 	    applicationID: number;
 	    endorsed: boolean;
+	    signature_consent: boolean;
+	    attempt?: number;
+	    schedule?: ScheduleInput;
 	    comments?: string;
 	  }>({
 		query: ({ applicationID, ...body }) => ({
