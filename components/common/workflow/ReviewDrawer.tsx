@@ -19,7 +19,8 @@ export function Section({ title, children }: { title: string; children: ReactNod
 type Action = (decision: RegistrationDecision, reason: string, comments: string) => Promise<unknown>;
 export type DrawerProps = { item: ReviewItem; category: string; close: () => void };
 
-export default function ReviewDrawer({ item, category, close, children, decide, busy, blockApproval, confirmApproval }: DrawerProps & {
+export default function ReviewDrawer({ item, category, close, children, decide, busy, blockApproval, confirmApproval, beforeActions }: DrawerProps & {
+  beforeActions?: ReactNode;
   children: ReactNode; decide?: Action; busy?: boolean; blockApproval?: string; confirmApproval?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -104,7 +105,7 @@ export default function ReviewDrawer({ item, category, close, children, decide, 
       <div tabIndex={0} aria-label="Submission details" role="region" className="rk-scroll min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 focus-visible:outline-brandGold sm:p-6">
         {children}
         {actionable && <Section title={invite ? 'Invitation response' : 'Your review'}>
-          {blockApproval && <p className="text-amber-900">{blockApproval}</p>}
+          {!beforeActions && blockApproval && <p className="text-amber-900">{blockApproval}</p>}
           <label className="block">
             <span className="rk-label">{invite ? 'Reason for declining' : endorsement ? 'Remarks (required to return)'
               : item.kind === 'nomination' ? 'Remarks (required for decline or revision)' : 'Reason for decline or revision'}</span>
@@ -114,6 +115,7 @@ export default function ReviewDrawer({ item, category, close, children, decide, 
           {item.kind === 'panel' && <label className="block"><span className="rk-label">Additional comments (optional)</span>
             <textarea className="rk-textarea" rows={2} disabled={!!confirm || disabled} value={comments} onChange={e => setComments(e.target.value)} /></label>}
         </Section>}
+        {beforeActions && <fieldset disabled={disabled || !!confirm}>{beforeActions}</fieldset>}
       </div>
       <footer className="max-h-[45dvh] shrink-0 space-y-3 overflow-y-auto border-t border-brandBorder bg-white px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}

@@ -37,7 +37,7 @@ export default function PanelSchedulesPage() {
     ...(status ? { status } : {}),
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
-  });
+  }, { pollingInterval: 30000, refetchOnMountOrArgChange: true });
 
   const hasFilters = Boolean(search || status || from || to);
   const resetFilters = () => {
@@ -143,7 +143,7 @@ export default function PanelSchedulesPage() {
                           <td className="text-sm text-ink">{schedule.lead_researcher || schedule.group || '—'}</td>
                           <td className="text-sm text-ink">{schedule.stage_label}</td>
                           <td className="text-sm text-mutedSlate">{schedule.venue_or_link || '—'}</td>
-                          <td><StatusBadge status={schedule.status} label={schedule.status === 'confirmed' ? 'Confirmed' : 'Proposed'} /></td>
+                          <td><StatusBadge status={schedule.status} label={schedule.scheduling_status_label} /> <span className="text-xs">{schedule.approval_status_label}</span></td>
                         </tr>
                       ))}
                     </tbody>
@@ -156,7 +156,7 @@ export default function PanelSchedulesPage() {
                     <li key={schedule.schedule_id} className="rounded-xl border border-brandBorder bg-white p-4">
                       <div className="flex items-start justify-between gap-2">
                         <p className="text-sm font-bold text-ink">{schedule.date} · {schedule.start_time}–{schedule.end_time}</p>
-                        <StatusBadge status={schedule.status} label={schedule.status} />
+                        <StatusBadge status={schedule.status} label={schedule.scheduling_status_label} /> {schedule.approval_status_label}
                       </div>
                       <Link href={`/panel/students/${schedule.application_id}`} className="mt-1 block text-sm font-semibold text-brandNavy hover:underline">
                         {schedule.research_title || 'Untitled defense'}

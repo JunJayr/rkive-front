@@ -95,8 +95,8 @@ export default function PanelStudentDetailPage() {
                 <Field label="Attempt" value={detail.research.attempt} />
                 <Field label="Submitted" value={formatDateTime(detail.research.submitted_at)} />
                 <Field label="Approved" value={formatDateTime(detail.research.approved_at)} />
-                <Field label="Defense datetime (as proposed)" value={detail.research.datetime_defense} />
-                <Field label="Venue (as proposed)" value={detail.research.place_defense} />
+                <Field label="Defense date and time" value={detail.research.datetime_defense} />
+                <Field label="Defense venue" value={detail.research.place_defense} />
                 <Field label="Documenter" value={detail.research.documenter} />
                 <Field label="Decision reason" value={detail.research.decision_reason} />
               </div>
@@ -138,7 +138,7 @@ export default function PanelStudentDetailPage() {
                   <ul className="space-y-2">
                     {detail.schedules.map((schedule) => (
                       <li key={schedule.schedule_id} className="flex flex-wrap items-center gap-2 rounded-lg border border-brandBorder bg-brandSurface/60 px-4 py-3 text-sm">
-                        <StatusBadge status={schedule.status} />
+                        <StatusBadge status={schedule.status} label={schedule.scheduling_status_label} /> {schedule.approval_status_label}
                         <span className="font-semibold text-ink">{schedule.date} · {schedule.start_time}–{schedule.end_time}</span>
                         <span className="text-xs text-mutedSlate">{schedule.venue_or_link || 'Venue to be announced'} · attempt {schedule.attempt}</span>
                       </li>

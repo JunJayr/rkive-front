@@ -447,6 +447,15 @@ export interface ApprovalRecord {
 }
 
 export interface DefenseSchedule {
+  scheduling_status_label: string;
+  approval_status: string;
+  approval_status_label: string;
+  panel_chair: string;
+  panel_members: string[];
+  reschedule_reason?: string;
+  can_reschedule?: boolean;
+  can_authorize?: boolean;
+  revision_number: number;
   schedule_id: number;
   application_id: number;
   stage: string;
@@ -566,6 +575,9 @@ export interface WorkflowApplication {
   approvals?: ApprovalRecord[];
   approval_records?: ApprovalChainRecord[];
   reviews?: Array<{ review_id: number; reviewer: string; status: string; comments: string; reviewed_at?: string | null }>;
+  scheduling_status_label?: string;
+  approval_status_label?: string;
+  schedule_history?: DefenseSchedule[];
   schedule?: DefenseSchedule | null;
   form_url: string;
   signed_form_ready?: boolean;
@@ -1702,7 +1714,9 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  endorseApplication: builder.mutation<WorkflowApplication, {
 	    applicationID: number;
 	    attempt?: number;
-	    endorsed: boolean;
+	    stage: string;
+        schedule?: ScheduleInput;
+        endorsed: boolean;
 	    comments?: string;
 	  }>({
 		query: ({ applicationID, ...body }) => ({ url: `/applications/${applicationID}/endorse/`, method: 'POST', body }),
@@ -1870,15 +1884,20 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: (applicationID) => `/applications/${applicationID}/schedule/`,
 		providesTags: ['Workflow'],
 	  }),
-	  proposeSchedule: builder.mutation<DefenseSchedule, { applicationID: number } & ScheduleInput>({
-		query: ({ applicationID, ...body }) => ({ url: `/applications/${applicationID}/schedule/`, method: 'POST', body }),
-		invalidatesTags: ['Workflow'],
-	  }),
-	  confirmSchedule: builder.mutation<DefenseSchedule, number>({
-		query: (scheduleID) => ({ url: `/schedules/${scheduleID}/confirm/`, method: 'POST', body: {} }),
-		invalidatesTags: ['Workflow'],
-	  }),
-	  getPanelSchedules: builder.query<DefenseSchedule[], PanelListParams | void>({
+	  checkSchedule: builder.mutation<{ conflicts: string[] }, { applicationID: number; schedule: ScheduleInput }>({
+        query: ({ applicationID, schedule }) => ({ url: `/applications/${applicationID}/schedule/`, method: 'POST', body: { schedule, check_only: true } }),
+      }),
+      reschedule: builder.mutation<DefenseSchedule, {
+        applicationID: number; attempt: number; schedule_id: number; reason: string; schedule: ScheduleInput;
+      }>({
+        query: ({ applicationID, ...body }) => ({ url: `/applications/${applicationID}/schedule/reschedule/`, method: 'POST', body }),
+        invalidatesTags: ['Workflow', 'Notifications'],
+      }),
+      authorizeReissue: builder.mutation<DefenseSchedule, number>({
+        query: id => ({ url: `/schedules/${id}/confirm/`, method: 'POST', body: { authorize_reissue: true } }),
+        invalidatesTags: ['Workflow'],
+      }),
+      getPanelSchedules: builder.query<DefenseSchedule[], PanelListParams | void>({
 		query: (params) => `/panel/schedule/${panelQueryString(params as Record<string, string | number | undefined> | undefined)}`,
 		providesTags: ['Workflow'],
 	  }),
@@ -2075,8 +2094,9 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useGetSignedFormQuery,
 	useLazyGetSignedFormQuery,
 	useGetApplicationScheduleQuery,
-	useProposeScheduleMutation,
-	useConfirmScheduleMutation,
+	useCheckScheduleMutation,
+	useRescheduleMutation,
+	useAuthorizeReissueMutation,
 	useGetPanelSchedulesQuery,
 	useGetMyGroupsQuery,
 	useGetNotificationsQuery,

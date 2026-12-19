@@ -140,7 +140,7 @@ export function PanelDashboardContent() {
               {upcoming.slice(0, 5).map((schedule) => (
                 <li key={schedule.schedule_id} className="px-5 py-4 sm:px-6">
                   <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge status={schedule.status} label={schedule.status === 'confirmed' ? 'Confirmed' : 'Proposed'} />
+                    <StatusBadge status={schedule.status} label={schedule.scheduling_status_label} /> <span className="text-xs">{schedule.approval_status_label}</span>
                     <span className="text-xs font-medium text-mutedSlate">{schedule.stage_label}</span>
                   </div>
                   <Link href={`/panel/students/${schedule.application_id}`} className="mt-1.5 block text-sm font-bold text-brandNavy hover:underline">

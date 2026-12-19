@@ -1,0 +1,82 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import {
+  useCheckScheduleMutation, useRescheduleMutation, useAuthorizeReissueMutation,
+  type DefenseSchedule, type ScheduleInput,
+} from '@/redux/features/authApiSlice';
+import { workflowErrorText } from './errors';
+import { scheduleSummary, scheduleWarning } from './schedule';
+export { scheduleSummary } from './schedule';
+
+export const emptySchedule: ScheduleInput = { date: '', start_time: '', end_time: '', venue_or_link: '' };
+
+export function useScheduleCheck(id: number, values: ScheduleInput, enabled: boolean) {
+  const [check] = useCheckScheduleMutation();
+  const [result, setResult] = useState<{ values: ScheduleInput; message: string }>();
+  const invalid = scheduleWarning(values);
+  useEffect(() => {
+    if (!enabled || invalid) return;
+    let active = true;
+    setResult(undefined);
+    const timer = setTimeout(async () => {
+      try {
+        const { conflicts } = await check({ applicationID: id, schedule: values }).unwrap();
+        if (active) setResult({ values, message: conflicts.length ? `Schedule conflict: ${conflicts.join('; ')}` : '' });
+      } catch (error) {
+        if (active) setResult({ values, message: workflowErrorText(error) });
+      }
+    }, 350);
+    return () => { clearTimeout(timer); active = false; };
+  }, [id, values, invalid, enabled, check]);
+  return invalid || (result?.values === values ? result.message : 'Checking availability…');
+}
+
+export function ScheduleFields({ value, change, warning }: {
+  value: ScheduleInput; change: (next: ScheduleInput) => void; warning: string;
+}) {
+  return <div className="grid gap-3 sm:grid-cols-2">
+    {([['date', 'Defense date', 'date'], ['venue_or_link', 'Venue or meeting link', 'text'],
+      ['start_time', 'Start time', 'time'], ['end_time', 'End time', 'time']] as const).map(([key, label, type]) =>
+      <label key={key}><span className="rk-label">{label}</span>
+        <input className="rk-input" type={type} required maxLength={255} value={value[key]}
+          onChange={e => change({ ...value, [key]: e.target.value })} />
+      </label>)}
+    <p role="status" className={`break-words text-sm sm:col-span-2 ${warning ? 'text-amber-900' : 'font-semibold text-brandNavy'}`}>
+      {warning || scheduleSummary(value)}
+    </p>
+  </div>;
+}
+
+export function ScheduleActions({ schedule }: { schedule: DefenseSchedule }) {
+  const [editing, setEditing] = useState(false);
+  const [values, setValues] = useState<ScheduleInput>(() => ({
+    date: schedule.date, start_time: schedule.start_time, end_time: schedule.end_time, venue_or_link: schedule.venue_or_link,
+  }));
+  const [reason, setReason] = useState('');
+  const [move, moving] = useRescheduleMutation();
+  const [authorize, authorizing] = useAuthorizeReissueMutation();
+  const warning = useScheduleCheck(schedule.application_id, values, editing);
+  const error = moving.error || authorizing.error;
+  return <div className="mt-2 space-y-2 text-sm">
+    {schedule.can_authorize && <button type="button" className="rk-btn-secondary" disabled={authorizing.isLoading}
+      onClick={() => { if (window.confirm(`Authorize reuse of recorded signatures for the revised PDF: ${scheduleSummary(schedule)}?`)) void authorize(schedule.schedule_id); }}>
+      Authorize revised signed PDF
+    </button>}
+    {schedule.can_reschedule && (!editing ? <button type="button" className="rk-link" onClick={() => setEditing(true)}>Reschedule</button>
+      : <fieldset disabled={moving.isLoading} className="space-y-3">
+        <ScheduleFields value={values} change={setValues} warning={warning} />
+        <label className="block"><span className="rk-label">Reason for rescheduling</span>
+          <textarea className="rk-textarea" required value={reason} onChange={e => setReason(e.target.value)} /></label>
+        {schedule.approval_status === 'approved' && <p>The approving Dean must authorize reissuing the signed PDF.</p>}
+        <button type="button" className="rk-btn-primary" disabled={!!warning || !reason.trim() || scheduleSummary(schedule) === scheduleSummary(values)}
+          onClick={async () => {
+            const result = await move({ applicationID: schedule.application_id, schedule_id: schedule.schedule_id,
+              attempt: schedule.attempt, reason, schedule: values });
+            if ('data' in result) setEditing(false);
+          }}>Save and notify</button>
+        <button type="button" className="rk-btn-secondary" onClick={() => setEditing(false)}>Cancel</button>
+      </fieldset>)}
+    {error && <p role="alert" className="text-danger">{workflowErrorText(error)}</p>}
+  </div>;
+}

@@ -9,7 +9,6 @@ import {
   useGetApplicationsQuery,
   useAssignPanelistMutation,
   useUnlockPanelCorrectionMutation,
-  useProposeScheduleMutation, useConfirmScheduleMutation,
 } from '@/redux/features/authApiSlice';
 import { DepartmentClearanceCard } from '@/components/common/academic/AcademicWorkflowTools';
 import { StatusBadge } from '@/components/common/Feedback';
@@ -34,19 +33,16 @@ export function DepartmentHeadContent() {
   const { data: profile } = useGetUserProfileQuery();
   const { data: faculty } = useGetFacultyQuery();
   const scope = profile?.account_type === 'admin' ? 'all' : 'department';
-  const { data: applications, refetch: refetchApps } = useGetApplicationsQuery({ scope: scope as 'all' | 'department' });
+  const { data: applications, refetch: refetchApps } = useGetApplicationsQuery({ scope: scope as 'all' | 'department' }, { pollingInterval: 30000, refetchOnMountOrArgChange: true });
 
   const [assignPanelist] = useAssignPanelistMutation();
   const [unlockPanel] = useUnlockPanelCorrectionMutation();
-  const [proposeSchedule] = useProposeScheduleMutation();
-  const [confirmSchedule] = useConfirmScheduleMutation();
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [appQuery, setAppQuery] = useState('');
   const [facultyId, setFacultyId] = useState('');
   const [assignmentReason, setAssignmentReason] = useState('');
   const [position, setPosition] = useState('panel1');
-  const [scheduleForm, setScheduleForm] = useState({ date: '', start_time: '', end_time: '', venue_or_link: '' });
   const [busy, setBusy] = useState(false);
 
   const filteredApplications = useMemo(() => {
@@ -77,20 +73,6 @@ export function DepartmentHeadContent() {
       setSelectedId(filteredApplications[0].application_id);
     }
   }, [appQuery, filteredApplications, selectedId]);
-
-  const selectedSchedule = selected?.schedule;
-  useEffect(() => {
-    if (selectedSchedule) {
-      setScheduleForm({
-        date: selectedSchedule.date,
-        start_time: selectedSchedule.start_time,
-        end_time: selectedSchedule.end_time,
-        venue_or_link: selectedSchedule.venue_or_link,
-      });
-    } else {
-      setScheduleForm({ date: '', start_time: '', end_time: '', venue_or_link: '' });
-    }
-  }, [selectedSchedule]);
 
   const run = async (action: () => Promise<void>, success: string) => {
     setBusy(true);
@@ -131,24 +113,6 @@ export function DepartmentHeadContent() {
     }, 'Panel unlocked for correction. Make changes before submission.');
   };
 
-  const saveSchedule = () => {
-    if (!selected) return;
-    run(async () => {
-      await proposeSchedule({
-        applicationID: selected.application_id,
-        ...scheduleForm,
-        schedule_id: selected.schedule?.schedule_id,
-      }).unwrap();
-    }, 'Schedule saved.');
-  };
-
-  const confirm = () => {
-    if (!selected?.schedule) return;
-    run(async () => {
-      await confirmSchedule(selected.schedule!.schedule_id).unwrap();
-    }, 'Schedule confirmed.');
-  };
-
   return (
     <>
       <DashboardHeader
@@ -184,7 +148,7 @@ export function DepartmentHeadContent() {
       <Panel
         id="applications"
         title="Defense applications & panels"
-        description="Select an application to manage its panel, recommendation and schedule. Adviser endorsement and panel decisions remain with their assigned reviewers."
+        description="Select an application to manage its panel and recommendation and view the schedule. Adviser endorsement and panel decisions remain with their assigned reviewers."
         className="mb-6"
         padded={false}
       >
@@ -350,56 +314,10 @@ export function DepartmentHeadContent() {
         />
       </section>
 
-      <Panel
-        id="schedules"
-        title="Defense schedule management"
-        description={selected ? `Schedule for the selected application: ${selected.research_title || 'Untitled'}` : 'Select an application first.'}
-        className="mb-6"
-      >
-        {!selected ? (
-          <p className="text-sm text-mutedSlate">Select an application first.</p>
-        ) : (
-          <div className="grid gap-5 lg:grid-cols-2">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor="dh-sched-date" className="rk-label">Date</label>
-                <input id="dh-sched-date" type="date" value={scheduleForm.date} onChange={(e) => setScheduleForm({ ...scheduleForm, date: e.target.value })} className="rk-input" />
-              </div>
-              <div>
-                <label htmlFor="dh-sched-venue" className="rk-label">Venue or meeting link</label>
-                <input id="dh-sched-venue" placeholder="Venue or meeting link" value={scheduleForm.venue_or_link} onChange={(e) => setScheduleForm({ ...scheduleForm, venue_or_link: e.target.value })} className="rk-input" />
-              </div>
-              <div>
-                <label htmlFor="dh-sched-start" className="rk-label">Start time</label>
-                <input id="dh-sched-start" type="time" value={scheduleForm.start_time} onChange={(e) => setScheduleForm({ ...scheduleForm, start_time: e.target.value })} className="rk-input" />
-              </div>
-              <div>
-                <label htmlFor="dh-sched-end" className="rk-label">End time</label>
-                <input id="dh-sched-end" type="time" value={scheduleForm.end_time} onChange={(e) => setScheduleForm({ ...scheduleForm, end_time: e.target.value })} className="rk-input" />
-              </div>
-              <button type="button" onClick={saveSchedule} disabled={busy} className="rk-btn-primary disabled:opacity-50 sm:col-span-2">Save schedule</button>
-            </div>
-            <div className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4 text-sm">
-              <p className="rk-panel-title font-sans !text-sm">Current schedule</p>
-              {selected.schedule ? (
-                <>
-                  <p className="mt-2 font-semibold text-ink">{selected.schedule.stage_label} · <StatusBadge status={selected.schedule.status} /></p>
-                  <p className="mt-1.5 text-[13px] text-mutedSlate">{selected.schedule.date} · {selected.schedule.start_time}–{selected.schedule.end_time}</p>
-                  <p className="text-[13px] text-mutedSlate">{selected.schedule.venue_or_link}</p>
-                  {!!selected.schedule.conflicts?.length && (
-                    <ul className="mt-3 list-disc space-y-1 pl-5 text-xs leading-5 text-[#9c2b2b]">
-                      {selected.schedule.conflicts.map((c) => <li key={c.schedule_id}>{c.stage_label} {c.group} on {c.date} {c.start_time}-{c.end_time} ({c.conflicting_panelists.join(', ')})</li>)}
-                    </ul>
-                  )}
-                  {selected.schedule.status !== 'confirmed' && (
-                    <button type="button" onClick={confirm} disabled={busy} className="rk-btn-success rk-btn-sm mt-4 disabled:opacity-50">Confirm schedule</button>
-                  )}
-                </>
-              ) : <p className="mt-2 text-[13px] text-mutedSlate">No schedule proposed for this attempt.</p>}
-            </div>
-          </div>
-        )}
-      </Panel>
+      {selected && <Panel id="schedules" title="Defense schedule" className="mb-6">
+        <p>{selected.scheduling_status_label} · {selected.approval_status_label}</p>
+        {selected.schedule && <p>{selected.schedule.date} · {selected.schedule.start_time}–{selected.schedule.end_time} · {selected.schedule.venue_or_link}</p>}
+      </Panel>}
 
       <Panel
         id="clearance"

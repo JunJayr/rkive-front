@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
+import { emptySchedule, ScheduleFields, scheduleSummary, useScheduleCheck } from '@/components/common/workflow/DefenseScheduleFields';
 import { ClipboardList } from 'lucide-react';
 import { ActionSpinner, Notice } from '@/components/common/Feedback';
 import { InvitationDrawer } from '@/components/common/panel/InvitationCard';
@@ -30,6 +32,8 @@ function DefenseDrawer({ summary, ...props }: DrawerProps & { summary: Summary }
   const registration = useGetPanelRegistrationQuery(undefined, { skip: !pending || adviser });
   const profile = useGetUserProfileQuery(undefined, { skip: !pending || adviser });
   const [endorse] = useEndorseApplicationMutation();
+  const [schedule, setSchedule] = useState(emptySchedule);
+  const warning = useScheduleCheck(id!, schedule, adviser && pending);
   const [record] = useDecideApplicationMutation();
   const [attach, attachment] = useAttachSignatureMutation();
   const app = detail.currentData?.attempt === summary.attempt ? detail.currentData : undefined;
@@ -44,10 +48,14 @@ function DefenseDrawer({ summary, ...props }: DrawerProps & { summary: Summary }
   const pastReview = 'decision' in summary && !decisions.some(d => d.approval_id === summary.evaluation_id) ? summary : null;
   const loading = detail.isLoading || registration.isLoading || profile.isLoading;
   return <ReviewDrawer {...props} busy={attachment.isLoading}
-    blockApproval={!adviser && !signatureReady ? 'Save your signature in Account settings before approving.' : undefined}
-    confirmApproval={`Your saved signature will be attached to “${item.title}”. This decision is final for this attempt.`}
+    beforeActions={adviser && canAct && <Section title="Defense Schedule">
+      <ScheduleFields value={schedule} change={setSchedule} warning={warning} />
+    </Section>}
+    blockApproval={adviser ? warning : !signatureReady ? 'Save your signature in Account settings before approving.' : undefined}
+    confirmApproval={`${adviser ? scheduleSummary(schedule) + '. ' : ''}Your saved signature will be attached to "${item.title}". This decision is final for this attempt.`}
     decide={canAct ? (decision, reason, comments) => adviser
-      ? endorse({ applicationID: app.application_id, attempt: app.attempt, endorsed: decision === 'approved', comments: reason }).unwrap()
+      ? endorse({ applicationID: app.application_id, attempt: app.attempt, stage: app.stage,
+          schedule: decision === 'approved' ? schedule : undefined, endorsed: decision === 'approved', comments: reason }).unwrap()
       : record({ applicationID: app.application_id, attempt: app.attempt, comments, reason: decision === 'approved' ? '' : reason,
         decision: decision === 'approved' ? 'approve' : decision === 'rejected' ? 'reject' : 'revision' }).unwrap() : undefined}>
     <Submission title={item.title} department={item.department} adviser={summary.adviser_name}
@@ -118,6 +126,6 @@ export function DefenseReviews({ stage, label }: { stage: Stage; label: string }
     loading={queries.some(q => q.isLoading)} failed={queries.some(q => q.isError)}
     onRetry={() => queries.forEach(q => void q.refetch())}>
     {(item, close) => item.kind === 'invitation' ? <InvitationDrawer invitation={item.invitation} close={close} />
-      : <DefenseDrawer item={item} category={label} summary={item.app} close={close} />}
+      : <DefenseDrawer key={`${item.app.application_id}-${item.app.attempt}`} item={item} category={label} summary={item.app} close={close} />}
   </ReviewQueue>;
 }

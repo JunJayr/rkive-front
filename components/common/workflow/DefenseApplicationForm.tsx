@@ -41,7 +41,7 @@ import { departmentsMatch, facultyDepartmentValue } from './facultyGroups';
 import { card, heading, disclosure, chevron, Table, Cell, Subheading, TeamTable, TeamEditor } from './ApplicationLayout';
 import { DefenseStatus, PanelApprovals } from './DefenseStatus';
 import { Documents } from './ReviewContent';
-import { Notice, StatusBadge } from '@/components/common/Feedback';
+import { Notice } from '@/components/common/Feedback';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 import { useDepartmentOptions } from '@/hooks';
@@ -75,8 +75,6 @@ interface FormState {
   research_title: string;
   lead_researcher: string;
   lead_contactno: string;
-  datetime_defense: string;
-  place_defense: string;
   documenter: string;
 }
 
@@ -91,35 +89,8 @@ const emptyForm: FormState = {
   research_title: '',
   lead_researcher: '',
   lead_contactno: '',
-  datetime_defense: '',
-  place_defense: '',
   documenter: '',
 };
-
-function localInputValue(value?: string | null): string {
-  if (!value) return '';
-  const parsed = new Date(value);
-  if (!Number.isNaN(parsed.getTime())) {
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`;
-  }
-  const match = value.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/);
-  return match ? `${match[1]}T${match[2]}` : '';
-}
-
-function documentDateValue(value: string): string {
-  if (!value) return '';
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return value;
-  return parsed.toLocaleString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-    hour12: true,
-  });
-}
 
 function errorText(error: unknown): string {
   const data = (error as { data?: Record<string, unknown> })?.data;
@@ -142,6 +113,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
 
   const { currentData: application, isError: failed, refetch: refetchApplication } = useGetApplicationQuery(applicationId ?? 0, {
     skip: !applicationId,
+    pollingInterval: 30000, refetchOnMountOrArgChange: true,
   });
   const nominationId = application ? application.nomination_id : workflowStatus?.stages.find(item => item.key === 'panel_nomination')?.nomination_id;
   const { currentData: nomination } = useGetPanelNominationQuery(nominationId ?? 0, { skip: !!applicationId || !nominationId });
@@ -211,8 +183,6 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       research_title: application.research_title || '',
       lead_researcher: application.lead_researcher || '',
       lead_contactno: application.lead_contactno || '',
-      datetime_defense: localInputValue(application.datetime_defense),
-      place_defense: application.place_defense || '',
       documenter: application.documenter || '',
     });
     const saved = (application.proponents || []).map((item: Proponent) => {
@@ -295,8 +265,6 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
     research_title: form.research_title,
     lead_researcher: form.lead_researcher,
     lead_contactno: form.lead_contactno,
-    datetime_defense: form.datetime_defense,
-    place_defense: form.place_defense,
     documenter: form.documenter,
     proponents: applicantProponents,
   };
@@ -331,7 +299,6 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
         ...applicationPayload,
         ...coResearchers,
         application_id: id,
-        datetime_defense: documentDateValue(form.datetime_defense),
       };
       const url = stage === 'concept'
         ? await generateConcept(documentPayload as any).unwrap()
@@ -387,7 +354,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `defense_application_${applicationId}.docx`;
+      link.download = `defense_application_${applicationId}.pdf`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -405,8 +372,6 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       && form.research_title.trim()
       && form.lead_researcher.trim()
       && form.lead_contactno.trim()
-      && form.datetime_defense
-      && form.place_defense.trim()
       && form.documenter.trim()
       && applicantProponents.length >= 1
   );
@@ -442,7 +407,6 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
   const leadIndex = people.findIndex(person => person.name.trim().toLowerCase() === lead.toLowerCase());
   if (lead && leadIndex < 0) people.unshift({ id: 0, name: lead, email: application?.student_email || '' });
   const schedule = application?.schedule;
-  const proposed = form.datetime_defense ? new Date(form.datetime_defense) : null;
   const blockers = application?.status === 'draft' && stageState?.available ? application.submit_blockers : [];
   const canManageAssignments = !nominationId && canDirectReplace && !application?.panel_locked && (isDeanUser || application?.status !== 'approved');
   const field = (name: keyof FormState, label: string, type = 'text', placeholder?: string) => (
@@ -482,21 +446,15 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       )}
       <section>
         <Subheading icon={<FiCalendar aria-hidden />}>Defense Schedule</Subheading>
-        {schedule && <p className="mb-2 text-xs font-semibold text-mutedSlate">Requested schedule</p>}
-        {editable ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {field('datetime_defense', 'Defense Date & Time', 'datetime-local')}
-            {field('place_defense', 'Venue or Link', 'text', 'Room or meeting link')}
-          </div>
-        ) : (
-          <Information entries={[
-            ['Date', proposed?.toLocaleDateString(undefined, { dateStyle: 'long' }) || application?.datetime_defense || ''],
-            ['Time', proposed?.toLocaleTimeString(undefined, { timeStyle: 'short' }) || ''],
-            ['Venue or Link', form.place_defense],
-          ]} />
-        )}
+        <p className="text-sm font-semibold text-ink">{application?.scheduling_status_label || 'Awaiting Adviser Schedule'}</p>
+        <p className="text-sm text-mutedSlate">{application?.approval_status_label}</p>
         {schedule && <div className="mt-3 space-y-2">
-          <StatusBadge status={schedule.status} label={`${schedule.status} schedule`} />
+          {schedule.reschedule_reason && <p>Reason for rescheduling: {schedule.reschedule_reason}</p>}
+          {(application?.schedule_history?.length ?? 0) > 1 && <details>
+            <summary className="cursor-pointer text-sm font-semibold">Previous schedules</summary>
+            {application?.schedule_history?.slice(1).map(row => <p key={row.schedule_id}>
+              {row.date} · {row.start_time}–{row.end_time} · {row.venue_or_link}</p>)}
+          </details>}
           <Information entries={[['Date', schedule.date], ['Time', `${schedule.start_time}–${schedule.end_time}`], ['Venue or Link', schedule.venue_or_link]]} />
           {schedule.conflicts?.map(conflict => <p key={conflict.schedule_id} className="text-xs text-danger">
             Schedule conflict: {conflict.date} · {conflict.start_time}–{conflict.end_time} · {conflict.conflicting_panelists.join(', ')}

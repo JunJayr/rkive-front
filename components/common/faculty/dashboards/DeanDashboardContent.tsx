@@ -60,7 +60,7 @@ export function DeanDashboardContent() {
     isError,
     error,
     refetch,
-  } = useGetApplicationsQuery({ scope: 'all' });
+  } = useGetApplicationsQuery({ scope: 'all' }, { pollingInterval: 30000, refetchOnMountOrArgChange: true });
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const { data: detail } = useGetApplicationQuery(selectedId ?? 0, { skip: !selectedId });
   const [getSignedForm] = useLazyGetSignedFormQuery();
@@ -94,7 +94,7 @@ export function DeanDashboardContent() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `defense_application_${selected.application_id}.docx`;
+      link.download = `defense_application_${selected.application_id}.pdf`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -228,7 +228,9 @@ export function DeanDashboardContent() {
                         <div><dt className="font-bold text-mutedSlate">Lead researcher</dt><dd className="mt-0.5 text-sm text-ink">{selected.lead_researcher || '—'}</dd></div>
                         <div><dt className="font-bold text-mutedSlate">Proponents</dt><dd className="mt-0.5 text-sm text-ink">{selected.proponents?.length ? selected.proponents.map((p) => (typeof p === 'string' ? p : p.name)).filter(Boolean).join('; ') : '—'}</dd></div>
                         <div><dt className="font-bold text-mutedSlate">Panel signatures</dt><dd className="mt-0.5 text-sm text-ink">{selected.panel_confirmations ? `${selected.panel_confirmations.approved.length} approved` : '—'}</dd></div>
-                        <div><dt className="font-bold text-mutedSlate">Official form</dt><dd className="mt-0.5 text-sm text-ink">{selected.signed_form_ready ? 'Ready — all approvals and signatures complete' : 'Locked until Dean final approval'}</dd></div>
+                        <div><dt className="font-bold text-mutedSlate">Defense schedule</dt><dd>{selected.scheduling_status_label} · {selected.approval_status_label}
+                          {selected.schedule && <p>{selected.schedule.date} · {selected.schedule.start_time}–{selected.schedule.end_time} · {selected.schedule.venue_or_link}</p>}</dd></div>
+                        <div><dt className="font-bold text-mutedSlate">Official form</dt><dd className="mt-0.5 text-sm text-ink">{selected.signed_form_ready ? 'Ready — all approvals and signatures complete' : selected.signed_form_reason || 'Locked until Dean final approval'}</dd></div>
                       </dl>
                       {selected.signed_form_ready && (
                         <button

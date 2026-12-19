@@ -106,7 +106,7 @@ export function Documents({ path, file, signed, inline, generatedUrl, onClose }:
       const url = URL.createObjectURL(data);
       const a = document.createElement('a');
       a.href = url;
-      a.download = action === 'signed' ? 'signed-defense.docx' : file!.split('/').pop()!;
+      a.download = action === 'signed' ? 'signed-defense.pdf' : file!.split('/').pop()!;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) { setError(workflowErrorText(err)); }

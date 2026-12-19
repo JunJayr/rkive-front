@@ -126,6 +126,7 @@ export function DefenseStatus({ app, stage, workflow, gate, refresh }: {
           </Link>
         )}
       </div>
+      <p className="mt-3 text-sm text-ink">{app?.scheduling_status_label || 'Awaiting Adviser Schedule'} · {app?.approval_status_label || 'Draft'}</p>
       {schedule?.status === 'confirmed' && <p className="mt-3 break-words text-sm text-ink">
         <strong>Confirmed schedule:</strong> {schedule.date} · {schedule.start_time}–{schedule.end_time} · {schedule.venue_or_link}
       </p>}

@@ -1,7 +1,8 @@
 'use client';
 
+import { ScheduleActions } from './DefenseScheduleFields';
 import { useMemo, useState } from 'react';
-import { AlertCircle, CalendarDays, ChevronLeft, ChevronRight, Clock, LayoutList, MapPin, Users } from 'lucide-react';
+import { AlertCircle, CalendarDays, ChevronLeft, ChevronRight, Clock, LayoutList, MapPin } from 'lucide-react';
 
 import { EmptyState, StatusBadge } from '@/components/common/Feedback';
 import type { DefenseSchedule } from '@/redux/features/authApiSlice';
@@ -59,11 +60,11 @@ export default function ScheduleCalendar({
     }
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [sorted]);
 
   const [view, setView] = useState<ViewMode>('calendar');
-  const [cursor, setCursor] = useState(initialMonth);
+  const [month, setMonth] = useState<typeof initialMonth>();
+  const cursor = month ?? initialMonth;
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [range, setRange] = useState<RangeFilter>('all');
 
@@ -96,7 +97,8 @@ export default function ScheduleCalendar({
   }, [filteredForAgenda]);
 
   const moveMonth = (delta: number) => {
-    setCursor((c) => {
+    setMonth((previous) => {
+      const c = previous ?? cursor;
       const next = new Date(c.year, c.month + delta, 1);
       return { year: next.getFullYear(), month: next.getMonth() };
     });
@@ -140,7 +142,7 @@ export default function ScheduleCalendar({
     <li key={schedule.schedule_id} className="rk-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge status={schedule.status} />
+          <StatusBadge status={schedule.status} label={schedule.scheduling_status_label} />
           <span className="text-xs font-semibold text-ink">{schedule.stage_label}</span>
           {schedule.department ? <span className="text-xs text-mutedSlate">{schedule.department}</span> : null}
         </div>
@@ -158,12 +160,14 @@ export default function ScheduleCalendar({
       <p className="mt-1 flex items-center gap-1.5 text-xs text-mutedSlate">
         <MapPin size={13} aria-hidden /> {schedule.venue_or_link || 'Venue to be announced'}
       </p>
-      {!!schedule.panelists?.length && (
-        <p className="mt-1 flex items-start gap-1.5 text-xs text-mutedSlate">
-          <Users className="mt-0.5 shrink-0" size={13} aria-hidden />
-          <span>Panelists: {schedule.panelists.join(', ')}</span>
-        </p>
-      )}
+      <p className="mt-2 text-sm font-semibold text-ink">{schedule.approval_status_label}</p>
+      <details className="mt-2 text-sm" open={view === 'calendar' || undefined}>
+        <summary className="cursor-pointer font-semibold text-brandNavy">Defense details</summary>
+        <p className="mt-2">Panel chair: {schedule.panel_chair || 'Unassigned'}</p>
+        <p>Panel members: {schedule.panel_members?.join(', ') || 'Unassigned'}</p>
+        {schedule.reschedule_reason && <p>Revision {schedule.revision_number}: {schedule.reschedule_reason}</p>}
+        <ScheduleActions schedule={schedule} />
+      </details>
       {!!schedule.conflicts?.length && (
         <div className="mt-3 flex items-start gap-2 rounded-lg border border-danger/25 bg-danger/10 p-3 text-xs leading-5 text-[#9c2b2b]">
           <AlertCircle className="mt-0.5 shrink-0" size={14} aria-hidden />
@@ -242,7 +246,7 @@ export default function ScheduleCalendar({
                     <span className="mt-0.5 block space-y-0.5">
                       {daySchedules.slice(0, 2).map((s) => (
                         <span key={s.schedule_id} className={`block truncate rounded px-1 py-0.5 text-[10px] font-semibold leading-tight ${isSelected ? 'bg-white/20 text-white' : 'bg-brandNavy-50 text-brandNavy'}`}>
-                          {s.start_time} {s.stage_label}
+                          {s.start_time} {s.stage_label} · {s.research_title}
                         </span>
                       ))}
                       {daySchedules.length > 2 ? (

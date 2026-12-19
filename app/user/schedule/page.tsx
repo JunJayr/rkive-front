@@ -22,7 +22,7 @@ import {
  * to view are shown.
  */
 export default function StudentSchedulePage() {
-  const { data: applications = [], isLoading, isError, error, refetch } = useGetApplicationsQuery({ scope: 'mine' });
+  const { data: applications = [], isLoading, isError, error, refetch } = useGetApplicationsQuery({ scope: 'mine' }, { pollingInterval: 30000, refetchOnMountOrArgChange: true });
 
   const schedules = useMemo<DefenseSchedule[]>(
     () => applications.flatMap((app) => (app.schedule ? [app.schedule] : [])),

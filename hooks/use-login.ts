@@ -12,21 +12,21 @@ export function useServerRole() {
   return useCallback(async () => {
     const role = await getRole({}).unwrap();
     if (!role.is_active) throw new Error('Inactive session');
-    const roles = normalizeRoles(
-      role.roles?.length
-        ? role.roles
-        : role.role || role.account_type
-          ? [role.role || role.account_type]
-          : [],
-    );
-    const accountType = normalizeAccountType(role.role || role.account_type || roles[0]);
-    const admin = roles.includes('admin') || accountType === 'admin';
+    const hasRolesField = Array.isArray(role.roles);
+    const roles = hasRolesField
+      ? normalizeRoles(role.roles)
+      : normalizeRoles(role.role || role.account_type ? [role.role || role.account_type] : []);
+    const rawAccountType = normalizeAccountType(role.role || role.account_type || roles[0]);
+    const accountType = roles.length ? rawAccountType : (hasRolesField ? ('student' as AccountType) : rawAccountType);
+    const admin = roles.includes('admin') || (!hasRolesField && accountType === 'admin');
     const head = roles.includes('department_head');
     const panel = roles.includes('panel');
     const dean = roles.includes('dean');
-    const student = roles.includes('student') || (!roles.length && accountType === 'student');
+    // A multi-role payload with no active roles must stay role-less (no
+    // fallback student workspace) so revoked/expired faculty land on /no-access.
+    const student = roles.includes('student') || (!hasRolesField && accountType === 'student');
     dispatch(setAuthLogin({
-      accountType: roles.includes('student') ? 'student' : roles.includes('admin') ? 'admin' : accountType,
+      accountType: roles.includes('student') ? 'student' : roles.includes('admin') ? 'admin' : (roles[0] || accountType),
       roles: roles as AccountType[],
       permissions: role.permissions || [],
       isActive: true, isStaff: admin, isSuperuser: admin,
