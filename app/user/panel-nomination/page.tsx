@@ -1,10 +1,10 @@
 'use client';
 
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect } from 'react';
 import Link from 'next/link';
 import {
   FiArrowLeft, FiArrowRight, FiChevronDown, FiDownload,
-  FiFileText, FiPlus, FiSend, FiTrash2, FiUser, FiUsers,
+  FiFileText, FiSend, FiUser, FiUsers,
 } from 'react-icons/fi';
 import { useDepartmentOptions, usePanelGeneration } from '@/hooks';
 import { Notice, StatusBadge } from '@/components/common/Feedback';
@@ -12,7 +12,6 @@ import Sidebar from '@/components/common/Sidebar';
 import Spinner from '@/components/common/Spinner';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
-import { FacultySelector } from '@/components/common/workflow/FacultySelector';
 import { facultyDepartmentValue } from '@/components/common/workflow/facultyGroups';
 import Layout from '@/components/utils/Layout';
 import { completedSteps, stages, submissionEvents } from './progress';
@@ -30,9 +29,7 @@ function nextStep(form: FormState) {
       : 'Review the feedback, update the form and resubmit for adviser endorsement.';
     case 'pending':
     case 'submitted': return 'Panel invitations will be sent once your adviser endorses the nomination.';
-    case 'replacement_required': return form.nomination?.permissions?.can_submit
-      ? 'Replace declined panelists and resubmit. After adviser endorsement, the chair and members must accept again.'
-      : 'The research group must replace declined panelists and resubmit.';
+    case 'replacement_required': return 'Your adviser has been asked to replace declined panelists. Review the new roster and resubmit when it is ready.';
     case 'approved': return form.conceptAvailable
       ? 'You can now open your Concept Defense application.'
       : 'Download the official form from the Oral Examination Panel below.';
@@ -78,13 +75,9 @@ function NominationStatus({ form }: { form: FormState }) {
 }
 
 function Invitations({ form }: { form: FormState }) {
-  const { nomination, registrationApproved, busy, facultyList, facultyLoading, fields, resubmitReplacements } = form;
-  const [choices, setChoices] = useState<Record<number, string>>({});
+  const { nomination } = form;
   const invitations = nomination?.panel_invitations ?? [];
   if (!invitations.length) return null;
-  const declined = invitations.filter(member => member.response === 'declined');
-  const replacing = declined.length > 0 && form.status === 'replacement_required'
-    && registrationApproved && nomination?.permissions?.can_submit;
   const accepted = invitations.filter(member => member.response === 'accepted').length;
   return (
     <section className={card} aria-labelledby="invitation-title">
@@ -95,7 +88,6 @@ function Invitations({ form }: { form: FormState }) {
       <Table title="Panel invitations" columns={['Panelist', 'Role', 'Responded', 'Status']}>
         {invitations.map(member => {
           const id = member.assignment_id;
-          const change = (value: string) => setChoices(prev => ({ ...prev, [id]: value }));
           return (
             <Fragment key={id}>
               <tr>
@@ -106,23 +98,11 @@ function Invitations({ form }: { form: FormState }) {
                   : '—'}</Cell>
                 <Cell label="Status"><StatusBadge status={member.response} label={member.response === 'accepted' ? 'Accepted' : member.response === 'declined' ? 'Declined' : 'Pending'} /></Cell>
               </tr>
-              {member.response === 'declined' && (member.response_reason || replacing) && (
+              {member.response === 'declined' && member.response_reason && (
                 <tr>
                   <td colSpan={4}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       {member.response_reason && <p className="text-xs text-danger"><strong>Decline reason:</strong> {member.response_reason}</p>}
-                      {replacing && (choices[id] === undefined ? (
-                        <button type="button" className="rk-btn-secondary rk-btn-sm" disabled={busy}
-                          aria-label={`Replace panelist ${member.name}`} onClick={() => change('')}>Replace Panelist</button>
-                      ) : (
-                        <div className="w-full">
-                          <label htmlFor={`replacement-${id}`} className="rk-label">Replacement for {member.name}</label>
-                          <FacultySelector id={`replacement-${id}`} faculty={facultyList} department={fields.department}
-                            isLoading={facultyLoading} disabled={busy} value={choices[id]} onChange={change}
-                            disabledIds={[...form.roster.map(row => row.faculty_id), ...declined
-                              .filter(other => other.assignment_id !== id).map(other => choices[other.assignment_id])].filter(Boolean)} />
-                        </div>
-                      ))}
                     </div>
                   </td>
                 </tr>
@@ -131,17 +111,6 @@ function Invitations({ form }: { form: FormState }) {
           );
         })}
       </Table>
-      {replacing && (
-        <div className="mt-4 flex justify-end">
-          <button type="button" className="rk-btn-amber disabled:opacity-50"
-            disabled={busy || declined.some(m => !choices[m.assignment_id])}
-            onClick={() => void resubmitReplacements(Object.fromEntries(declined.map(
-              m => [m.assignment_id, Number(choices[m.assignment_id])],
-            )))}>
-            <FiSend aria-hidden /> Resubmit Nomination
-          </button>
-        </div>
-      )}
     </section>
   );
 }
@@ -206,8 +175,7 @@ function SubmittedPanel({ form }: { form: FormState }) {
 function Editor({ form }: { form: FormState }) {
   const {
     fields, changeField, busy, proponents, changeProponent, removeProponent, addProponent,
-    roster, roleLabel, facultyList, facultyLoading, changeFaculty, removePanelMember,
-    addPanelMember, blockers, handleSubmit, needsRevision,
+    roster, roleLabel, facultyList, blockers, handleSubmit, needsRevision,
   } = form;
   const departments = useDepartmentOptions(fields.department);
   const canSubmit = form.nomination?.permissions?.can_submit !== false;
@@ -247,28 +215,17 @@ function Editor({ form }: { form: FormState }) {
         <TeamEditor title="Research Proponents" {...{ proponents, busy, changeProponent, addProponent, removeProponent }} />
         <section>
           <Subheading icon={<FiUser aria-hidden />}>Nominated Adviser and Panel</Subheading>
-          <p className="mb-3 text-xs text-mutedSlate">Select an adviser, a chair and at least two other panelists. Changing the adviser here does not affect registration.</p>
-          <div className="space-y-3">
-            {roster.map(row => (
-              <div key={row.id} className="grid grid-cols-[1fr_auto] items-center gap-2 sm:grid-cols-[10rem_minmax(0,1fr)_2.5rem]">
-                <label htmlFor={`faculty-${row.id}`} className="text-xs font-bold text-ink max-sm:col-span-2">{roleLabel(row.role)}</label>
-                <div className="min-w-0">
-                  <FacultySelector id={`faculty-${row.id}`} aria-label={roleLabel(row.role)}
-                    faculty={facultyList} isLoading={facultyLoading} value={row.faculty_id}
-                    onChange={id => changeFaculty(row.id, id)} department={fields.department} disabled={busy}
-                    disabledIds={roster.filter(other => other.id !== row.id && other.faculty_id).map(other => other.faculty_id)}
-                    placeholder={`Select ${roleLabel(row.role)}`} />
-                </div>
-                {!['adviser', 'panel_chair', 'panel1'].includes(row.role) && (
-                  <button type="button" onClick={() => removePanelMember(row.id)} aria-label={`Remove ${roleLabel(row.role)}`}
-                    className="rounded-lg p-3 text-danger hover:bg-danger/10" disabled={busy}><FiTrash2 aria-hidden /></button>
-                )}
-              </div>
-            ))}
-          </div>
-          <button type="button" onClick={addPanelMember} disabled={busy} className="rk-btn-secondary rk-btn-sm mt-3">
-            <FiPlus aria-hidden /> Add Panel Member
-          </button>
+          <p className="mb-3 text-xs text-mutedSlate">Your adviser manages this roster. Review the assignments before submitting.</p>
+          <Table title="Assigned faculty" columns={['Role', 'Faculty Member', 'Department']}>
+            {roster.map(row => {
+              const person = facultyList.find(f => String(f.facultyID) === row.faculty_id);
+              return <tr key={row.role}>
+                <Cell label="Role">{roleLabel(row.role)}</Cell>
+                <Cell label="Faculty Member">{person?.name || form.nomination?.faculty_roster.find(m => m.role === row.role)?.name || 'Awaiting assignment'}</Cell>
+                <Cell label="Department">{person ? facultyDepartmentValue(person) : '—'}</Cell>
+              </tr>;
+            })}
+          </Table>
         </section>
         {!!blockers.length && (
           <ul className="list-disc space-y-1 rounded-md bg-warning/10 py-3 pl-8 pr-3 text-xs text-[#7c4a08]">
@@ -277,9 +234,9 @@ function Editor({ form }: { form: FormState }) {
         )}
         {canSubmit && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-brandBorder pt-4">
-            <p className="text-xs text-mutedSlate">Your changes are saved on submission.</p>
+            <button type="button" className="rk-btn-secondary" disabled={busy} onClick={() => void form.handleSaveDraft()}>Save draft</button>
             <button type="submit" disabled={busy || !!blockers.length} className="rk-btn-amber disabled:opacity-50 max-sm:w-full">
-              <FiSend aria-hidden /> {needsRevision ? 'Resubmit' : 'Submit'} Nomination
+              <FiSend aria-hidden /> {needsRevision || form.attempt > 1 ? 'Resubmit' : 'Submit'} Nomination
             </button>
           </div>
         )}

@@ -10,6 +10,7 @@ import PanelBreadcrumbs from '@/components/common/panel/PanelBreadcrumbs';
 import PaginationBar from '@/components/common/panel/PaginationBar';
 import { EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
+import ManagePanelRoster from '@/components/common/workflow/ManagePanelRoster';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 import Panel from '@/components/common/workflow/Panel';
 import StatCard from '@/components/common/workflow/StatCard';
@@ -129,6 +130,7 @@ function AssignedStudentsInner() {
         <StatCard label="Completed defenses" value={stats?.completed_defenses ?? 0} icon={CheckCircle2} tone="success" detail="Approved applications" />
       </section>
 
+      <ManagePanelRoster />
       <Panel title="Students" description="Search and filter across all students and groups assigned to you. Results are paginated by the server." padded={false} className="mb-6">
         <div className="border-b border-brandBorder p-4 sm:p-5">
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">

@@ -132,12 +132,12 @@ function errorText(error: unknown): string {
 export default function DefenseApplicationForm({ stage }: { stage: DefenseStage }) {
   const { data: profile } = useGetUserProfileQuery();
   const { leadResearcher: registeredLead, department: registeredDepartment, proponents: registeredProponents, isLoading: registrationLoading } = useRegisteredStudentInfo();
-  const { data: workflowStatus, isLoading: statusLoading, isError: statusError, refetch: refetchWorkflow } = useGetWorkflowStatusQuery();
+  const { data: workflowStatus, isLoading: statusLoading, isError: statusError, refetch: refetchWorkflow } = useGetWorkflowStatusQuery(undefined, { refetchOnMountOrArgChange: true });
   const { currentData: applications, isLoading: appsLoading, isError: appsError, refetch: refetchApplications } = useGetApplicationsQuery({ stage });
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const stageState = workflowStatus?.stages.find((item) => item.key === stage);
-  const discoveredId = stageState?.application_id ?? applications?.[0]?.application_id ?? null;
+  const discoveredId = stageState ? stageState.application_id : applications?.[0]?.application_id;
   const applicationId = selectedId ?? discoveredId;
 
   const { currentData: application, isError: failed, refetch: refetchApplication } = useGetApplicationQuery(applicationId ?? 0, {
@@ -226,23 +226,25 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
     setProponents(saved.length ? saved : [{ id: nextProponentId.current++, name: '', email: '' }]);
   }, [application]);
 
-  // Prefill from the student's approved academic registration for NEW
-  // applications only. Never overwrite values loaded from an existing
-  // application, and never write these edits back to registration records.
+  // The server selects the approved predecessor by group, independently of title edits.
+  const prefill = stageState?.prefill;
   useEffect(() => {
-    if (registrationLoading || application || applicationId || seededRegistrationRef.current) return;
-    if (!registeredLead && !registeredDepartment) return;
+    if (!stageState?.available || registrationLoading || application || applicationId || seededRegistrationRef.current) return;
+    if (!prefill && !registeredLead && !registeredDepartment) return;
     seededRegistrationRef.current = true;
     setForm((prev) => ({
       ...prev,
-      department: prev.department || registeredDepartment || '',
-      lead_researcher: prev.lead_researcher || registeredLead || '',
+      department: prev.department || prefill?.department || registeredDepartment || '',
+      lead_researcher: prev.lead_researcher || prefill?.lead_researcher || registeredLead || '',
+      lead_contactno: prev.lead_contactno || prefill?.lead_contactno || '',
+      research_title: prev.research_title || prefill?.research_title || '',
     }));
-  }, [registrationLoading, application, applicationId, registeredLead, registeredDepartment]);
+  }, [registrationLoading, application, applicationId, registeredLead, registeredDepartment, stageState?.available, prefill]);
 
   useEffect(() => {
-    if (application || applicationId || seededProponentsRef.current) return;
-    if (registeredProponents.length === 0) return;
+    if (!stageState?.available || application || applicationId || seededProponentsRef.current) return;
+    const source = prefill?.proponents ?? registeredProponents;
+    if (source.length === 0) return;
     setProponents((prev) => {
       const hasUserInput = prev.some((row) => row.name.trim() || row.email.trim());
       if (hasUserInput) {
@@ -250,7 +252,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
         return prev;
       }
       seededProponentsRef.current = true;
-      const seeded = registeredProponents.map((item, index) => ({
+      const seeded = source.map((item, index) => ({
         id: index + 1,
         name: item.name || '',
         email: item.email || '',
@@ -258,7 +260,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       nextProponentId.current = seeded.length + 1;
       return seeded;
     });
-  }, [application, applicationId, registeredProponents]);
+  }, [application, applicationId, registeredProponents, stageState?.available, prefill]);
 
   const refresh = async () => {
     await Promise.all([refetchWorkflow(), refetchApplications(), applicationId ? refetchApplication() : Promise.resolve()]);
@@ -308,7 +310,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       await refresh();
       return applicationId;
     }
-    const created = await createApplication({ ...applicationPayload, stage }).unwrap();
+    const created = await createApplication({ ...applicationPayload, stage, nomination_id: nominationId }).unwrap();
     setSelectedId(created.application_id);
     loadedRef.current = '';
     await refresh();
@@ -409,8 +411,11 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       && applicantProponents.length >= 1
   );
   const signedFormReady = Boolean(application?.signed_form_ready);
+  const completeRoster = roster.some(m => m.role === 'adviser') && roster.some(m => m.role === 'panel_chair')
+    && new Set(roster.map(m => m.faculty_id)).size >= 4;
   const canSubmit = Boolean(
     editable
+      && completeRoster
       && stageState?.available
       && formComplete
       && (application
@@ -439,8 +444,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
   const schedule = application?.schedule;
   const proposed = form.datetime_defense ? new Date(form.datetime_defense) : null;
   const blockers = application?.status === 'draft' && stageState?.available ? application.submit_blockers : [];
-  const canManageAssignments = canDirectReplace && !application?.panel_locked && (isDeanUser || application?.status !== 'approved');
-  const canRequestChange = !canDirectReplace && !!application?.permissions?.can_submit;
+  const canManageAssignments = !nominationId && canDirectReplace && !application?.panel_locked && (isDeanUser || application?.status !== 'approved');
   const field = (name: keyof FormState, label: string, type = 'text', placeholder?: string) => (
     <div>
       <label htmlFor={name} className="rk-label">{label} <span className="text-danger">*</span></label>
@@ -514,20 +518,21 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
               );
             })}
           </Table>
-        ) : <p className="text-sm text-mutedSlate">No approved roster is attached yet.</p>}
+        ) : null}
+        {!completeRoster && <p className="text-sm text-mutedSlate">Ask your adviser to complete the panel roster before submitting.</p>}
         {!!nominationId && <Link href={`/user/panel-nomination?nomination_id=${nominationId}`} className="rk-link mt-2 inline-flex !text-xs">View nomination #{nominationId}</Link>}
-        {!!application?.panel.length && (canManageAssignments || canRequestChange) && (
+        {!!application?.panel.length && canManageAssignments && (
           <details className="mt-2 text-xs">
             <summary className={`${disclosure} py-2 font-semibold text-brandNavy`}>
-              {canDirectReplace ? 'Manage assignments' : 'Request an assignment change'} <FiChevronDown aria-hidden />
+              Manage assignments <FiChevronDown aria-hidden />
             </summary>
             <AssignmentManager mode="application" applicationId={application.application_id} department={application.department}
               assignments={application.panel.map(member => ({
                 assignmentId: member.assignment_id, role: member.position, label: member.position_label,
                 facultyId: member.faculty_id, name: member.name,
               }))}
-              canDirectReplace={canManageAssignments} canReplaceAdviser={canManageAssignments && canReplaceAdviser}
-              canRequest={canRequestChange} onChanged={() => void refresh()}>
+              canDirectReplace={canManageAssignments} canReplaceAdviser={!nominationId && canReplaceAdviser}
+              canRequest={false} onChanged={() => void refresh()}>
               {actions => <ul className="divide-y divide-brandBorder">
                 {application.panel.map(member => (
                   <li key={member.assignment_id} className="flex flex-wrap items-center justify-between gap-2 py-2">

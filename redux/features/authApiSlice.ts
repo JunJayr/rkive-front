@@ -117,6 +117,19 @@ export interface FacultyRosterEntry {
   title?: string;
 }
 
+export interface RosterGroup {
+  student_id: number;
+  student: string;
+  department: string;
+  research_title: string;
+  nomination_id: number | null;
+  attempt: number;
+  status: string;
+  faculty_roster: FacultyRosterEntry[];
+  declined: number[];
+  can_transfer: boolean;
+}
+
 export interface PanelNominationInput {
   department?: string;
   research_title?: string;
@@ -558,6 +571,7 @@ export interface WorkflowStatus {
     label: string;
     requires: WorkflowStage[];
     available: boolean;
+    prefill?: Pick<WorkflowApplication, 'research_title' | 'lead_researcher' | 'lead_contactno' | 'department' | 'proponents'> | null;
     status: string;
     status_label?: string | null;
     reason?: string;
@@ -1422,6 +1436,18 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: () => '/workflow/status/',
 		providesTags: ['Workflow'],
 	  }),
+	  getRosterGroups: builder.query<RosterGroup[], void>({
+		query: () => '/panel/rosters/',
+		providesTags: ['Workflow'],
+	  }),
+	  updateRoster: builder.mutation<RosterGroup, Pick<RosterGroup, 'student_id' | 'nomination_id' | 'attempt'> & {
+		previous_ids: number[];
+		faculty_roster: { role: string; faculty_id: number }[];
+		reason: string;
+	  }>({
+		query: body => ({ url: '/panel/rosters/', method: 'PUT', body }),
+		invalidatesTags: ['Workflow', 'Notifications'],
+	  }),
 	  getPanelNominations: builder.query<PanelNomination[], { scope?: 'mine' | 'department' | 'adviser' } | void>({
 		query: (arg) => {
 		  const params = new URLSearchParams();
@@ -1443,7 +1469,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: ({ nomination_id, data }) => ({ url: `/panel-nominations/${nomination_id}/`, method: 'PATCH', body: data }),
 		invalidatesTags: ['Workflow'],
 	  }),
-	  submitPanelNomination: builder.mutation<PanelNomination, { nomination_id: number; replacements?: Record<number, number> }>({
+	  submitPanelNomination: builder.mutation<PanelNomination, { nomination_id: number }>({
 		query: ({ nomination_id, ...body }) => ({ url: `/panel-nominations/${nomination_id}/submit/`, method: 'POST', body }),
 		invalidatesTags: ['Workflow', 'Notifications'],
 	  }),
@@ -1677,7 +1703,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: (applicationID) => `/applications/${applicationID}/panel/`,
 		providesTags: ['Workflow'],
 	  }),
-	  assignPanelist: builder.mutation<any, { applicationID: number; faculty_id: number; position: string; replace_assignment_id?: number; correction?: boolean }>({
+	  assignPanelist: builder.mutation<any, { applicationID: number; faculty_id: number; position: string; reason?: string; replace_assignment_id?: number; correction?: boolean }>({
 		query: ({ applicationID, ...body }) => ({ url: `/applications/${applicationID}/panel/`, method: 'POST', body }),
 		invalidatesTags: ['Workflow'],
 	  }),
@@ -1939,6 +1965,8 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useLazyGetProfileSignatureImageQuery,
 	useGetWorkflowStatusQuery,
 	useGetPanelNominationsQuery,
+	useGetRosterGroupsQuery,
+	useUpdateRosterMutation,
 	useGetPanelNominationQuery,
 	useCreatePanelNominationMutation,
 	useUpdatePanelNominationMutation,

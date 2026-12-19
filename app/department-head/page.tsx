@@ -23,6 +23,7 @@ import {
   StudentRegistrationReviewQueue,
 } from '@/components/common/workflow/Registrations';
 import { FacultySelector } from '@/components/common/workflow/FacultySelector';
+import ManagePanelRoster from '@/components/common/workflow/ManagePanelRoster';
 import AssignmentManager from '@/components/common/workflow/AssignmentManager';
 import ScheduleCalendar from '@/components/common/workflow/ScheduleCalendar';
 import StatCard from '@/components/common/workflow/StatCard';
@@ -45,6 +46,7 @@ export default function DepartmentHeadPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [appQuery, setAppQuery] = useState('');
   const [facultyId, setFacultyId] = useState('');
+  const [assignmentReason, setAssignmentReason] = useState('');
   const [position, setPosition] = useState('panel1');
   const [scheduleForm, setScheduleForm] = useState({ date: '', start_time: '', end_time: '', venue_or_link: '' });
   const [busy, setBusy] = useState(false);
@@ -106,7 +108,7 @@ export default function DepartmentHeadPage() {
   };
 
   const activePanel = selected?.panel || [];
-  const awaitingNomination = selected?.nomination_id && selected.stage === 'concept'
+  const awaitingNomination = selected?.nomination_id
     && selected.stage_gate?.missing?.includes('panel_nomination');
   const availableFaculty = faculty?.filter((f) => !activePanel.some((a) => a.faculty_id === f.facultyID)) || [];
 
@@ -116,9 +118,11 @@ export default function DepartmentHeadPage() {
       await assignPanelist({
         applicationID: selected.application_id,
         faculty_id: Number(facultyId),
+        reason: assignmentReason.trim(),
         position,
       }).unwrap();
       setFacultyId('');
+      setAssignmentReason('');
     }, 'Panelist assignment saved.');
   };
 
@@ -178,6 +182,7 @@ export default function DepartmentHeadPage() {
         <PanelRegistrationReviewQueue />
       </section>
 
+      <ManagePanelRoster />
       <section id="nominations" className="mb-6">
         <DepartmentHeadNominationReviews />
       </section>
@@ -256,7 +261,7 @@ export default function DepartmentHeadPage() {
                 <DhRecommendCard application={selected} />
 
                 {awaitingNomination ? <p className="text-sm text-mutedSlate">
-                  Students replace declined nominees and resubmit for Adviser endorsement. Final review opens once the chair and members accept.
+                  Manage this group&apos;s roster above. Roster changes restart required approvals; completed defenses stay unchanged.
                 </p> : <>
                 <p className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-xs leading-5 text-[#7c4a08]">
                   Panel replacement: declined invitations above must be replaced before final approval.
@@ -283,7 +288,6 @@ export default function DepartmentHeadPage() {
                     <div>
                       <label htmlFor="dh-position" className="rk-label">Position</label>
                       <select id="dh-position" value={position} onChange={(e) => setPosition(e.target.value)} className="rk-input">
-                        <option value="adviser">Research Adviser</option>
                         <option value="panel_chair">Panel Chair</option>
                         <option value="panel1">Member 1</option>
                         <option value="panel2">Member 2</option>
@@ -291,7 +295,10 @@ export default function DepartmentHeadPage() {
                         <option value="extra">Additional Member</option>
                       </select>
                     </div>
-                    <button type="button" onClick={assign} disabled={busy || !facultyId} className="rk-btn-primary disabled:opacity-50">Assign</button>
+                    <label className="rk-label">Reason for assignment
+                      <input className="rk-input" value={assignmentReason} onChange={e => setAssignmentReason(e.target.value)} />
+                    </label>
+                    <button type="button" onClick={assign} disabled={busy || !facultyId || !assignmentReason.trim()} className="rk-btn-primary disabled:opacity-50">Assign</button>
                     {selected.panel_locked && (
                       <button type="button" onClick={unlock} disabled={busy} className="rk-btn-amber disabled:opacity-50">
                         Unlock for correction
@@ -315,7 +322,7 @@ export default function DepartmentHeadPage() {
                     note: a.response_reason || undefined,
                   }))}
                   canDirectReplace={!awaitingNomination}
-                  canReplaceAdviser={!awaitingNomination}
+                  canReplaceAdviser={!selected.nomination_id && !awaitingNomination}
                   canRequest={false}
                   onChanged={() => refetchApps()}
                 />

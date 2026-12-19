@@ -101,7 +101,7 @@ export function DefenseStatus({ app, stage, workflow, gate, refresh }: {
   else if (issue) guidance = app?.permissions?.can_edit
     ? 'Review the feedback in Submission History and start a revision.'
     : 'The research team must review the feedback and revise the application.';
-  else if (status === 'draft' && confirmations?.declined?.length) guidance = 'Ask the Department Head to replace declined members before submission.';
+  else if (status === 'draft' && confirmations?.declined?.length) guidance = 'Ask your adviser to replace declined members before submission.';
   else if (status === 'draft' && confirmations?.pending?.length) guidance = 'Wait for the newly assigned panelists to accept before submitting.';
   return (
     <section className={card} aria-labelledby="status-title">
