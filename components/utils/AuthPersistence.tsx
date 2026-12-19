@@ -23,9 +23,25 @@ export default function AuthPersistence() {
     const onRestore = (event: PageTransitionEvent) => {
       if (event.persisted) location.reload();
     };
+    // Refresh active-session roles/permissions without requiring logout so
+    // role grants, revocations and expirations update the UI immediately.
+    const refreshRoles = () => {
+      if (!localStorage.getItem('authState')) return;
+      if (/^\/(auth|password-reset|activation)(\/|$)/.test(location.pathname)) return;
+      loadRole().catch(() => {});
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') refreshRoles();
+    };
+    const interval = window.setInterval(refreshRoles, 15000);
+    window.addEventListener('focus', refreshRoles);
+    document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('storage', onStorage);
     window.addEventListener('pageshow', onRestore);
     return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', refreshRoles);
+      document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('pageshow', onRestore);
     };

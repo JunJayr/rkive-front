@@ -57,6 +57,26 @@ export function normalizeAccountType(value?: string | null): AccountType {
   return 'student';
 }
 
+export interface RoleAssignmentRecord {
+  id?: number | null;
+  role: AccountType;
+  role_label?: string;
+  assigned_at?: string | null;
+  assigned_by?: string | null;
+  expires_at?: string | null;
+  revoked_at?: string | null;
+  revoked_by?: string | null;
+  expired_at?: string | null;
+  is_active?: boolean;
+  is_expired?: boolean;
+  reason?: string;
+}
+
+export interface RoleSpecInput {
+  role: AccountType;
+  expires_at?: string | null;
+}
+
 interface User {
   userID: string;
   first_name: string;
@@ -74,6 +94,9 @@ interface User {
   is_student: boolean;
   account_type?: AccountType;
   role?: AccountType;
+  roles?: AccountType[];
+  role_details?: RoleAssignmentRecord[];
+  permissions?: string[];
   role_label?: string;
   program_scope?: string[];
   role_needs_review?: boolean;
@@ -248,6 +271,7 @@ export interface AddUserInput {
   password?: string;
   repassword?: string;
   account_type?: AccountType;
+  roles?: RoleSpecInput[];
   department?: string;
   program_scope?: string[];
   is_active?: boolean;
@@ -1018,6 +1042,9 @@ const authApiSlice = apiSlice.injectEndpoints({
 		{
 		  account_type?: AccountType;
 		  role?: AccountType;
+		  roles?: AccountType[];
+		  permissions?: string[];
+		  role_assignments?: RoleAssignmentRecord[];
 		  program_scope?: string[];
 		  is_admin?: boolean;
 		  is_panel?: boolean;
@@ -1257,6 +1284,22 @@ const authApiSlice = apiSlice.injectEndpoints({
 		providesTags: ['Accounts'],
 	  }),
   
+	  assignUserRole: builder.mutation<{ message: string; userID: string; roles: AccountType[]; role_assignments: RoleAssignmentRecord[] }, { userID: string; role: AccountType; expires_at?: string | null; reason?: string }>({
+		query: ({ userID, ...body }) => ({
+		  url: `/list-users/${userID}/roles/`,
+		  method: 'POST',
+		  body,
+		}),
+		invalidatesTags: ['Accounts'],
+	  }),
+	  revokeUserRole: builder.mutation<{ message: string; userID: string; roles: AccountType[]; role_assignments: RoleAssignmentRecord[] }, { userID: string; role: AccountType; reason?: string }>({
+		query: ({ userID, ...body }) => ({
+		  url: `/list-users/${userID}/roles/`,
+		  method: 'DELETE',
+		  body,
+		}),
+		invalidatesTags: ['Accounts'],
+	  }),
 	  addUser: builder.mutation<AddUserResponse, AddUserInput>({
 		query: (body) => ({
 		  url: '/list-users/',
@@ -1938,6 +1981,8 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useGetAuditLogsQuery,
 	useListUsersQuery,
 	useAddUserMutation,
+	useAssignUserRoleMutation,
+	useRevokeUserRoleMutation,
 	useUpdateUserMutation,
 	useDeleteUserMutation,
 	useSendAccountActivationMutation,

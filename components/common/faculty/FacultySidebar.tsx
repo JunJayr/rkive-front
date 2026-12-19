@@ -1,0 +1,113 @@
+'use client';
+
+import {
+  CalendarDays,
+  ClipboardCheck,
+  ClipboardList,
+  GraduationCap,
+  Inbox,
+  Layers,
+  LayoutDashboard,
+  ListChecks,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
+
+import AppSidebar, { type SidebarItem, type SidebarSection } from '@/components/common/workflow/AppSidebar';
+import { OutstandingBadge, useReviewCounts } from '@/components/common/panel/ReviewCounts';
+import { useAppSelector } from '@/redux/hooks';
+import { hasRole, type Role } from '@/constants/rbac';
+
+/**
+ * Unified faculty navigation. Panel/Adviser, Department Head and Dean
+ * sections are rendered only when that role is explicitly assigned; a
+ * multi-role account sees the combined navigation with no duplicate items.
+ */
+export default function FacultySidebar() {
+  const roles = useAppSelector((state) => state.auth.roles) as Role[];
+  const department = useAppSelector((state) => state.auth.department);
+  const counts = useReviewCounts();
+  const total = counts && Object.values(counts).reduce((sum, count) => sum + count, 0);
+
+  const sections: SidebarSection[] = [
+    {
+      label: 'Workspace',
+      items: [{ name: 'Faculty Overview', href: '/faculty', icon: LayoutDashboard, exact: true }],
+    },
+  ];
+
+  if (hasRole(roles, 'panel')) {
+    sections.push({
+      label: 'Panel / Adviser',
+      items: [
+        { name: 'Assigned Students', href: '/panel/students', icon: Users },
+        { name: 'Panel Assignments', href: '/panel/assignments', icon: ClipboardList },
+        { name: 'Defense Schedules', href: '/panel/schedules', icon: CalendarDays },
+        {
+          name: 'Review Queue',
+          href: '/panel/reviews',
+          icon: ClipboardCheck,
+          badge: total ? <OutstandingBadge count={total} /> : null,
+        },
+        { name: 'Evaluation and Results', href: '/panel/evaluations', icon: ListChecks },
+      ],
+    });
+  }
+
+  if (hasRole(roles, 'department_head')) {
+    sections.push({
+      label: 'Department Administration',
+      items: [
+        { name: 'Student Registrations', href: '/faculty#student-registrations', icon: GraduationCap },
+        { name: 'Panel Registrations', href: '/faculty#panel-registrations', icon: ShieldCheck },
+        { name: 'New Panel Registrations', href: '/faculty#pending-panel-registrations', icon: ShieldCheck },
+        { name: 'Nominations', href: '/faculty#nominations', icon: Users },
+        { name: 'Defense Applications', href: '/faculty#applications', icon: ClipboardList },
+        { name: 'Schedule Calendar', href: '/faculty#schedule-calendar', icon: CalendarDays },
+        { name: 'Schedule Management', href: '/faculty#schedules', icon: CalendarDays },
+      ],
+    });
+  }
+
+  if (hasRole(roles, 'dean')) {
+    sections.push({
+      label: 'Dean Final Approval',
+      items: [
+        { name: 'Awaiting Dean', href: '/faculty#awaiting-dean', icon: Inbox },
+        { name: 'All Applications', href: '/faculty#all-applications', icon: Layers },
+        { name: 'Schedules', href: '/faculty#dean-schedules', icon: CalendarDays },
+      ],
+    });
+  }
+
+  // Deduplicate nav entries by href+name for combined roles.
+  const seen = new Set<string>();
+  const deduped = sections.map((section) => {
+    const items = section.items.filter((item: SidebarItem) => {
+      const key = `${item.href}|${item.name}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    return { ...section, items };
+  }).filter((section) => section.items.length > 0);
+
+  return (
+    <AppSidebar
+      workspaceLabel="Faculty workspace"
+      homeHref="/faculty"
+      navLabel="Faculty navigation"
+      footerNote={
+        hasRole(roles, 'department_head') && department ? (
+          <>
+            <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-blue-200/60">
+              Department Head scope
+            </span>
+            <span className="mt-0.5 block font-semibold text-white">{department}</span>
+          </>
+        ) : undefined
+      }
+      sections={deduped}
+    />
+  );
+}

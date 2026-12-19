@@ -40,11 +40,13 @@ import {
   useLazyGetAccountTemplateQuery,
   useListUsersQuery,
   usePreviewAccountImportMutation,
+  useRevokeUserRoleMutation,
   useSendAccountActivationMutation,
   useUpdateUserMutation,
   type AccountImportResult,
   type AccountType,
   type AddUserInput,
+  type RoleAssignmentRecord,
 } from '@/redux/features/authApiSlice';
 
 const ALL_ROLES: AccountType[] = ['student', 'panel', 'department_head', 'dean', 'admin'];
@@ -79,6 +81,8 @@ type AccountUser = {
   is_student?: boolean;
   account_type?: AccountType;
   role?: AccountType;
+  roles?: AccountType[];
+  role_details?: RoleAssignmentRecord[];
   role_label?: string;
   role_needs_review?: boolean;
   registration_status?: string;
@@ -103,11 +107,46 @@ function resolveRole(user: AccountUser): AccountType {
   return resolveAccountRole(user);
 }
 
+const FACULTY_ROLE_OPTIONS: AccountType[] = ['panel', 'department_head', 'dean'];
+const ROLE_PRIORITY: AccountType[] = ['dean', 'department_head', 'panel'];
+
+function accountRoleList(user: AccountUser): AccountType[] {
+  if (Array.isArray(user.roles)) return user.roles;
+  return [resolveRole(user)];
+}
+
+function toLocalDateTimeInput(value?: string | null): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function toIsoOrNull(value?: string): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function isExclusiveAccountRole(roles: AccountType[]): boolean {
+  return roles.length === 1 && (roles[0] === 'student' || roles[0] === 'admin');
+}
+
 function RoleBadge({ user }: { user: AccountUser }) {
-  const role = resolveRole(user);
+  const roles = accountRoleList(user);
+  if (!roles.length) {
+    return <span className="rk-badge rk-badge--neutral">No active role</span>;
+  }
   return (
-    <span className={`rk-badge ${ROLE_BADGE_CLASSES[role]}`}>
-      {user.role_label || ACCOUNT_TYPE_LABELS[role]}
+    <span className="flex flex-wrap items-center gap-1.5">
+      {roles.map((role) => (
+        <span key={role} className={`rk-badge ${ROLE_BADGE_CLASSES[role]}`}>
+          {role === resolveRole(user) && user.role_label && roles.length === 1
+            ? user.role_label
+            : ACCOUNT_TYPE_LABELS[role]}
+        </span>
+      ))}
     </span>
   );
 }
@@ -150,6 +189,7 @@ export default function AdminUsersPage() {
 
   const [addUser, { isLoading: creating }] = useAddUserMutation();
   const [updateUser, { isLoading: savingAccess }] = useUpdateUserMutation();
+  const [revokeUserRole] = useRevokeUserRoleMutation();
   const [bulkDelete, { isLoading: bulkDeleting }] = useBulkDeleteAccountsMutation();
   const [sendActivation, { isLoading: sendingActivation }] = useSendAccountActivationMutation();
   const [pageNotice, setPageNotice] = useState<NoticeState | null>(null);
@@ -158,7 +198,8 @@ export default function AdminUsersPage() {
     first_name: '',
     last_name: '',
     email: '',
-    account_type: CREATABLE_ROLES[0],
+    roles: ['student'] as AccountType[],
+    expiries: {} as Record<string, string>,
     department: profile?.department || '',
     password: '',
     repassword: '',
@@ -174,6 +215,8 @@ export default function AdminUsersPage() {
   const [commitImport, { isLoading: importing }] = useImportAccountsMutation();
 
   const [selectedUser, setSelectedUser] = useState<AccountUser | null>(null);
+  const [editRoles, setEditRoles] = useState<AccountType[]>([]);
+  const [editExpiries, setEditExpiries] = useState<Record<string, string>>({});
   const [confirmDeactivate, setConfirmDeactivate] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
@@ -224,14 +267,61 @@ export default function AdminUsersPage() {
     const counts: Record<AccountType, number> = {
       student: 0, panel: 0, department_head: 0, dean: 0, admin: 0,
     };
-    users.forEach((user) => { counts[resolveRole(user)] += 1; });
+    users.forEach((user) => {
+      accountRoleList(user).forEach((item) => { counts[item] += 1; });
+    });
     return counts;
   }, [users]);
 
   const openManage = (user: AccountUser) => {
     setSelectedUser({ ...user });
+    setEditRoles(accountRoleList(user));
+    const expiries: Record<string, string> = {};
+    (user.role_details || []).forEach((item) => {
+      if (item.is_active !== false && item.expires_at) {
+        expiries[item.role] = toLocalDateTimeInput(item.expires_at);
+      }
+    });
+    setEditExpiries(expiries);
     setAccessNotice(null);
     setConfirmDeactivate(false);
+  };
+
+  const toggleSelectedRole = (item: AccountType, checked: boolean) => {
+    setEditRoles((previous) => {
+      if (item === 'student' || item === 'admin') {
+        return checked ? [item] : [];
+      }
+      const faculty: AccountType[] = previous.filter((r) => r === 'panel' || r === 'department_head' || r === 'dean');
+      if (!checked) return faculty.filter((r) => r !== item);
+      const next: AccountType[] = faculty.includes(item) ? faculty : [...faculty, item];
+      return ROLE_PRIORITY.filter((r) => next.includes(r));
+    });
+  };
+
+  const revokeSelectedRole = async (role: AccountType) => {
+    if (!selectedUser || isSelfAccount(selectedUser.userID)) return;
+    setAccessNotice(null);
+    try {
+      const result = await revokeUserRole({ userID: selectedUser.userID, role }).unwrap();
+      const updated = {
+        ...selectedUser,
+        roles: result.roles,
+        role_details: result.role_assignments,
+        account_type: (result.roles[0] || selectedUser.account_type) as AccountType,
+      };
+      setSelectedUser(updated);
+      setEditRoles(accountRoleList(updated));
+      setEditExpiries((previous) => {
+        const next = { ...previous };
+        delete next[role];
+        return next;
+      });
+      setAccessNotice({ tone: 'success', text: `${ACCOUNT_TYPE_LABELS[role]} role revoked.` });
+      void refetchUsers();
+    } catch (error) {
+      setAccessNotice({ tone: 'error', text: errorMessage(error) });
+    }
   };
 
   useEffect(() => {
@@ -343,7 +433,6 @@ export default function AdminUsersPage() {
 
   const saveAccess = async () => {
     if (!selectedUser) return;
-    const accountType = resolveRole(selectedUser);
     const isSelf = isSelfAccount(selectedUser.userID);
     const userData: Record<string, unknown> = {
       first_name: selectedUser.first_name,
@@ -355,17 +444,23 @@ export default function AdminUsersPage() {
     // Superuser status is never granted from this screen. Administrators
     // also never change their own role/privileges (enforced server-side too).
     if (!isSelf) {
-      Object.assign(userData, {
-        account_type: accountType,
-        role: accountType,
-        is_staff: accountType === 'admin',
-        is_superuser: false,
-        is_department_head: accountType === 'department_head',
-        is_headdept: accountType === 'department_head',
-        is_faculty: accountType === 'panel',
-        is_student: accountType === 'student',
-        is_dean: accountType === 'dean',
-      });
+      if (!editRoles.length) {
+        setAccessNotice({ tone: 'error', text: 'Select at least one account role.' });
+        return;
+      }
+      if (isExclusiveAccountRole(editRoles)) {
+        userData.account_type = editRoles[0];
+      } else {
+        const facultyRoles = ROLE_PRIORITY.filter((r) => editRoles.includes(r));
+        if (!facultyRoles.length) {
+          setAccessNotice({ tone: 'error', text: 'Student and Admin accounts cannot hold faculty roles.' });
+          return;
+        }
+        userData.roles = facultyRoles.map((role) => ({
+          role,
+          expires_at: toIsoOrNull(editExpiries[role]),
+        }));
+      }
     }
 
     setAccessNotice(null);
@@ -398,14 +493,31 @@ export default function AdminUsersPage() {
       return;
     }
 
+    if (!createForm.roles.length) {
+      setCreateNotice({ tone: 'error', text: 'Select at least one account role.' });
+      return;
+    }
+    const facultyRoles = ROLE_PRIORITY.filter((r) => createForm.roles.includes(r));
+    const exclusive = isExclusiveAccountRole(createForm.roles);
+    if (!exclusive && (!facultyRoles.length || createForm.roles.some((r) => r === 'student' || r === 'admin'))) {
+      setCreateNotice({ tone: 'error', text: 'Student and Admin accounts cannot be combined with faculty roles.' });
+      return;
+    }
     const body: AddUserInput = {
       first_name: createForm.first_name.trim(),
       last_name: createForm.last_name.trim(),
       email: createForm.email.trim(),
-      account_type: createForm.account_type,
       department: createForm.department,
       activation_required: createForm.activation_required,
     };
+    if (exclusive) {
+      body.account_type = createForm.roles[0];
+    } else {
+      body.roles = facultyRoles.map((role) => ({
+        role,
+        expires_at: toIsoOrNull(createForm.expiries[role]),
+      }));
+    }
     if (password) {
       body.password = password;
       body.repassword = repassword;
@@ -413,15 +525,19 @@ export default function AdminUsersPage() {
 
     try {
       const result = await addUser(body).unwrap();
+      const createdLabel = exclusive
+        ? ACCOUNT_TYPE_LABELS[createForm.roles[0]]
+        : facultyRoles.map((r) => ACCOUNT_TYPE_LABELS[r]).join(' + ');
       setCreateNotice({
         tone: 'success',
-        text: `${ACCOUNT_TYPE_LABELS[createForm.account_type]} account created for ${result.email}.`,
+        text: `${createdLabel} account created for ${result.email}.`,
       });
       setCreateForm({
         first_name: '',
         last_name: '',
         email: '',
-        account_type: CREATABLE_ROLES[0],
+        roles: ['student'],
+        expiries: {},
         department: profile?.department || '',
         password: '',
         repassword: '',
@@ -823,28 +939,71 @@ export default function AdminUsersPage() {
                     <input required type="email" className="rk-input" value={createForm.email} onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} />
                   </label>
                   <fieldset>
-                    <legend className="mb-2 text-xs font-bold text-mutedSlate">Account role</legend>
+                    <legend className="mb-2 text-xs font-bold text-mutedSlate">Account roles</legend>
+                    <p className="mb-3 text-[11px] leading-4 text-mutedSlate">
+                      Faculty roles can be combined. Student and Admin are separate account types and cannot be combined with faculty roles.
+                    </p>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      {CREATABLE_ROLES.map((item) => (
-                        <label
-                          key={item}
-                          className={`cursor-pointer rounded-xl border px-4 py-3 transition ${
-                            createForm.account_type === item
-                              ? 'border-brandNavy bg-brandNavy-50'
-                              : 'border-slate-200 bg-white hover:border-brandNavy/40'
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="account_type"
-                            className="sr-only"
-                            checked={createForm.account_type === item}
-                            onChange={() => setCreateForm({ ...createForm, account_type: item })}
-                          />
-                          <span className="block text-sm font-bold text-brandNavy">{ACCOUNT_TYPE_LABELS[item]}</span>
-                          <span className="mt-1 block text-[11px] leading-4 text-mutedSlate">{ROLE_DESCRIPTIONS[item]}</span>
-                        </label>
-                      ))}
+                      {CREATABLE_ROLES.map((item) => {
+                        const checked = createForm.roles.includes(item);
+                        const isFacultyOption = FACULTY_ROLE_OPTIONS.includes(item);
+                        return (
+                          <div
+                            key={item}
+                            className={`rounded-xl border px-4 py-3 transition ${
+                              checked
+                                ? 'border-brandNavy bg-brandNavy-50'
+                                : 'border-slate-200 bg-white hover:border-brandNavy/40'
+                            }`}
+                          >
+                            <label className="flex cursor-pointer items-start gap-3">
+                              <input
+                                type="checkbox"
+                                className="mt-1 h-4 w-4 accent-brandNavy"
+                                checked={checked}
+                                onChange={(event) => {
+                                  const nextChecked = event.target.checked;
+                                  setCreateForm((previous) => {
+                                    const current = previous.roles;
+                                    let nextRoles: AccountType[];
+                                    if (item === 'student' || item === 'admin') {
+                                      nextRoles = nextChecked ? [item] : [];
+                                    } else if (nextChecked) {
+                                      const faculty = current.filter((r) => r === 'panel' || r === 'department_head' || r === 'dean');
+                                      nextRoles = faculty.includes(item) ? faculty : [...faculty, item];
+                                    } else {
+                                      nextRoles = current.filter((r) => r !== item);
+                                    }
+                                    return {
+                                      ...previous,
+                                      roles: nextRoles,
+                                      expiries: isFacultyOption || item === 'student' || item === 'admin' ? previous.expiries : previous.expiries,
+                                    };
+                                  });
+                                }}
+                              />
+                              <span>
+                                <span className="block text-sm font-bold text-brandNavy">{ACCOUNT_TYPE_LABELS[item]}</span>
+                                <span className="mt-1 block text-[11px] leading-4 text-mutedSlate">{ROLE_DESCRIPTIONS[item]}</span>
+                              </span>
+                            </label>
+                            {isFacultyOption && checked ? (
+                              <label className="mt-3 block border-t border-brandBorder/70 pt-3">
+                                <span className="mb-1.5 block text-[11px] font-semibold text-mutedSlate">Expires at (optional)</span>
+                                <input
+                                  type="datetime-local"
+                                  className="rk-input"
+                                  value={createForm.expiries[item] || ''}
+                                  onChange={(event) => setCreateForm((previous) => ({
+                                    ...previous,
+                                    expiries: { ...previous.expiries, [item]: event.target.value },
+                                  }))}
+                                />
+                              </label>
+                            ) : null}
+                          </div>
+                        );
+                      })}
                     </div>
                   </fieldset>
                   <label className="block">
@@ -1072,7 +1231,7 @@ export default function AdminUsersPage() {
                   <dd className="mt-0.5 break-all text-ink">{selectedUser.email}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-semibold text-mutedSlate">Role</dt>
+                  <dt className="text-xs font-semibold text-mutedSlate">Roles</dt>
                   <dd className="mt-1"><RoleBadge user={selectedUser} /></dd>
                 </div>
                 <div>
@@ -1090,7 +1249,7 @@ export default function AdminUsersPage() {
                   <dd className="mt-1"><ReviewBadge user={selectedUser} /></dd>
                 </div>
               </dl>
-              {resolveRole(selectedUser) === 'student' ? (
+              {accountRoleList(selectedUser).includes('student') ? (
                 <p className="mt-3 text-xs leading-5 text-mutedSlate">
                   Academic registration approval is managed in the registration review workflows; this directory only shows its status.
                 </p>
@@ -1119,40 +1278,74 @@ export default function AdminUsersPage() {
                 </select>
               </label>
               <fieldset className="mt-5">
-                <legend className="mb-2 text-xs font-bold uppercase tracking-wide text-mutedSlate">Role</legend>
+                <legend className="mb-2 text-xs font-bold uppercase tracking-wide text-mutedSlate">Roles</legend>
                 <div className="space-y-2">
-                  {CREATABLE_ROLES.map((item) => (
-                    <label
-                      key={item}
-                      className={`flex items-center gap-3 rounded-xl border px-4 py-3 ${
-                        isSelfAccount(selectedUser.userID) ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
-                      } ${
-                        resolveRole(selectedUser) === item
-                          ? 'border-brandNavy bg-brandNavy-50'
-                          : 'border-slate-200'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="access_role"
-                        disabled={isSelfAccount(selectedUser.userID)}
-                        checked={resolveRole(selectedUser) === item}
-                        onChange={() => setSelectedUser({
-                          ...selectedUser,
-                          account_type: item,
-                          role: item,
-                          is_staff: item === 'admin',
-                          is_superuser: false,
-                          is_department_head: item === 'department_head',
-                          is_headdept: item === 'department_head',
-                          is_faculty: item === 'panel',
-                          is_student: item === 'student',
-                        })}
-                      />
-                      <span className="text-sm font-semibold">{ACCOUNT_TYPE_LABELS[item]}</span>
-                    </label>
-                  ))}
+                  {CREATABLE_ROLES.map((item) => {
+                    const checked = editRoles.includes(item);
+                    const isFacultyOption = FACULTY_ROLE_OPTIONS.includes(item);
+                    return (
+                      <div
+                        key={item}
+                        className={`rounded-xl border px-4 py-3 ${
+                          isSelfAccount(selectedUser.userID) ? 'opacity-60' : ''
+                        } ${checked ? 'border-brandNavy bg-brandNavy-50' : 'border-slate-200'}`}
+                      >
+                        <label className={`flex items-center gap-3 ${isSelfAccount(selectedUser.userID) ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+                          <input
+                            type="checkbox"
+                            disabled={isSelfAccount(selectedUser.userID)}
+                            checked={checked}
+                            onChange={(event) => toggleSelectedRole(item, event.target.checked)}
+                          />
+                          <span className="text-sm font-semibold">{ACCOUNT_TYPE_LABELS[item]}</span>
+                        </label>
+                        {isFacultyOption && checked ? (
+                          <label className="mt-2 block pl-7">
+                            <span className="mb-1 block text-[11px] font-semibold text-mutedSlate">Expires at (optional)</span>
+                            <input
+                              type="datetime-local"
+                              className="rk-input"
+                              disabled={isSelfAccount(selectedUser.userID)}
+                              value={editExpiries[item] || ''}
+                              onChange={(event) => setEditExpiries((previous) => ({ ...previous, [item]: event.target.value }))}
+                            />
+                          </label>
+                        ) : null}
+                      </div>
+                    );
+                  })}
                 </div>
+                <p className="mt-2 text-[11px] leading-4 text-mutedSlate">
+                  Unchecking a faculty role and saving revokes it immediately. Student and Admin are separate account types.
+                </p>
+                {(selectedUser.role_details || []).some((item) => item.is_active !== false) ? (
+                  <div className="mt-3 rounded-xl border border-brandBorder bg-brandSurface/60 p-3">
+                    <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-mutedSlate">Role assignments</p>
+                    <ul className="space-y-2">
+                      {(selectedUser.role_details || []).filter((item) => item.is_active !== false).map((item) => (
+                        <li key={`${item.role}-${item.id ?? 'legacy'}`} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <span>
+                            <span className="font-semibold text-ink">{ACCOUNT_TYPE_LABELS[item.role]}</span>
+                            {item.expires_at ? (
+                              <span className="ml-2 text-mutedSlate">Expires {new Date(item.expires_at).toLocaleString()}</span>
+                            ) : (
+                              <span className="ml-2 text-mutedSlate">No expiry</span>
+                            )}
+                          </span>
+                          {!isSelfAccount(selectedUser.userID) ? (
+                            <button
+                              type="button"
+                              className="rk-btn-danger-outline !px-2.5 !py-1 text-[11px]"
+                              onClick={() => void revokeSelectedRole(item.role)}
+                            >
+                              Revoke
+                            </button>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
               </fieldset>
 
               <div className="mt-5 flex flex-wrap items-center gap-2">

@@ -6,9 +6,7 @@ import { FiEye, FiSave, FiTrash2, FiUploadCloud, FiUser } from 'react-icons/fi';
 import { ActionSpinner, Notice } from '@/components/common/Feedback';
 import Spinner from '@/components/common/Spinner';
 import AdminSidebar from '@/components/common/admin/Sidebar';
-import DeanSidebar from '@/components/common/dean/Sidebar';
-import DepartmentHeadSidebar from '@/components/common/department-head/Sidebar';
-import PanelSidebar from '@/components/common/panel/Sidebar';
+import FacultySidebar from '@/components/common/faculty/FacultySidebar';
 import Sidebar from '@/components/common/Sidebar';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
@@ -41,16 +39,14 @@ const ROLE_HOME: Record<AccountType, string> = {
 export default function ProfilePage() {
   const auth = useAppSelector((state) => state.auth);
   const role = auth.accountType;
-  const sidebar = role === 'panel'
-    ? <PanelSidebar />
-    : role === 'department_head'
-      ? <DepartmentHeadSidebar />
-      : role === 'dean'
-        ? <DeanSidebar />
-        : role === 'admin'
-          ? <AdminSidebar />
-          : <Sidebar />;
-  const dashboardHref = ROLE_HOME[role] || '/user';
+  const activeRoles = auth.roles?.length ? auth.roles : [role];
+  const hasFacultyRole = activeRoles.some((r) => r === 'panel' || r === 'department_head' || r === 'dean');
+  const sidebar = hasFacultyRole
+    ? <FacultySidebar />
+    : role === 'admin' || activeRoles.includes('admin')
+      ? <AdminSidebar />
+      : <Sidebar />;
+  const dashboardHref = hasFacultyRole ? '/faculty' : (ROLE_HOME[role] || '/user');
 
   const { data: profile, isLoading, refetch } = useGetProfileQuery();
   const [updateProfile, { isLoading: savingProfile }] = useUpdateProfileMutation();

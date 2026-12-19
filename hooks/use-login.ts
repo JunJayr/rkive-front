@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAppDispatch } from '@/redux/hooks';
-import { normalizeAccountType, useGetUserRoleMutation } from '@/redux/features/authApiSlice';
+import { normalizeAccountType, useGetUserRoleMutation, type AccountType } from '@/redux/features/authApiSlice';
+import { homeRouteForRoles, normalizeRoles } from '@/constants/rbac';
 import { logout, setAuthLogin } from '@/redux/features/authSlice';
 import { authMessage, authRequest } from '@/components/common/auth/request';
-
-const dashboards = {
-  student: '/user', admin: '/admin', dean: '/dean', department_head: '/department-head', panel: '/panel',
-};
 
 export function useServerRole() {
   const [getRole] = useGetUserRoleMutation();
@@ -15,14 +12,26 @@ export function useServerRole() {
   return useCallback(async () => {
     const role = await getRole({}).unwrap();
     if (!role.is_active) throw new Error('Inactive session');
-    const accountType = normalizeAccountType(role.role || role.account_type);
-    const admin = accountType === 'admin';
-    const head = accountType === 'department_head';
-    const panel = accountType === 'panel';
+    const roles = normalizeRoles(
+      role.roles?.length
+        ? role.roles
+        : role.role || role.account_type
+          ? [role.role || role.account_type]
+          : [],
+    );
+    const accountType = normalizeAccountType(role.role || role.account_type || roles[0]);
+    const admin = roles.includes('admin') || accountType === 'admin';
+    const head = roles.includes('department_head');
+    const panel = roles.includes('panel');
+    const dean = roles.includes('dean');
+    const student = roles.includes('student') || (!roles.length && accountType === 'student');
     dispatch(setAuthLogin({
-      accountType, isActive: true, isStaff: admin, isSuperuser: admin,
-      isDean: accountType === 'dean', isHeadDept: head, isDepartmentHead: head,
-      isFaculty: panel, isPanel: panel, isStudent: accountType === 'student',
+      accountType: roles.includes('student') ? 'student' : roles.includes('admin') ? 'admin' : accountType,
+      roles: roles as AccountType[],
+      permissions: role.permissions || [],
+      isActive: true, isStaff: admin, isSuperuser: admin,
+      isDean: dean, isHeadDept: head, isDepartmentHead: head,
+      isFaculty: panel, isPanel: panel, isStudent: student,
       department: role.department || '', programScope: role.program_scope || [],
       canCreateAccounts: Boolean(role.can_create_accounts),
       canManageAccounts: Boolean(role.can_manage_accounts),
@@ -30,7 +39,7 @@ export function useServerRole() {
       canAssignPanels: Boolean(role.can_assign_panels),
       canManageSettings: Boolean(role.can_manage_settings),
     }));
-    return dashboards[accountType];
+    return homeRouteForRoles(roles);
   }, [dispatch, getRole]);
 }
 

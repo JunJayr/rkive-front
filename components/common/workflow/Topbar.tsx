@@ -109,7 +109,9 @@ export default function Topbar({
   const showEmailLine = Boolean(displayEmail) && displayEmail !== fullName;
   // Panel members manage profile/signature in their workspace settings;
   // other roles use the shared profile page.
-  const profileHref = dashboardHref.startsWith('/panel') ? '/panel/settings' : '/profile';
+  const profileHref = dashboardHref.startsWith('/faculty')
+    ? '/faculty/settings'
+    : dashboardHref.startsWith('/panel') ? '/panel/settings' : '/profile';
   const initials = fullName
     .split(/\s+/)
     .map((part) => part[0])

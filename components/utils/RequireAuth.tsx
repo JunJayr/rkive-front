@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -6,16 +5,13 @@ import { useRouter } from 'next/navigation';
 
 import { useAppSelector } from '@/redux/hooks';
 import Spinner from '@/components/common/Spinner';
+import { hasAnyRole, homeRouteForRoles, normalizeRoles, type Role } from '@/constants/rbac';
 
-export type AllowedRole =
-  | 'student'
-  | 'panel'
-  | 'department_head'
-  | 'dean'
-  | 'admin';
+export type AllowedRole = Role;
 
 interface RequireAuthProps {
   children: ReactNode;
+  /** Any explicitly assigned role in this list grants access. */
   allow?: AllowedRole[];
 }
 
@@ -26,42 +22,24 @@ export default function RequireAuth({ children, allow }: RequireAuthProps) {
   const auth = useAppSelector((state) => state.auth);
   const isAuthenticated = auth.isAuthenticated;
 
-  const role: AllowedRole | null = useMemo(() => {
-    // Canonical five-role resolution. The stored accountType (from the
-    // backend /user-role/ payload) wins; legacy flags are only a fallback
-    // and academic flags take precedence over generic staff/superuser flags
-    // so a staff-flagged Department Head or Panel account is never
-    // redirected into the Admin workspace. Legacy superuser accounts are
-    // consolidated Admins.
-    const stored = auth.accountType;
-    if (
-      stored === 'panel' || stored === 'department_head'
-      || stored === 'dean' || stored === 'admin'
-    ) {
-      // Trust stored academic/admin roles over stale generic flags.
-      return stored;
-    }
-    if (stored === 'student') {
-      // 'student' is also the pre-login/default stored value, so it must
-      // not override explicit role flags (e.g. a Panel account persisted
-      // with accountType 'student'). Fall through to flag resolution
-      // when any other role flag is set; a stored 'student' from a
-      // pre-login default still requires authentication.
-      const hasOtherRoleFlag = auth.isDepartmentHead || auth.isHeadDept
-        || auth.isDean || auth.isPanel || auth.isFaculty
-        || auth.isStaff || auth.isSuperuser;
-      if (!hasOtherRoleFlag && (auth.isStudent || isAuthenticated)) return 'student';
-    }
-    if (auth.isDepartmentHead || auth.isHeadDept) return 'department_head';
-    if (auth.isDean) return 'dean';
-    if (auth.isPanel || auth.isFaculty) return 'panel';
-    if (auth.isStaff || auth.isSuperuser) return 'admin';
-    if (auth.isStudent || isAuthenticated) return 'student';
-    return null;
+  const roles: Role[] = useMemo(() => {
+    if (auth.rolesLoaded) return normalizeRoles(auth.roles);
+    // Legacy fallback for persisted pre-multi-role session state.
+    const fallback: Role[] = [];
+    if (auth.accountType === 'panel' || auth.isPanel || auth.isFaculty) fallback.push('panel');
+    if (auth.accountType === 'department_head' || auth.isDepartmentHead || auth.isHeadDept) fallback.push('department_head');
+    if (auth.accountType === 'dean' || auth.isDean) fallback.push('dean');
+    if (auth.accountType === 'admin' || auth.isStaff || auth.isSuperuser) fallback.push('admin');
+    if (auth.isStudent || auth.accountType === 'student') fallback.push('student');
+    return Array.from(new Set(fallback));
   }, [
-    auth.accountType, auth.isDepartmentHead, auth.isHeadDept, auth.isFaculty,
-    auth.isPanel, auth.isStaff, auth.isStudent, auth.isSuperuser, auth.isDean, isAuthenticated,
+    auth.rolesLoaded, auth.roles, auth.accountType, auth.isDepartmentHead,
+    auth.isHeadDept, auth.isFaculty, auth.isPanel, auth.isStaff,
+    auth.isStudent, auth.isSuperuser, auth.isDean,
   ]);
+
+  const allowed = !allow || allow.length === 0 || hasAnyRole(roles, allow);
+  const home = homeRouteForRoles(roles);
 
   useEffect(() => {
     setMounted(true);
@@ -73,14 +51,11 @@ export default function RequireAuth({ children, allow }: RequireAuthProps) {
       router.replace('/auth/login');
       return;
     }
-    if (isAuthenticated === true && allow && allow.length > 0 && role && !allow.includes(role)) {
-      if (role === 'dean') router.replace('/dean');
-      else if (role === 'admin') router.replace('/admin');
-      else if (role === 'department_head') router.replace('/department-head');
-      else if (role === 'panel') router.replace('/panel');
-      else router.replace('/user');
+    if (isAuthenticated === true && !allowed) {
+      if (roles.length === 0) router.replace('/no-access');
+      else if (home !== window.location.pathname) router.replace(home);
     }
-  }, [mounted, auth.isLoading, isAuthenticated, allow, role, router]);
+  }, [mounted, auth.isLoading, isAuthenticated, allowed, roles.length, home, router]);
 
   if (!mounted || auth.isLoading || isAuthenticated !== true) {
     return (
@@ -94,7 +69,7 @@ export default function RequireAuth({ children, allow }: RequireAuthProps) {
     );
   }
 
-  if (allow && allow.length > 0 && role && !allow.includes(role)) {
+  if (!allowed) {
     return (
       <div role="status" className="flex min-h-screen items-center justify-center bg-[#F4F6FA]">
         <Spinner />

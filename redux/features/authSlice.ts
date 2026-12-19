@@ -22,6 +22,11 @@ export interface AuthState {
   isPanel: boolean;
   isStudent: boolean;
   accountType: AccountType;
+  /** Explicitly assigned roles (multi-role faculty accounts have several). */
+  roles: AccountType[];
+  /** Centralized permission keys returned by the backend RBAC layer. */
+  permissions: string[];
+  rolesLoaded: boolean;
   department: string;
   programScope: string[];
   canCreateAccounts: boolean;
@@ -44,6 +49,9 @@ const initialState: AuthState = {
   isPanel: false,
   isStudent: false,
   accountType: 'student',
+  roles: [],
+  permissions: [],
+  rolesLoaded: false,
   department: '',
   programScope: [],
   canCreateAccounts: false,
@@ -65,6 +73,8 @@ type LoginRoles = Pick<
   | 'isPanel'
   | 'isStudent'
   | 'accountType'
+  | 'roles'
+  | 'permissions'
   | 'department'
   | 'programScope'
   | 'canCreateAccounts'
@@ -95,6 +105,22 @@ const authSlice = createSlice({
       state.isFaculty = action.payload.isFaculty || action.payload.accountType === 'panel';
       state.isPanel = action.payload.isPanel || state.isFaculty;
       state.isStudent = action.payload.isStudent;
+      const legacyRoles: AccountType[] = action.payload.roles?.length
+        ? action.payload.roles
+        : action.payload.accountType === 'dean' || action.payload.isDean
+          ? ['dean']
+          : action.payload.accountType === 'department_head' || action.payload.isDepartmentHead || action.payload.isHeadDept
+            ? ['department_head']
+            : action.payload.accountType === 'panel' || action.payload.isPanel || action.payload.isFaculty
+              ? ['panel']
+              : action.payload.accountType === 'admin' || action.payload.isStaff || action.payload.isSuperuser
+                ? ['admin']
+                : action.payload.isStudent || action.payload.accountType === 'student'
+                  ? ['student']
+                  : [];
+      state.roles = Array.from(new Set(legacyRoles));
+      state.permissions = action.payload.permissions || [];
+      state.rolesLoaded = true;
       state.accountType = action.payload.accountType;
       state.department = action.payload.department || '';
       state.programScope = action.payload.programScope || [];

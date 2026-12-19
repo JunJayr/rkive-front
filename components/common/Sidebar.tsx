@@ -2,7 +2,6 @@
 
 import {
   Award,
-  BadgeCheck,
   Bookmark,
   CalendarDays,
   ClipboardCheck,
@@ -10,7 +9,6 @@ import {
   FileText,
   LayoutDashboard,
   Search,
-  Shield,
   SquareCheckBig,
   Upload,
   Users,
@@ -77,14 +75,9 @@ export default function Sidebar() {
   ];
 
   const portalItems: SidebarSection['items'] = [];
-  if (auth.isSuperuser || auth.isDepartmentHead || auth.isHeadDept || auth.canAssignPanels) {
-    portalItems.push({ name: 'Department Head Portal', href: '/department-head', icon: Shield });
-  }
-  if (auth.isDean || auth.accountType === 'dean') {
-    portalItems.push({ name: 'Dean Final Approval', href: '/dean', icon: BadgeCheck });
-  }
-  if (auth.isPanel || auth.isFaculty || auth.isSuperuser || auth.isStaff) {
-    portalItems.push({ name: 'Panel / Adviser Workspace', href: '/panel', icon: SquareCheckBig });
+  const assignedRoles = auth.roles?.length ? auth.roles : [];
+  if (assignedRoles.some((r) => r === 'panel' || r === 'department_head' || r === 'dean')) {
+    portalItems.push({ name: 'Faculty Workspace', href: '/faculty', icon: SquareCheckBig });
   }
   if (portalItems.length) {
     sections.push({ label: 'Academic portals', items: portalItems });
