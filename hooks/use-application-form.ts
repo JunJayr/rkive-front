@@ -132,7 +132,7 @@ export default function useApplicationGeneration() {
     formData,
     isLoading,
     previewUrl,
-    facultyList,        // ✅ NOW EXISTS
+    facultyList, 
     isFacultyLoading,
     handleChange,
     handleSubmit,

@@ -1,18 +1,30 @@
-# RKIVE Frontend
+<p align="center">
+  <img src="public/logo.png" alt="RKIVE logo" width="88">
+</p>
 
-Next.js client for RKIVE, a research defense management system. It provides role-specific dashboards and review drawers for students, advisers, panelists, Department Heads, Deans, and administrators, including signature consent, defense scheduling, and signed document downloads.
+<h1 align="center">RKIVE Frontend</h1>
 
-## Tech Stack
+<p align="center">Next.js web client for RKIVE, a research defense management and repository system for academic institutions.</p>
 
-- Next.js 15 (App Router) and React 19
-- TypeScript
-- Tailwind CSS 3
+The client provides role-based workspaces for students, applicants, advisers, panelists, Department Heads, Deans, and administrators, along with the approved research repository.
+
+## Key capabilities
+
+- Role-based dashboards for students, advisers, panelists, Department Heads, Deans, and administrators
+- Student and panel applicant registration with review status and corrections
+- Panel nomination, defense application, review, and scheduling workspaces
+- E-signature capture and consent, notifications, and signed document downloads
+- Research repository browsing, search, bookmarks, and manuscript submission
+
+## Tech stack
+
+- Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS 3
 - Redux Toolkit and RTK Query
-- React Toastify, Lucide icons, Framer Motion
+- React Toastify and Lucide icons
 
-## Prerequisites
+## Requirements
 
-- Node.js 22.18+ or 24+
+- Node.js 22.18+ or 24+ (the test suites import TypeScript directly)
 - npm
 - A running RKIVE API
 
@@ -22,21 +34,21 @@ Next.js client for RKIVE, a research defense management system. It provides role
 npm install
 ```
 
-Create `.env.local`:
+Create `.env.local` in this directory:
 
 ```env
 NEXT_PUBLIC_HOST=http://localhost:8000
 ```
 
-`NEXT_PUBLIC_HOST` is the API origin without `/api`. RTK Query appends `/api` itself.
+`NEXT_PUBLIC_HOST` is the API origin without `/api`; RTK Query appends `/api`.
 
-## Running Locally
+## Run
 
 ```bash
 npm run dev
 ```
 
-Open `http://localhost:3000/auth/login`. The development server writes to `.next-dev`, while production builds use `.next`.
+Open `http://localhost:3000/auth/login`. Development output is written to `.next-dev`, while production builds use `.next`.
 
 Production build:
 
@@ -48,50 +60,24 @@ npm start
 ## Checks
 
 ```bash
-npx tsc --noEmit   # typecheck
-npm run lint       # ESLint
+npx tsc --noEmit
+npm run lint
 node --test tests/*.mjs
-npm run build      # production build
+npm run build
 ```
 
-The `tests/*.mjs` suites import TypeScript modules directly, so they require a Node version with type stripping enabled by default (22.18+ or 24+).
+## Role areas
 
-## Routes
+- Authentication: `/auth/login`, `/auth/register`
+- Student / applicant: `/user/...`
+- Adviser: `/faculty/...`
+- Panelist: `/panel/...`
+- Department Head: `/department-head`
+- Dean: `/dean`
+- Administrator: `/admin/...`
+- Profile and e-signature: `/profile`
 
-| Area | Path |
-| --- | --- |
-| Authentication | `/auth/login`, `/auth/register` |
-| Student / applicant | `/user/...` |
-| Adviser | `/faculty/...` |
-| Panelist | `/panel/...` |
-| Department Head | `/department-head` |
-| Dean | `/dean` |
-| Administrator | `/admin/...` |
-| Profile and e-signature | `/profile` |
-
-## Project Structure
-
-```text
-rkive_front/
-├── app/                  # App Router routes grouped by role
-├── components/
-│   ├── common/           # shared UI, dashboards, workflow drawers
-│   └── utils/
-├── constants/
-├── hooks/
-├── redux/
-│   ├── features/         # auth API slice and auth state
-│   ├── services/         # RTK Query base API
-│   └── store.ts
-├── styles/
-├── tests/                # node:test suites
-├── public/
-├── next.config.ts
-└── tailwind.config.ts
-```
-
-Workflow API types and mutations live in `redux/features/authApiSlice.ts`. Shared review UI lives in `components/common/workflow/`.
-
-## Additional Documentation
+## Documentation
 
 - [Authentication and registration](AUTHENTICATION.md)
+- [Backend repository](https://github.com/JunJayr/rkive-back)
