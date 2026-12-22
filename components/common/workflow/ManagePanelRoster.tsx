@@ -7,7 +7,7 @@ import { useGetRosterGroupsQuery, useUpdateRosterMutation, type RosterGroup } fr
 import { FacultySelector } from './FacultySelector';
 
 const keyOf = (g: RosterGroup) => `${g.student_id}:${g.nomination_id ?? 'new'}`;
-const label = (i: number) => i === 0 ? 'Adviser' : `Panel ${i}${i === 1 ? ' (chair)' : ''}`;
+const label = (i: number) => i === 0 ? 'Adviser' : i === 1 ? 'Panel Chair' : 'Member';
 
 export function RosterEditor({ group, saved, cancel }: {
   group: RosterGroup; saved: (g: RosterGroup) => void; cancel?: () => void;
@@ -54,7 +54,7 @@ export function RosterEditor({ group, saved, cancel }: {
             disabled={isLoading || (i === 0 && !group.can_transfer)}
             disabledIds={[...ids.filter((v, n) => v && n !== i), ...group.declined]}
             onChange={value => setIds(old => old.map((v, n) => n === i ? value : v))} /></div>
-          {i >= 4 && <button type="button" aria-label={`Remove ${label(i)}`} disabled={isLoading}
+          {i >= 4 && <button type="button" aria-label={`Remove member ${i - 1}`} disabled={isLoading}
             className="p-2 text-danger" onClick={() => setIds(ids.filter((_, n) => n !== i))}><FiTrash2 /></button>}
         </div>
         {group.declined.includes(Number(id)) && <p className="text-xs text-danger">Declined. Choose a replacement.</p>}
