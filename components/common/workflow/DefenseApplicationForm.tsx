@@ -427,7 +427,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
           </Table>
         ) : null}
         {!completeRoster && <p className="text-sm text-mutedSlate">Ask your adviser to complete the panel roster before submitting.</p>}
-        {!!nominationId && <Link href={`/user/panel-nomination?nomination_id=${nominationId}`} className="rk-link mt-2 inline-flex !text-xs">View nomination #{nominationId}</Link>}
+        
         {!!application?.panel.length && canManageAssignments && (
           <details className="mt-2 text-xs">
             <summary className={`${disclosure} py-2 font-semibold text-brandNavy`}>
