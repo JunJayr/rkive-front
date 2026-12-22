@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { ArrowRight, CalendarDays, ClipboardCheck, ClipboardList, Users } from 'lucide-react';
 import { EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import { queues, useReviewCounts } from '@/components/common/panel/ReviewCounts';
-import { defenseWeek, upcomingDefenses } from '@/components/common/workflow/schedule';
+import { defenseStart, defenseWeek, upcomingDefenses } from '@/components/common/workflow/schedule';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import Panel from '@/components/common/workflow/Panel';
 import StatCard from '@/components/common/workflow/StatCard';
@@ -91,7 +91,7 @@ export function PanelDashboardContent() {
                   </Link>
                   <p className="mt-0.5 text-xs text-mutedSlate">
                     {schedule.lead_researcher ? `Lead: ${schedule.lead_researcher} · ` : ''}
-                    {schedule.date} · {schedule.start_time}–{schedule.end_time}
+                    {defenseStart(schedule)}
                     {schedule.venue_or_link ? ` · ${schedule.venue_or_link}` : ''}
                   </p>
                 </li>

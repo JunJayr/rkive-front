@@ -13,13 +13,13 @@ export function defenseWeek(now = new Date()) {
 export function upcomingDefenses(schedules: DefenseSchedule[], now = new Date()) {
   const { from, to } = defenseWeek(now);
   const time = now.toTimeString().slice(0, 5);
-  return schedules.filter(s => s.date <= to && (s.date > from || (s.date === from && s.end_time.slice(0, 5) > time)));
+  return schedules.filter(s => s.date <= to && (s.date > from || (s.date === from && s.start_time.slice(0, 5) >= time)));
 }
 
 export function scheduleWarning(s: ScheduleInput) {
-  if (!s.date || !s.start_time || !s.end_time || !s.venue_or_link.trim())
-    return 'Enter a date, start time, end time and venue to continue.';
-  return s.end_time <= s.start_time ? 'End time must be after start time.' : '';
+  if (!s.date || !s.start_time || !s.venue_or_link.trim())
+    return 'Enter a date, start time and venue to continue.';
+  return '';
 }
 
 const calendarDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC' });
@@ -38,10 +38,10 @@ export function defenseTime(value: string) {
   return `${hour % 12 || 12}${minutes}${hour < 12 ? 'AM' : 'PM'}`;
 }
 
+export function defenseStart(s: Pick<ScheduleInput, 'date' | 'start_time'>) {
+  return [defenseDate(s.date), defenseTime(s.start_time)].filter(Boolean).join(' @ ');
+}
+
 export function scheduleSummary(s: ScheduleInput) {
-  const start = defenseTime(s.start_time);
-  const end = defenseTime(s.end_time);
-  const times = [start, end].filter(Boolean).join('–');
-  const when = [defenseDate(s.date), times].filter(Boolean).join(' @ ');
-  return [when, s.venue_or_link.trim()].filter(Boolean).join(' · ');
+  return [defenseStart(s), s.venue_or_link.trim()].filter(Boolean).join(' · ');
 }

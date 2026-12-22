@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { scheduleSummary } from './schedule';
 import { FiArrowRight, FiRefreshCw } from 'react-icons/fi';
 import type { StageGate, WorkflowApplication, WorkflowStatus } from '@/redux/features/authApiSlice';
 import { StatusBadge } from '../Feedback';
@@ -128,7 +129,7 @@ export function DefenseStatus({ app, stage, workflow, gate, refresh }: {
       </div>
       <p className="mt-3 text-sm text-ink">{app?.scheduling_status_label || 'Awaiting Adviser Schedule'} · {app?.approval_status_label || 'Draft'}</p>
       {schedule?.status === 'confirmed' && <p className="mt-3 break-words text-sm text-ink">
-        <strong>{schedule.published ? 'Confirmed' : 'Provisional'} schedule:</strong> {schedule.date} · {schedule.start_time}–{schedule.end_time} · {schedule.venue_or_link}
+        <strong>{schedule.published ? 'Confirmed' : 'Provisional'} schedule:</strong> {scheduleSummary(schedule)}
       </p>}
       {app && <SubmissionHistory events={submissionEvents(app)} />}
     </section>

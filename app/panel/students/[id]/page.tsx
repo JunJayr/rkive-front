@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { defenseTime } from '@/components/common/workflow/schedule';
 import { useParams, useRouter } from 'next/navigation';
 import { useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, BookOpen, CalendarDays, ChevronDown, History, Pencil, Users, type LucideIcon } from 'lucide-react';
@@ -132,7 +133,7 @@ function Schedule({ detail, adviser }: { detail?: PanelStudentDetail; adviser: b
     {schedule ? <>
       <dl className="grid gap-4 sm:grid-cols-2">
         <Field label="Date" value={new Date(`${schedule.date}T00:00:00`).toLocaleDateString('en-US', { dateStyle: 'long' })} />
-        <Field label="Time" value={`${schedule.start_time} – ${schedule.end_time}`} />
+        <Field label="Start time" value={defenseTime(schedule.start_time)} />
         <div className="sm:col-span-2"><Field label="Venue or meeting link" value={schedule.venue_or_link || 'To be confirmed'} /></div>
       </dl>
       {editable && editingId === schedule.schedule_id && <ScheduleActions confirmChange

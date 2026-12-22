@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { defenseStart } from '@/components/common/workflow/schedule';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -139,7 +140,7 @@ export default function UserDashboardPage() {
     if (nextSchedule) {
       return {
         title: 'Your next defense is scheduled',
-        detail: `${nextSchedule._title || 'Defense'} · ${nextSchedule.date} · ${nextSchedule.start_time}–${nextSchedule.end_time}`,
+        detail: `${nextSchedule._title || 'Defense'} · ${defenseStart(nextSchedule)}`,
         href: '/user/schedule',
         cta: 'View schedule',
       };
@@ -209,7 +210,7 @@ export default function UserDashboardPage() {
             value={schedules.length}
             icon={CalendarDays}
             tone="gold"
-            detail={nextSchedule ? `${nextSchedule.date} · ${nextSchedule.start_time}–${nextSchedule.end_time}` : 'No schedules yet'}
+            detail={nextSchedule ? defenseStart(nextSchedule) : 'No schedules yet'}
             href="/user/schedule"
           />
         </section>
@@ -330,7 +331,7 @@ export default function UserDashboardPage() {
                     <li key={s.schedule_id} className="rounded-lg border border-brandBorder bg-brandSurface/60 px-3.5 py-3">
                       <p className="line-clamp-2 text-[13px] font-bold text-ink">{s._title || 'Defense'}</p>
                       <p className="mt-1 flex items-center gap-1.5 text-xs text-mutedSlate">
-                        <Clock size={12} aria-hidden /> {s.date} · {s.start_time}–{s.end_time}
+                        <Clock size={12} aria-hidden /> {defenseStart(s)}
                       </p>
                       {s.venue_or_link ? <p className="mt-0.5 text-xs text-mutedSlate">{s.venue_or_link}</p> : null}
                     </li>

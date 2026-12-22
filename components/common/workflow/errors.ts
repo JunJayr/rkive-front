@@ -11,7 +11,7 @@ export function workflowErrorText(error: unknown): string {
     }
     if (Array.isArray(record.conflicts) && record.conflicts.length) {
       return (record.conflicts as Array<Record<string, unknown>>)
-        .map((c) => `${c.stage_label ?? ''} ${c.group ?? ''} ${c.date ?? ''} ${c.start_time ?? ''}-${c.end_time ?? ''}`.trim())
+        .map((c) => `${c.stage_label ?? ''} ${c.group ?? ''} ${c.date ?? ''} ${c.start_time ?? ''}`.trim())
         .join('; ');
     }
     const fieldMessages: string[] = [];

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { defenseDate, defenseTime, defenseStart, scheduleSummary } from './schedule';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { toast } from 'react-toastify';
 import {
@@ -402,11 +403,11 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
           {(application?.schedule_history?.length ?? 0) > 1 && <details>
             <summary className="cursor-pointer text-sm font-semibold">Previous schedules</summary>
             {application?.schedule_history?.slice(1).map(row => <p key={row.schedule_id}>
-              {row.date} · {row.start_time}–{row.end_time} · {row.venue_or_link}</p>)}
+              {scheduleSummary(row)}</p>)}
           </details>}
-          <Information entries={[['Date', schedule.date], ['Time', `${schedule.start_time}–${schedule.end_time}`], ['Venue or Link', schedule.venue_or_link]]} />
+          <Information entries={[['Date', defenseDate(schedule.date)], ['Start time', defenseTime(schedule.start_time)], ['Venue or Link', schedule.venue_or_link]]} />
           {schedule.conflicts?.map((conflict, index) => <p key={index} className="text-xs text-danger">
-            Schedule conflict: {conflict.date} · {conflict.start_time}–{conflict.end_time} · {conflict.conflicting_panelists.join(', ')}
+            Schedule conflict: {defenseStart(conflict)} · {conflict.conflicting_panelists.join(', ')}
           </p>)}
         </div>}
       </section>

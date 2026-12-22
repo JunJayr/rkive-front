@@ -464,7 +464,7 @@ export interface DefenseSchedule {
   adviser?: string;
   date: string;
   start_time: string;
-  end_time: string;
+  end_time: string | null;
   venue_or_link: string;
   status: 'proposed' | 'confirmed' | 'cancelled';
   attempt: number;
@@ -476,7 +476,7 @@ export interface ScheduleConflict {
   group: string;
   date: string;
   start_time: string;
-  end_time: string;
+  end_time: string | null;
   conflicting_panelists: string[];
   conflict_identifier: string;
 }
@@ -1017,7 +1017,6 @@ export type PanelNotificationsEnvelope = PagedEnvelope<NotificationItem> & { unr
 export interface ScheduleInput {
   date: string;
   start_time: string;
-  end_time: string;
   venue_or_link: string;
   schedule_id?: number;
 }

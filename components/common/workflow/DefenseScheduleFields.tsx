@@ -10,7 +10,7 @@ import { workflowErrorText } from './errors';
 import { defenseDate, defenseTime, scheduleSummary, scheduleWarning } from './schedule';
 export { scheduleSummary } from './schedule';
 
-export const emptySchedule: ScheduleInput = { date: '', start_time: '', end_time: '', venue_or_link: '' };
+export const emptySchedule: ScheduleInput = { date: '', start_time: '', venue_or_link: '' };
 
 export function useScheduleCheck(id: number, values: ScheduleInput, enabled: boolean) {
   const [check] = useCheckScheduleMutation();
@@ -37,9 +37,9 @@ export function ScheduleFields({ value, change, warning }: {
   value: ScheduleInput; change: (next: ScheduleInput) => void; warning: string;
 }) {
   return <div className="grid gap-3 sm:grid-cols-2">
-    {([['date', 'Defense date', 'date'], ['venue_or_link', 'Venue or meeting link', 'text'],
-      ['start_time', 'Start time', 'time'], ['end_time', 'End time', 'time']] as const).map(([key, label, type]) =>
-      <label key={key}><span className="rk-label">{label}</span>
+    {([['date', 'Defense date', 'date'], ['start_time', 'Start time', 'time'],
+      ['venue_or_link', 'Venue or meeting link', 'text']] as const).map(([key, label, type]) =>
+      <label key={key} className={type === 'text' ? 'sm:col-span-2' : undefined}><span className="rk-label">{label}</span>
         <span className="relative block">
           <input className={`rk-input ${type === 'text' ? '' : 'peer [&:not(:focus)]:!text-transparent'}`}
             type={type} required maxLength={255} value={value[key]}
@@ -65,7 +65,7 @@ export function ScheduleActions({ schedule, confirmChange, onClose }: {
   const [editing, setEditing] = useState(Boolean(onClose));
   const close = () => onClose ? onClose() : setEditing(false);
   const [values, setValues] = useState<ScheduleInput>(() => ({
-    date: schedule.date, start_time: schedule.start_time, end_time: schedule.end_time, venue_or_link: schedule.venue_or_link,
+    date: schedule.date, start_time: schedule.start_time, venue_or_link: schedule.venue_or_link,
   }));
   const [reason, setReason] = useState('');
   const [move, moving] = useRescheduleMutation();
@@ -78,7 +78,7 @@ export function ScheduleActions({ schedule, confirmChange, onClose }: {
       Authorize revised signed PDF
     </button>}
     {schedule.can_reschedule && (!editing ? <button type="button" className="rk-btn-secondary rk-btn-sm" onClick={() => {
-      setValues({ date: schedule.date, start_time: schedule.start_time, end_time: schedule.end_time, venue_or_link: schedule.venue_or_link });
+      setValues({ date: schedule.date, start_time: schedule.start_time, venue_or_link: schedule.venue_or_link });
       setReason('');
       moving.reset();
       setEditing(true);

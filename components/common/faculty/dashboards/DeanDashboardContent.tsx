@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { scheduleSummary } from '@/components/common/workflow/schedule';
 import { toast } from 'react-toastify';
 import { Download, FileCheck2, Inbox, Layers, RotateCcw, Search } from 'lucide-react';
 
@@ -223,7 +224,7 @@ export function DeanDashboardContent({ page = '', initialId = null }: { page?: s
                     <FacultyDefenseReview key={`${selected.application_id}:${selected.attempt}`} application={selected} role="dean" />
 
                     {selected.schedule?.can_authorize && <div className="text-sm">
-                      <p>{selected.schedule.date} · {selected.schedule.start_time}–{selected.schedule.end_time} · {selected.schedule.venue_or_link}</p>
+                      <p>{scheduleSummary(selected.schedule)}</p>
                       <ScheduleActions schedule={selected.schedule} />
                     </div>}
                     {selected.signed_form_ready && <div>

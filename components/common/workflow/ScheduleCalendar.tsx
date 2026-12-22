@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { defenseStart, defenseTime } from './schedule';
 import { ScheduleActions } from './DefenseScheduleFields';
 import { useMemo, useState } from 'react';
 import { AlertCircle, CalendarDays, ChevronLeft, ChevronRight, Clock, LayoutList, MapPin } from 'lucide-react';
@@ -152,7 +153,7 @@ export default function ScheduleCalendar({
           {schedule.department ? <span className="text-xs text-mutedSlate">{schedule.department}</span> : null}
         </div>
         <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink">
-          <Clock size={13} aria-hidden /> {schedule.start_time}–{schedule.end_time}
+          <Clock size={13} aria-hidden /> {defenseTime(schedule.start_time)}
         </span>
       </div>
       <h5 className="mt-2 font-sans text-sm font-bold text-ink">
@@ -180,7 +181,7 @@ export default function ScheduleCalendar({
           <AlertCircle className="mt-0.5 shrink-0" size={14} aria-hidden />
           <span>
             <span className="font-bold">Overlapping confirmed defense:</span>{' '}
-            {schedule.conflicts.map((c) => `${c.stage_label} · ${c.group} · ${c.date} ${c.start_time}–${c.end_time} (${c.conflicting_panelists.join(', ')})`).join('; ')}
+            {schedule.conflicts.map((c) => `${c.stage_label} · ${c.group} · ${defenseStart(c)} (${c.conflicting_panelists.join(', ')})`).join('; ')}
           </span>
         </div>
       )}
@@ -253,7 +254,7 @@ export default function ScheduleCalendar({
                     <span className="mt-0.5 block space-y-0.5">
                       {daySchedules.slice(0, 2).map((s) => (
                         <span key={s.schedule_id} className={`block truncate rounded px-1 py-0.5 text-[10px] font-semibold leading-tight ${isSelected ? 'bg-white/20 text-white' : 'bg-brandNavy-50 text-brandNavy'}`}>
-                          {s.start_time} {s.stage_label} · {s.research_title}
+                          {defenseTime(s.start_time)} {s.stage_label} · {s.research_title}
                         </span>
                       ))}
                       {daySchedules.length > 2 ? (

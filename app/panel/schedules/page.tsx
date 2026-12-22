@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { defenseWeek, upcomingDefenses } from '@/components/common/workflow/schedule';
+import { defenseDate, defenseStart, defenseTime, defenseWeek, upcomingDefenses } from '@/components/common/workflow/schedule';
 import { Search } from 'lucide-react';
 
 import PanelSidebar from '@/components/common/panel/Sidebar';
@@ -142,8 +142,8 @@ function ScheduleList() {
                     <tbody>
                       {schedules.map((schedule) => (
                         <tr key={schedule.schedule_id}>
-                          <td className="whitespace-nowrap text-sm font-semibold text-ink">{schedule.date}</td>
-                          <td className="whitespace-nowrap text-sm text-ink">{schedule.start_time}–{schedule.end_time}</td>
+                          <td className="whitespace-nowrap text-sm font-semibold text-ink">{defenseDate(schedule.date)}</td>
+                          <td className="whitespace-nowrap text-sm text-ink">{defenseTime(schedule.start_time)}</td>
                           <td>
                             <Link href={`/panel/students/${schedule.application_id}`} className="text-sm font-semibold text-brandNavy hover:underline">
                               {schedule.research_title || 'Untitled defense'}
@@ -164,7 +164,7 @@ function ScheduleList() {
                   {schedules.map((schedule) => (
                     <li key={schedule.schedule_id} className="rounded-xl border border-brandBorder bg-white p-4">
                       <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm font-bold text-ink">{schedule.date} · {schedule.start_time}–{schedule.end_time}</p>
+                        <p className="text-sm font-bold text-ink">{defenseStart(schedule)}</p>
                         <StatusBadge status={schedule.status} label={schedule.scheduling_status_label} /> {schedule.approval_status_label}
                       </div>
                       <Link href={`/panel/students/${schedule.application_id}`} className="mt-1 block text-sm font-semibold text-brandNavy hover:underline">

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { scheduleSummary } from '@/components/common/workflow/schedule';
 import { CalendarDays, ClipboardList, Layers, Search, ShieldCheck } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { useAppSelector } from '@/redux/hooks';
@@ -316,7 +317,7 @@ export function DepartmentHeadContent({ page = '', initialId = null }: { page?: 
       </label>
       {selected && <Panel id="schedules" title="Defense schedule" className="mb-6">
         <p>{selected.scheduling_status_label} · {selected.approval_status_label}</p>
-        {selected.schedule && <p>{selected.schedule.date} · {selected.schedule.start_time}–{selected.schedule.end_time} · {selected.schedule.venue_or_link}</p>}
+        {selected.schedule && <p>{scheduleSummary(selected.schedule)}</p>}
         {selected.signed_form_ready && <Documents inline key={selected.pdf_file} file={selected.pdf_file}
           path={`application/${selected.application_id}/${selected.attempt}`} />}
       </Panel>}
