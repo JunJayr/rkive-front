@@ -27,11 +27,7 @@ export function PanelDashboardContent() {
 
   return (
     <>
-      <DashboardHeader
-        eyebrow="Panel Workspace"
-        title="Dashboard"
-        subtitle="Your assigned students, upcoming defenses, and pending requests at a glance."
-      />
+      <DashboardHeader title="Dashboard" />
 
       <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Panel overview statistics">
         <StatCard label="Pending Requests" value={total ?? '—'} icon={ClipboardCheck} tone="warning" detail="Requests requiring my action" href={tasks[0]?.href ?? '/panel/reviews'} />

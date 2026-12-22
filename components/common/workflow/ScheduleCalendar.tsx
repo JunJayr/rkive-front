@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { AlertCircle, ChevronDown, ChevronLeft, ChevronRight, Clock, ExternalLink, MapPin } from 'lucide-react';
+import { AlertCircle, ChevronDown, ChevronLeft, ChevronRight, Clock, ExternalLink, MapPin, Pencil } from 'lucide-react';
 import { EmptyState, StatusBadge } from '@/components/common/Feedback';
 import type { DefenseSchedule } from '@/redux/features/authApiSlice';
 import { ScheduleActions } from './DefenseScheduleFields';
@@ -17,6 +17,8 @@ function dayLabel(iso: string) {
 }
 
 function DefenseCard({ schedule: s, groupLinks }: { schedule: DefenseSchedule; groupLinks: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const title = s.research_title || s.group || 'Untitled defense';
   const venue = s.venue_or_link?.trim();
   return (
@@ -48,23 +50,28 @@ function DefenseCard({ schedule: s, groupLinks }: { schedule: DefenseSchedule; g
               `${c.stage_label} · ${c.group} · ${defenseStart(c)}${c.conflicting_panelists.length ? ` (${c.conflicting_panelists.join(', ')})` : ''}`).join('; ')}</p>
           </div>
         )}
-        <details className="group border-t border-brandBorder pt-3">
-          <summary className="flex cursor-pointer list-none items-center gap-1 font-semibold text-brandNavy [&::-webkit-details-marker]:hidden">
-            Defense details <ChevronDown aria-hidden size={16} className="transition-transform group-open:rotate-180" />
-          </summary>
-          <dl className="mt-3 grid gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brandBorder pt-3">
+          <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
+            className="flex items-center gap-1 py-1 font-semibold text-brandNavy">
+            Defense details <ChevronDown aria-hidden size={16} className={`transition-transform ${expanded ? 'rotate-180' : ''}`} />
+          </button>
+          {s.can_reschedule && !editing && <button type="button" className="rk-btn-secondary rk-btn-sm ml-auto"
+            onClick={() => setEditing(true)}><Pencil size={14} aria-hidden /> Edit Schedule</button>}
+        </div>
+        {expanded && <dl className="mt-3 grid gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]">
             {[
               ['Department', s.department], ['Adviser', s.adviser], ['Panel chair', s.panel_chair || 'Unassigned'],
-              ['Panel members', s.panel_members?.join(' · ') || 'Unassigned'], ['Schedule', s.scheduling_status_label],
-              ['Approval', s.approval_status_label], [`Reason for change (revision ${s.revision_number})`, s.reschedule_reason],
+              ['Panel members', s.panel_members?.join(' · ') || 'Unassigned'],
+              [`Reason for change (revision ${s.revision_number})`, s.reschedule_reason],
             ].map(([label, value]) => value && (
               <div key={label} className="sm:contents">
                 <dt className="text-mutedSlate">{label}</dt><dd>{value}</dd>
               </div>
             ))}
-          </dl>
-        </details>
-        {(s.can_reschedule || s.can_authorize) && <ScheduleActions schedule={s} />}
+          </dl>}
+        {(s.can_authorize || (s.can_reschedule && editing)) && <ScheduleActions
+          key={editing ? 'edit' : 'authorize'} schedule={s} hideEditButton
+          onClose={editing ? () => setEditing(false) : undefined} />}
       </div>
     </li>
   );

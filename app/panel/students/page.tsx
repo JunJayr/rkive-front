@@ -9,6 +9,7 @@ import PanelSidebar from '@/components/common/panel/Sidebar';
 import PaginationBar from '@/components/common/panel/PaginationBar';
 import { EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
+import FilterToggle from '@/components/common/workflow/FilterToggle';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 import Panel from '@/components/common/workflow/Panel';
 import { workflowErrorText } from '@/components/common/workflow/errors';
@@ -69,6 +70,7 @@ function AssignedStudentsInner() {
   const pageSize = [10, 25, 50].includes(Number(getParam('page_size', '10'))) ? Number(getParam('page_size', '10')) : 10;
 
   const [searchInput, setSearchInput] = useState(q);
+  const [expanded, setExpanded] = useState(false);
   const { data: departments = [] } = useGetDepartmentsQuery();
 
   const updateParams = (updates: Record<string, string | number | null>) => {
@@ -119,9 +121,8 @@ function AssignedStudentsInner() {
       <DashboardHeader title="Assigned Students" />
       <Panel padded={false} className="mb-6">
         <div className="border-b border-brandBorder p-4 sm:p-5">
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-            <div className="lg:col-span-2">
-              <label htmlFor="student-search" className={labelClass}>Search</label>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="min-w-0 flex-[1_1_14rem]">
               <div className="relative">
                 <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mutedSlate" aria-hidden />
                 <input
@@ -129,12 +130,17 @@ function AssignedStudentsInner() {
                   type="search"
                   value={searchInput}
                   onChange={(event) => setSearchInput(event.target.value)}
-                  placeholder="Student name, number, research title, group, or department"
+                  placeholder="Search by student, number, title or department"
                   className="rk-input !pl-9"
                   aria-label="Search assigned students"
                 />
               </div>
             </div>
+            <FilterToggle expanded={expanded} toggle={() => setExpanded(!expanded)} controls="student-filters"
+              count={[department, status, stage, role, sort].filter(Boolean).length} />
+          </div>
+          <div id="student-filters" hidden={!expanded}>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <div>
               <label htmlFor="student-department" className={labelClass}>Department</label>
               <select id="student-department" value={department} onChange={(event) => updateParams({ department: event.target.value || null, page: 1 })} className={selectClass}>
@@ -167,7 +173,9 @@ function AssignedStudentsInner() {
                 {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </div>
-            <div className="flex items-end gap-2">
+          </div>
+          </div>
+            <div className="mt-3 flex items-center justify-between gap-2">
               <span className="text-xs text-mutedSlate" aria-live="polite">
                 {data ? `${data.count} record(s) found` : ''}{isFetching && !isLoading ? ' · refreshing…' : ''}
               </span>
@@ -177,7 +185,6 @@ function AssignedStudentsInner() {
                 </button>
               ) : null}
             </div>
-          </div>
         </div>
 
         <div className="p-4 sm:p-5">

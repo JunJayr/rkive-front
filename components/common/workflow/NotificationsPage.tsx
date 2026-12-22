@@ -47,8 +47,8 @@ export default function NotificationsPage({
   sidebar: ReactNode;
   notificationsHref: string;
   dashboardHref: string;
-  eyebrow: string;
-  subtitle: string;
+  eyebrow?: string;
+  subtitle?: string;
   maxWidth?: string;
 }) {
   const router = useRouter();

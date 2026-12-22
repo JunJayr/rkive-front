@@ -1,11 +1,12 @@
 'use client';
 
-import { Fragment, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
 import { Archive, ArchiveRestore, ArrowDownUp, Building2, Ellipsis, Eye, FilePenLine, Search, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { ActionSpinner, EmptyState, Notice } from '@/components/common/Feedback';
 import { useGetReviewVisibilityQuery, useSetReviewVisibilityMutation } from '@/redux/features/authApiSlice';
 import Panel from './Panel';
+import FilterToggle from './FilterToggle';
 import { workflowErrorText } from './errors';
 import { filterReviews, tabs, type Outcome, type ReviewItem, type Tab } from './reviewFilters';
 
@@ -54,6 +55,8 @@ export default function ReviewQueue<T extends ReviewItem>({
   const [search, setSearch] = useState('');
   const [department, setDepartment] = useState('');
   const [newest, setNewest] = useState(true);
+  const [expanded, setExpanded] = useState(false);
+  const filtersId = useId();
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(10);
   const departments = Array.from(new Set([...items.map(item => item.department), department].filter(Boolean))).sort();
@@ -87,10 +90,16 @@ export default function ReviewQueue<T extends ReviewItem>({
           </button>
         ))}
       </div>
-      <div className="grid gap-3 border-b border-brandBorder px-5 py-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:px-6">
-        <div className="relative"><Search className={fieldIcon} size={17} />
+      <div className="border-b border-brandBorder px-5 py-4 sm:px-6">
+        <div className="flex flex-wrap items-center gap-3">
+        <div className="relative min-w-0 flex-[1_1_14rem]"><Search className={fieldIcon} size={17} />
         <input type="search" className={`${control} pl-10`} placeholder="Search by name, email or research title"
           aria-label="Search by name, email or research title" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} /></div>
+        <FilterToggle expanded={expanded} toggle={() => setExpanded(!expanded)} controls={filtersId}
+          count={Number(!!department) + Number(!newest)} />
+        </div>
+        <div id={filtersId} hidden={!expanded}>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <div className="relative"><Building2 className={fieldIcon} size={16} />
         <select className={`${control} pl-10 pr-8`} aria-label="Department" value={department} onChange={e => { setDepartment(e.target.value); setPage(1); }}>
           <option value="">All departments</option>
@@ -101,6 +110,8 @@ export default function ReviewQueue<T extends ReviewItem>({
           onChange={e => { setNewest(e.target.value === 'new'); setPage(1); }}>
           <option value="new">Newest first</option><option value="old">Oldest first</option>
         </select></div>
+        </div>
+        </div>
       </div>
       {failed || visibility.isError ? <div className="p-4"><Notice title="Requests could not be loaded" tone="error" onRetry={() => { onRetry(); void visibility.refetch(); }} /></div>
         : loading || visibility.isLoading ? <div className="p-5"><ActionSpinner label="Loading requests" /></div>

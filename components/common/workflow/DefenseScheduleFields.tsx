@@ -59,8 +59,8 @@ export function ScheduleFields({ value, change, warning }: {
   </div>;
 }
 
-export function ScheduleActions({ schedule, confirmChange, onClose }: {
-  schedule: DefenseSchedule; confirmChange?: boolean; onClose?: () => void;
+export function ScheduleActions({ schedule, confirmChange, onClose, hideEditButton }: {
+  schedule: DefenseSchedule; confirmChange?: boolean; onClose?: () => void; hideEditButton?: boolean;
 }) {
   const [editing, setEditing] = useState(Boolean(onClose));
   const close = () => onClose ? onClose() : setEditing(false);
@@ -77,7 +77,7 @@ export function ScheduleActions({ schedule, confirmChange, onClose }: {
       onClick={() => { if (window.confirm(`Authorize reuse of recorded signatures for the revised PDF: ${scheduleSummary(schedule)}?`)) void authorize(schedule.schedule_id); }}>
       Authorize revised signed PDF
     </button>}
-    {schedule.can_reschedule && (!editing ? <button type="button" className="rk-btn-secondary rk-btn-sm" onClick={() => {
+    {schedule.can_reschedule && (editing || !hideEditButton) && (!editing ? <button type="button" className="rk-btn-secondary rk-btn-sm" onClick={() => {
       setValues({ date: schedule.date, start_time: schedule.start_time, venue_or_link: schedule.venue_or_link });
       setReason('');
       moving.reset();
