@@ -425,18 +425,17 @@ export default function usePanelGeneration() {
 
   const handleOfficialForm = async () => {
     if (!nominationId || officialLock.current) return;
-    if (status !== 'approved') {
-      toast.info('The official form unlocks after the nomination is approved.');
+    if (!nomination?.signed_form_ready) {
+      toast.info('The official form requires all nomination approvals and signatures.');
       return;
     }
     officialLock.current = true;
     try {
       const blob = await generate(false);
-      const extension = blob.type.includes('pdf') ? 'pdf' : 'docx';
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `panel_nomination_${nominationId}.${extension}`;
+      link.download = `panel_nomination_${nominationId}.pdf`;
       document.body.appendChild(link);
       link.click();
       link.remove();

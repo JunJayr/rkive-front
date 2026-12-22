@@ -160,10 +160,13 @@ function SubmittedPanel({ form }: { form: FormState }) {
             })}
           </Table>
         </section>
-        {nomination.status === 'approved' && (
+        {nomination.status === 'approved' && !nomination.signed_form_ready && (
+          <p>The signed form requires a recorded signature for every approval.</p>
+        )}
+        {nomination.signed_form_ready && (
           <div className="flex justify-end">
             <button type="button" onClick={() => void handleOfficialForm()} disabled={busy} className="rk-btn-primary">
-              <FiDownload aria-hidden /> Download Official Form
+              <FiDownload aria-hidden /> Download Signed Official Form
             </button>
           </div>
         )}

@@ -168,7 +168,17 @@ export interface PanelNominationInput {
   [key: string]: unknown;
 }
 
+async function signedPdfResponse(response: Response) {
+  if (!response.ok) return response.json().catch(() => ({ error: 'PDF download failed.' }));
+  const blob = await response.blob();
+  if (blob.type !== 'application/pdf' || await blob.slice(0, 5).text() !== '%PDF-') {
+    throw new Error('The server did not return a PDF.');
+  }
+  return blob;
+}
+
 export interface PanelNomination {
+  signed_form_ready?: boolean;
   review_token?: string;
   student_email?: string;
   my_reviews?: PersonalReview[];
@@ -1118,7 +1128,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 		  url: '/panel-docx/',
 		  method: 'POST',
 		  body: formData,
-		  responseHandler: async (response) => await response.blob(),
+		  responseHandler: signedPdfResponse,
 		}),
 	  }),
 
@@ -1792,7 +1802,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  getSignedForm: builder.query<Blob, number>({
 		query: (applicationID) => ({
 		  url: `/applications/${applicationID}/form/`,
-		  responseHandler: (response: Response) => response.blob(),
+		  responseHandler: signedPdfResponse,
 		}),
 	  }),
 	  getApprovalSignature: builder.query<Blob, number>({
