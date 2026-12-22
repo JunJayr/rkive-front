@@ -1,6 +1,6 @@
 import type { DefenseSchedule, ScheduleInput } from '@/redux/features/authApiSlice';
 
-function localDay(date: Date) {
+export function localDay(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
@@ -10,10 +10,14 @@ export function defenseWeek(now = new Date()) {
   return { from: localDay(now), to: localDay(last) };
 }
 
+export function isUpcoming(s: Pick<DefenseSchedule, 'date' | 'start_time'>, now: Date) {
+  const today = localDay(now);
+  return s.date > today || (s.date === today && s.start_time.slice(0, 5) >= now.toTimeString().slice(0, 5));
+}
+
 export function upcomingDefenses(schedules: DefenseSchedule[], now = new Date()) {
-  const { from, to } = defenseWeek(now);
-  const time = now.toTimeString().slice(0, 5);
-  return schedules.filter(s => s.date <= to && (s.date > from || (s.date === from && s.start_time.slice(0, 5) >= time)));
+  const { to } = defenseWeek(now);
+  return schedules.filter(s => s.date <= to && isUpcoming(s, now));
 }
 
 export function scheduleWarning(s: ScheduleInput) {

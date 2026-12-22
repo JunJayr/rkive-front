@@ -5,9 +5,7 @@ import { defenseStart } from '@/components/common/workflow/schedule';
 import {
   ArrowRight,
   ArrowUpRight,
-  Bookmark,
   CalendarDays,
-  ClipboardList,
   Clock,
   GraduationCap,
   Lock,
@@ -40,13 +38,6 @@ function workflowHref(stage: { key: string; nomination_id?: number | null }): st
   }
   return `/user/defense-application/${stage.key}`;
 }
-
-const quickActions = [
-  { title: 'Browse Research', description: 'Search approved manuscripts in the repository.', href: '/user/search', icon: Search },
-  { title: 'My Collection', description: 'Manuscripts you have saved for quick access.', href: '/user/bookmarks', icon: Bookmark },
-  { title: 'Submit Manuscript', description: 'Upload your manuscript for review.', href: '/user/submit-study', icon: Upload },
-  { title: 'Defense Workflow', description: 'Nomination, concept, proposal and final defense.', href: '/user/defense-application', icon: ClipboardList },
-];
 
 export default function UserDashboardPage() {
   const { data, isLoading } = useSearchManuscriptsQuery({ sort: 'newest' } as any);
@@ -341,31 +332,6 @@ export default function UserDashboardPage() {
             </Panel>
           </div>
         </div>
-
-        {/* Quick actions */}
-        <Panel title="Quick actions" padded={false} className="mb-6">
-          <ul className="grid sm:grid-cols-2 xl:grid-cols-4">
-            {quickActions.map((action, idx) => {
-              const Icon = action.icon;
-              return (
-                <li key={action.href} className={idx > 0 ? 'border-t border-brandBorder/70 sm:border-t-0 sm:border-l xl:[&:nth-child(3)]:border-l' : ''}>
-                  <Link href={action.href} className="group flex items-start gap-3 px-5 py-4 transition hover:bg-brandSurface/70">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brandNavy-50 text-brandNavy transition group-hover:bg-brandNavy group-hover:text-white">
-                      <Icon size={17} aria-hidden />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="flex items-center gap-1 text-sm font-bold text-ink group-hover:text-brandNavy">
-                        {action.title}
-                        <ArrowUpRight size={13} className="text-mutedSlate transition group-hover:text-brandNavy" aria-hidden />
-                      </span>
-                      <span className="mt-0.5 block text-xs leading-5 text-mutedSlate">{action.description}</span>
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </Panel>
       </DashboardShell>
     </Layout>
   );

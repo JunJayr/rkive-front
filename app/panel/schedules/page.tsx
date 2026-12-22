@@ -1,24 +1,16 @@
 'use client';
 
-import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { defenseDate, defenseStart, defenseTime, defenseWeek, upcomingDefenses } from '@/components/common/workflow/schedule';
-import { Search } from 'lucide-react';
-
+import { Search, SlidersHorizontal } from 'lucide-react';
 import PanelSidebar from '@/components/common/panel/Sidebar';
-import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
+import { ActionSpinner, Notice } from '@/components/common/Feedback';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
-import Panel from '@/components/common/workflow/Panel';
 import ScheduleCalendar from '@/components/common/workflow/ScheduleCalendar';
+import { defenseWeek, upcomingDefenses } from '@/components/common/workflow/schedule';
 import { workflowErrorText } from '@/components/common/workflow/errors';
 import { useGetPanelSchedulesQuery } from '@/redux/features/authApiSlice';
-
-const STATUS_OPTIONS = [
-  { value: '', label: 'All statuses' },
-  { value: 'confirmed', label: 'Confirmed' },
-];
 
 export default function PanelSchedulesPage() {
   return <Suspense><ScheduleList /></Suspense>;
@@ -32,22 +24,23 @@ function ScheduleList() {
   const [status, setStatus] = useState('');
   const [from, setFrom] = useState(() => week ? defenseWeek().from : '');
   const [to, setTo] = useState(() => week ? defenseWeek().to : '');
+  const [expanded, setExpanded] = useState(week);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchInput.trim()), 300);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
+  const invalid = Boolean(from && to && from > to);
   const { currentData, isFetching, isError, error, refetch } = useGetPanelSchedulesQuery({
     ...(search ? { q: search } : {}),
     ...(status ? { status } : {}),
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
-  }, { pollingInterval: 30000, refetchOnMountOrArgChange: true });
+  }, { skip: invalid, pollingInterval: 30000, refetchOnMountOrArgChange: true });
 
   const schedules = week ? upcomingDefenses(currentData ?? []) : currentData ?? [];
-  const isLoading = !currentData && isFetching;
-  const hasFilters = Boolean(search || status || from || to);
+  const hasFilters = Boolean(searchInput || status || from || to);
   const resetFilters = () => {
     setWeek(false);
     setSearchInput('');
@@ -55,133 +48,51 @@ function ScheduleList() {
     setStatus('');
     setFrom('');
     setTo('');
+    setExpanded(false);
   };
 
   return (
     <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel/notifications" dashboardHref="/panel/dashboard" maxWidth="max-w-6xl">
-      <DashboardHeader
-        eyebrow="Panel Workspace"
-        title="Defense Schedules"
-        subtitle="Approved defenses where you are assigned as adviser or panel member."
-      />
+      <DashboardHeader eyebrow="Panel Workspace" title="Defense Schedules"
+        subtitle="Your approved defenses as an adviser or panel member." />
 
-      <Panel title="Filter schedules" description="Filter by date range, status, or research group. The calendar and list below share the same filtered results." padded={false} className="mb-6">
-        <div className="grid gap-3 p-4 sm:p-5 md:grid-cols-2 lg:grid-cols-5">
-          <div className="lg:col-span-2">
-            <label htmlFor="schedule-search" className="rk-label">Search</label>
-            <div className="relative">
-              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mutedSlate" aria-hidden />
-              <input
-                id="schedule-search"
-                type="search"
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Research title, lead researcher, or department"
-                className="rk-input !pl-9"
-                aria-label="Search schedules"
-              />
-            </div>
+      <section aria-label="Find a defense" className="rk-card mb-5 p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative min-w-0 flex-[1_1_16rem]">
+            <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mutedSlate" aria-hidden />
+            <input type="search" value={searchInput} onChange={e => setSearchInput(e.target.value)}
+              placeholder="Search by title, lead researcher or department" className="rk-input !pl-10" aria-label="Search schedules" />
           </div>
-          <div>
-            <label htmlFor="schedule-status" className="rk-label">Status</label>
-            <select id="schedule-status" value={status} onChange={(event) => setStatus(event.target.value)} className="rk-input">
-              {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="schedule-from" className="rk-label">From</label>
-            <input id="schedule-from" type="date" value={from} onChange={(event) => { setWeek(false); setFrom(event.target.value); }} className="rk-input" />
-          </div>
-          <div>
-            <label htmlFor="schedule-to" className="rk-label">To</label>
-            <input id="schedule-to" type="date" value={to} onChange={(event) => { setWeek(false); setTo(event.target.value); }} className="rk-input" />
-          </div>
-          {hasFilters ? (
-            <div className="flex items-end md:col-span-2 lg:col-span-5">
-              <button type="button" onClick={resetFilters} className="rk-link !text-xs">Reset filters</button>
-            </div>
-          ) : null}
+          <button type="button" className="rk-btn-secondary" aria-expanded={expanded} aria-controls="schedule-filters"
+            onClick={() => setExpanded(!expanded)}>
+            <SlidersHorizontal size={16} aria-hidden /> Filters{week ? ' · Next 7 days' : (status || from || to) ? ' · Applied' : ''}
+          </button>
+          {hasFilters && <button type="button" onClick={resetFilters} className="rk-link">Clear filters</button>}
         </div>
-      </Panel>
-
-      {isLoading ? (
-        <ActionSpinner label="Loading schedules" />
-      ) : isError ? (
-        <Notice tone="error" title="Schedules could not be loaded." message={workflowErrorText(error)} onRetry={() => void refetch()} />
-      ) : (
-        <div className="space-y-6">
-          <ScheduleCalendar
-            initialView={week ? 'agenda' : 'calendar'}
-            schedules={schedules}
-            title="Your assigned defenses"
-            emptyText={hasFilters ? 'No schedules match these filters.' : 'Approved defenses assigned to you will appear here.'}
-          />
-
-          <Panel title="Schedule list" description={`${schedules.length} schedule(s) matching the current filters.`} padded={false}>
-            <div className="p-4 sm:p-5">
-              {schedules.length === 0 ? (
-                <EmptyState
-                  title={hasFilters ? 'No schedules match these filters' : 'No schedules yet'}
-                  description={hasFilters ? 'Try a wider date range or clear the filters.' : 'Defenses assigned to you will be listed here once scheduled.'}
-                  action={hasFilters ? <button type="button" onClick={resetFilters} className="rk-btn-secondary rk-btn-sm">Reset filters</button> : undefined}
-                />
-              ) : (
-                <div className="hidden overflow-x-auto md:block">
-                  <table className="rk-table min-w-[760px]">
-                    <thead>
-                      <tr>
-                        <th scope="col">Date</th>
-                        <th scope="col">Time</th>
-                        <th scope="col">Research Title</th>
-                        <th scope="col">Student Group</th>
-                        <th scope="col">Defense Type</th>
-                        <th scope="col">Venue</th>
-                        <th scope="col">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {schedules.map((schedule) => (
-                        <tr key={schedule.schedule_id}>
-                          <td className="whitespace-nowrap text-sm font-semibold text-ink">{defenseDate(schedule.date)}</td>
-                          <td className="whitespace-nowrap text-sm text-ink">{defenseTime(schedule.start_time)}</td>
-                          <td>
-                            <Link href={`/panel/students/${schedule.application_id}`} className="text-sm font-semibold text-brandNavy hover:underline">
-                              {schedule.research_title || 'Untitled defense'}
-                            </Link>
-                          </td>
-                          <td className="text-sm text-ink">{schedule.lead_researcher || schedule.group || '—'}</td>
-                          <td className="text-sm text-ink">{schedule.stage_label}</td>
-                          <td className="text-sm text-mutedSlate">{schedule.venue_or_link || '—'}</td>
-                          <td><StatusBadge status={schedule.status} label={schedule.scheduling_status_label} /> <span className="text-xs">{schedule.approval_status_label}</span></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {schedules.length ? (
-                <ul className="space-y-3 md:hidden">
-                  {schedules.map((schedule) => (
-                    <li key={schedule.schedule_id} className="rounded-xl border border-brandBorder bg-white p-4">
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm font-bold text-ink">{defenseStart(schedule)}</p>
-                        <StatusBadge status={schedule.status} label={schedule.scheduling_status_label} /> {schedule.approval_status_label}
-                      </div>
-                      <Link href={`/panel/students/${schedule.application_id}`} className="mt-1 block text-sm font-semibold text-brandNavy hover:underline">
-                        {schedule.research_title || 'Untitled defense'}
-                      </Link>
-                      <p className="mt-0.5 text-xs text-mutedSlate">
-                        {schedule.stage_label} · {schedule.lead_researcher || schedule.group || ''}
-                        {schedule.venue_or_link ? ` · ${schedule.venue_or_link}` : ''}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-          </Panel>
+        <div id="schedule-filters" hidden={!expanded}>
+          <div className="mt-4 grid gap-3 border-t border-brandBorder pt-4 sm:grid-cols-3">
+            <label><span className="rk-label">From</span>
+              <input type="date" value={from} onChange={e => { setWeek(false); setFrom(e.target.value); }} className="rk-input" />
+            </label>
+            <label><span className="rk-label">To</span>
+              <input type="date" value={to} onChange={e => { setWeek(false); setTo(e.target.value); }} className="rk-input" />
+            </label>
+            <label><span className="rk-label">Schedule status</span>
+              <select value={status} onChange={e => setStatus(e.target.value)} className="rk-input">
+                <option value="">All statuses</option>
+                <option value="confirmed">Confirmed</option>
+              </select>
+            </label>
+          </div>
         </div>
-      )}
+      </section>
+      {invalid ? <Notice tone="error" title="Choose an end date on or after the start date." />
+        : !currentData && isFetching ? <ActionSpinner label="Loading schedules" />
+        : isError ? <Notice tone="error" title="Schedules could not be loaded." message={workflowErrorText(error)} onRetry={() => void refetch()} />
+        : <ScheduleCalendar key={JSON.stringify([search, status, from, to, week])} groupLinks
+            schedules={schedules} initialRange={search || from || to || status ? 'all' : 'upcoming'}
+            title={week ? 'Next 7 days' : 'Your defenses'}
+            emptyText={hasFilters ? 'No defenses match your filters. Try clearing the filters.' : 'Approved defenses assigned to you will appear here.'} />}
     </DashboardShell>
   );
 }
