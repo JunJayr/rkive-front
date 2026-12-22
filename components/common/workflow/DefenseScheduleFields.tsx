@@ -7,7 +7,7 @@ import {
   type DefenseSchedule, type ScheduleInput,
 } from '@/redux/features/authApiSlice';
 import { workflowErrorText } from './errors';
-import { scheduleSummary, scheduleWarning } from './schedule';
+import { defenseDate, defenseTime, scheduleSummary, scheduleWarning } from './schedule';
 export { scheduleSummary } from './schedule';
 
 export const emptySchedule: ScheduleInput = { date: '', start_time: '', end_time: '', venue_or_link: '' };
@@ -40,12 +40,22 @@ export function ScheduleFields({ value, change, warning }: {
     {([['date', 'Defense date', 'date'], ['venue_or_link', 'Venue or meeting link', 'text'],
       ['start_time', 'Start time', 'time'], ['end_time', 'End time', 'time']] as const).map(([key, label, type]) =>
       <label key={key}><span className="rk-label">{label}</span>
-        <input className="rk-input" type={type} required maxLength={255} value={value[key]}
-          onChange={e => change({ ...value, [key]: e.target.value })} />
+        <span className="relative block">
+          <input className={`rk-input ${type === 'text' ? '' : 'peer [&:not(:focus)]:!text-transparent'}`}
+            type={type} required maxLength={255} value={value[key]}
+            placeholder={type === 'text' ? 'Room or meeting URL' : undefined}
+            onChange={e => change({ ...value, [key]: e.target.value })} />
+          {type !== 'text' && (
+            <span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 left-3 right-9 flex items-center text-sm peer-focus:hidden ${value[key] ? 'text-ink' : 'text-mutedSlate'}`}>
+              {type === 'date' ? defenseDate(value[key]) || 'Select date' : defenseTime(value[key]) || `Select ${label.toLowerCase()}`}
+            </span>
+          )}
+        </span>
       </label>)}
-    <p role="status" className={`break-words text-sm sm:col-span-2 ${warning ? 'text-amber-900' : 'font-semibold text-brandNavy'}`}>
-      {warning || scheduleSummary(value)}
-    </p>
+    <div role="status" className="space-y-1 break-words text-sm sm:col-span-2">
+      {value.date && value.start_time && <p className="font-semibold text-brandNavy">{scheduleSummary(value)}</p>}
+      {warning && <p className="text-amber-900">{warning}</p>}
+    </div>
   </div>;
 }
 
@@ -81,7 +91,7 @@ export function ScheduleActions({ schedule, confirmChange, onClose }: {
         <div className="flex flex-wrap gap-2">
         <button type="button" className="rk-btn-primary" disabled={!!warning || !reason.trim() || scheduleSummary(schedule) === scheduleSummary(values)}
           onClick={async () => {
-            if (confirmChange && !window.confirm(`Reschedule this defense to ${values.date}, ${values.start_time}–${values.end_time} at ${values.venue_or_link}?`)) return;
+            if (confirmChange && !window.confirm(`Reschedule this defense to ${scheduleSummary(values)}?`)) return;
             const result = await move({ applicationID: schedule.application_id, schedule_id: schedule.schedule_id,
               attempt: schedule.attempt, reason, schedule: values });
             if ('data' in result) {

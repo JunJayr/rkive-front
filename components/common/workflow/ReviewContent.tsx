@@ -8,7 +8,7 @@ import {
   type ApprovalRecord, type PanelAssignment, type PanelNomination, type Proponent, type WorkflowApplication,
 } from '@/redux/features/authApiSlice';
 import { Section } from './ReviewDrawer';
-import { ScheduleActions } from './DefenseScheduleFields';
+import { ScheduleActions, scheduleSummary } from './DefenseScheduleFields';
 import { formatDateTime, workflowErrorText } from './errors';
 
 export function Submission({ title, department, adviser, date, children }: {
@@ -77,7 +77,7 @@ export function DefenseScheduleSection({ app, editable = false }: { app: Workflo
   return <Section title="Defense Schedule">
     {s ? <>
       <StatusBadge status={s.status} label={s.scheduling_status_label} />
-      <p>{s.date} · {s.start_time}–{s.end_time} · {s.venue_or_link}</p>
+      <p>{scheduleSummary(s)}</p>
       {editable && (s.can_reschedule || s.can_authorize) && <ScheduleActions key={s.schedule_id} schedule={s} />}
     </> : <p>{app.datetime_defense} {app.place_defense}</p>}
   </Section>;
