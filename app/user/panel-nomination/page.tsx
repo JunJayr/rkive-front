@@ -3,7 +3,7 @@
 import { Fragment, useEffect } from 'react';
 import Link from 'next/link';
 import {
-  FiArrowLeft, FiArrowRight, FiChevronDown, FiDownload,
+  FiArrowLeft, FiArrowRight, FiChevronDown,
   FiFileText, FiSend, FiUser, FiUsers,
 } from 'react-icons/fi';
 import { useDepartmentOptions, usePanelGeneration } from '@/hooks';
@@ -12,6 +12,7 @@ import Sidebar from '@/components/common/Sidebar';
 import Spinner from '@/components/common/Spinner';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
+import { SignedFormActions, SubmissionConfirmation } from '@/components/common/workflow/StudentFormActions';
 import { facultyDepartmentValue } from '@/components/common/workflow/facultyGroups';
 import Layout from '@/components/utils/Layout';
 import { completedSteps, stages, submissionEvents } from './progress';
@@ -116,7 +117,7 @@ function Invitations({ form }: { form: FormState }) {
 }
 
 function SubmittedPanel({ form }: { form: FormState }) {
-  const { fields, nomination, facultyList, proponents, roleLabel, handleOfficialForm, busy } = form;
+  const { fields, nomination, facultyList, proponents, roleLabel, loadOfficialForm } = form;
   if (!nomination) return null;
   const lead = fields.lead_researcher.trim();
   const people = proponents.filter(person => person.name.trim());
@@ -163,12 +164,10 @@ function SubmittedPanel({ form }: { form: FormState }) {
         {nomination.status === 'approved' && !nomination.signed_form_ready && (
           <p>The signed form requires a recorded signature for every approval.</p>
         )}
+        {['submitted', 'pending'].includes(nomination.status) && <SubmissionConfirmation />}
         {nomination.signed_form_ready && (
-          <div className="flex justify-end">
-            <button type="button" onClick={() => void handleOfficialForm()} disabled={busy} className="rk-btn-primary">
-              <FiDownload aria-hidden /> Download Signed Official Form
-            </button>
-          </div>
+          <SignedFormActions key={`${nomination.nomination_id}:${nomination.attempt}`}
+            load={loadOfficialForm} filename={`panel_nomination_${nomination.nomination_id}.pdf`} />
         )}
       </div>
     </details>

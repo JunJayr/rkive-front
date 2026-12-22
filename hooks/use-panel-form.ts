@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { toast } from 'react-toastify';
+import { submittedMessage } from '@/components/common/workflow/StudentFormActions';
 import {
   useCreatePanelNominationMutation,
   useGetFacultyQuery,
@@ -137,7 +138,6 @@ export default function usePanelGeneration() {
   const generateLock = useRef(false);
   const saveLock = useRef(false);
   const submitLock = useRef(false);
-  const officialLock = useRef(false);
   const revisionLock = useRef(false);
 
   const nomination = useMemo<PanelNomination | null>(() => {
@@ -394,8 +394,7 @@ export default function usePanelGeneration() {
         setNotice({ type: 'ok', text: 'This nomination was already submitted and is under review.' });
         toast.info('This nomination was already submitted.');
       } else {
-        setNotice({ type: 'ok', text: 'Panel Nomination submitted for review.' });
-        toast.success('Panel Nomination submitted for review.');
+        toast.success(submittedMessage, { position: 'bottom-right' });
       }
     } catch (error) {
       setNotice({ type: 'err', text: await readError(error) });
@@ -423,30 +422,7 @@ export default function usePanelGeneration() {
     }
   };
 
-  const handleOfficialForm = async () => {
-    if (!nominationId || officialLock.current) return;
-    if (!nomination?.signed_form_ready) {
-      toast.info('The official form requires all nomination approvals and signatures.');
-      return;
-    }
-    officialLock.current = true;
-    try {
-      const blob = await generate(false);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `panel_nomination_${nominationId}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast.success('Official nomination form downloaded.');
-    } catch (error) {
-      toast.error(await readError(error));
-    } finally {
-      officialLock.current = false;
-    }
-  };
+  const loadOfficialForm = () => generate(false);
 
   const clearPreview = () => {
     if (preview) URL.revokeObjectURL(preview.url);
@@ -489,7 +465,7 @@ export default function usePanelGeneration() {
     handleSaveDraft,
     handleSubmit,
     handleRevision,
-    handleOfficialForm,
+    loadOfficialForm,
     clearPreview,
     roleLabel,
   };

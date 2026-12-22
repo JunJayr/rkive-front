@@ -105,18 +105,21 @@ export default function AppSidebar({
   const renderItem = (item: SidebarItem, showLabels: boolean) => {
     const Icon = item.icon;
     const active = isActive(item);
+    const itemClass = `relative flex h-10 items-center rounded-lg text-[13px] ${
+      showLabels ? 'gap-3 px-3' : 'justify-center px-0'
+    }`;
     if (item.locked) {
       return (
         <span
           key={`${item.href}-${item.name}`}
           aria-disabled="true"
           title={item.lockedHint || `${item.name} is locked`}
-          className="relative flex h-10 cursor-not-allowed items-center rounded-lg px-3 text-blue-100/45"
+          className={`${itemClass} cursor-not-allowed text-blue-100/45`}
         >
           <Icon size={18} className="shrink-0" aria-hidden />
           {showLabels ? (
             <>
-              <span className="ml-3 min-w-0 flex-1 truncate">{item.name}</span>
+              <span className="min-w-0 flex-1 truncate">{item.name}</span>
               <Lock size={13} aria-hidden className="shrink-0" />
               <span className="sr-only">Locked{item.lockedHint ? `: ${item.lockedHint}` : ''}</span>
             </>
@@ -132,9 +135,7 @@ export default function AppSidebar({
         title={!showLabels ? item.name : undefined}
         aria-label={!showLabels ? item.name : undefined}
         aria-current={active ? 'page' : undefined}
-        className={`relative flex h-10 items-center rounded-lg text-[13px] transition-colors ${
-          showLabels ? 'gap-3 px-3' : 'justify-center px-0'
-        } ${
+        className={`${itemClass} transition-colors ${
           active
             ? 'bg-white/10 font-semibold text-white'
             : 'text-blue-100/85 hover:bg-white/5 hover:text-white'

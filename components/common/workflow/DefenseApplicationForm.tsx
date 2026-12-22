@@ -9,7 +9,6 @@ import {
   FiCalendar,
   FiCheckCircle,
   FiChevronDown,
-  FiDownload,
   FiFileText,
   FiRefreshCw,
   FiUser,
@@ -37,7 +36,7 @@ import AssignmentManager from '@/components/common/workflow/AssignmentManager';
 import { departmentsMatch, facultyDepartmentValue } from './facultyGroups';
 import { card, heading, disclosure, chevron, Table, Cell, Subheading, TeamTable, TeamEditor } from './ApplicationLayout';
 import { DefenseStatus, PanelApprovals } from './DefenseStatus';
-import { Documents } from './ReviewContent';
+import { SignedFormActions, SubmissionConfirmation, submittedMessage } from './StudentFormActions';
 import { Notice } from '@/components/common/Feedback';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
@@ -274,7 +273,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       const id = await ensureDraft();
       await submitApplication(id).unwrap();
       await refresh();
-      toast.success('Application submitted for adviser endorsement.');
+      toast.success(submittedMessage, { position: 'bottom-right' });
     } catch (error) {
       setNotice({ type: 'err', text: errorText(error) });
     }
@@ -291,27 +290,6 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       toast.success('New revision attempt started.');
     } catch (error) {
       setNotice({ type: 'err', text: errorText(error) });
-    }
-  };
-
-  const handleSignedForm = async () => {
-    if (!applicationId) return;
-    if (!application?.signed_form_ready) {
-      toast.info(application?.signed_form_reason || 'The official form unlocks after every panelist approves and signs.');
-      return;
-    }
-    try {
-      const blob = await getSignedForm(applicationId).unwrap();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `defense_application_${applicationId}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (error) {
-      toast.error(errorText(error));
     }
   };
 
@@ -455,25 +433,22 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
       <section>
         <Subheading icon={<FiFileText aria-hidden />}>Documentation</Subheading>
         {editable ? field('documenter', 'Documenter', 'text', 'Full name') : <Information entries={[['Documenter', form.documenter]]} />}
-        {signedFormReady && application?.pdf_file && application.permissions?.can_view && (
-          <Documents inline previewOnly key={application.pdf_file}
-            path={`application/${application.application_id}/${application.attempt}`} file={application.pdf_file} />
-        )}
         {application && <ApplicationRevisionItemsCard inline applicationID={application.application_id} />}
         {editable && !!blockers.length && (
           <ul className="mt-3 list-disc space-y-1 rounded-md bg-warning/10 py-3 pl-8 pr-3 text-xs text-[#7c4a08]">
             {blockers.map(reason => <li key={reason}>{reason}</li>)}
           </ul>
         )}
-        {!editable && !signedFormReady && application?.signed_form_reason && (
+        {application && ['submitted', 'pending'].includes(application.status) ? <SubmissionConfirmation /> :
+          !editable && !signedFormReady && application?.signed_form_reason && (
           <p className="mt-3 text-xs text-mutedSlate">{application.signed_form_reason}</p>
         )}
+        {signedFormReady && application?.permissions?.can_view && (
+          <SignedFormActions key={`${application.application_id}:${application.attempt}:${application.schedule?.schedule_id}`}
+            load={() => getSignedForm(application.application_id).unwrap()}
+            filename={`defense_application_${application.application_id}.pdf`} />
+        )}
         <div className="mt-4 flex flex-wrap justify-end gap-3 empty:hidden">
-          {signedFormReady && application?.permissions?.can_view && (
-            <button type="button" onClick={() => void handleSignedForm()} className="rk-btn-primary">
-              <FiDownload aria-hidden /> Download Signed Official Form
-            </button>
-          )}
           {editable && <>
             {needsRevision ? (
               <button type="button" onClick={() => void handleRevision()} disabled={busy} className="rk-btn-amber disabled:opacity-50">
