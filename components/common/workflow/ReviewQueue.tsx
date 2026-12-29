@@ -3,7 +3,7 @@
 import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
 import { Archive, ArchiveRestore, ArrowDownUp, Building2, Ellipsis, Eye, FilePenLine, Search, Trash2 } from 'lucide-react';
 import { toast } from 'react-toastify';
-import { ActionSpinner, EmptyState, Notice } from '@/components/common/Feedback';
+import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import { useGetReviewVisibilityQuery, useSetReviewVisibilityMutation } from '@/redux/features/authApiSlice';
 import Panel from './Panel';
 import FilterToggle from './FilterToggle';
@@ -39,19 +39,25 @@ function ReviewMenu({ token, archived, title }: { token: string; archived: boole
 
 export default function ReviewQueue<T extends ReviewItem>({
   title, icon, description, initialSelection, items: allItems, loading, failed, onRetry, children,
+  initialTab = 'Needs Review', defense, faculty = false,
 }: {
   initialSelection?: string | null;
+  initialTab?: Tab;
+  defense?: 'department_head' | 'dean';
+  faculty?: boolean;
   title: string; icon: ReactNode; description: string; items: T[];
   loading: boolean; failed: boolean; onRetry: () => void;
   children: (item: T, close: () => void) => ReactNode;
 }) {
-  const visibility = useGetReviewVisibilityQuery();
+  const visibility = useGetReviewVisibilityQuery(undefined, { skip: !!defense || faculty });
   const [archived, setArchived] = useState(false);
-  const [selection, setSelection] = useState(initialSelection ? `${initialSelection}:Needs Review` : '');
+  const [selection, setSelection] = useState(initialSelection ? (defense ? initialSelection : `${initialSelection}:Needs Review`) : '');
   const state = (item: T) => item.token && ['Approved', 'Declined'].includes(item.outcome) ? visibility.data?.[item.token] : undefined;
   const items = allItems.filter(item => archived ? state(item) === 'archive' : !state(item));
-  const selected = items.find(item => `${item.id}:${item.outcome}` === selection);
-  const [tab, setTab] = useState<Tab>('Needs Review');
+  const selected = items.find(item => `${item.id}:${item.outcome}` === selection || (defense && item.id === selection));
+  const [tab, setTab] = useState<Tab>(initialTab);
+  const [stage, setStage] = useState('');
+  const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
   const [department, setDepartment] = useState('');
   const [newest, setNewest] = useState(true);
@@ -60,15 +66,17 @@ export default function ReviewQueue<T extends ReviewItem>({
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(10);
   const departments = Array.from(new Set([...items.map(item => item.department), department].filter(Boolean))).sort();
-  const { counts, pages, current, rows } = filterReviews(items, tab, search, department, newest, page, size);
+  const scoped = items.filter(item => (!stage || item.stage === stage) && (!status || item.status === status));
+  const { counts, pages, current, rows } = filterReviews(scoped, tab, search, department, newest, page, size);
   const only = items.length ? items[0].kind : undefined;
   const context = only && items.every(item => item.kind === only) ? only : '';
   const labels = {
     'Needs Review': context === 'invitation' ? 'Needs Response' : 'Needs Review',
-    Approved: context === 'invitation' ? 'Accepted' : context === 'adviser' ? 'Endorsed' : 'Approved',
-    Declined: 'Declined', 'All Submissions': 'All Submissions',
+    Approved: defense === 'department_head' ? 'Recommended' : context === 'invitation' ? 'Accepted' : context === 'adviser' ? 'Endorsed' : 'Approved',
+    Declined: defense ? 'Returned' : 'Declined', 'All Submissions': 'All Submissions',
   };
-  const filtered = Boolean(search.trim() || department);
+  const filtered = Boolean(search.trim() || department || stage || status);
+  const placeholder = faculty ? 'Search by name or email' : 'Search by name, email or research title';
   const control = 'rk-input border-slate-300 focus:ring-brandGold/40';
   const fieldIcon = 'pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mutedSlate';
   return (
@@ -93,13 +101,23 @@ export default function ReviewQueue<T extends ReviewItem>({
       <div className="border-b border-brandBorder px-5 py-4 sm:px-6">
         <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-0 flex-[1_1_14rem]"><Search className={fieldIcon} size={17} />
-        <input type="search" className={`${control} pl-10`} placeholder="Search by name, email or research title"
-          aria-label="Search by name, email or research title" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} /></div>
+        <input type="search" className={`${control} pl-10`} placeholder={placeholder}
+          aria-label={placeholder} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} /></div>
         <FilterToggle expanded={expanded} toggle={() => setExpanded(!expanded)} controls={filtersId}
-          count={Number(!!department) + Number(!newest)} />
+          count={[department, !newest, stage, status].filter(Boolean).length} />
         </div>
         <div id={filtersId} hidden={!expanded}>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {defense && <>
+          <select className={control} aria-label="Defense stage" value={stage} onChange={e => { setStage(e.target.value); setPage(1); }}>
+            <option value="">All stages</option>
+            {Array.from(new Set(items.map(item => item.stage).filter(Boolean))).sort().map(s => <option key={s}>{s}</option>)}
+          </select>
+          <select className={control} aria-label="Application status" value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}>
+            <option value="">All statuses</option>
+            {Array.from(new Set(items.map(item => item.status).filter(Boolean))).sort().map(s => <option key={s} value={s}>{s?.replaceAll('_',' ')}</option>)}
+          </select>
+        </>}
         <div className="relative"><Building2 className={fieldIcon} size={16} />
         <select className={`${control} pl-10 pr-8`} aria-label="Department" value={department} onChange={e => { setDepartment(e.target.value); setPage(1); }}>
           <option value="">All departments</option>
@@ -113,7 +131,7 @@ export default function ReviewQueue<T extends ReviewItem>({
         </div>
         </div>
       </div>
-      {failed || visibility.isError ? <div className="p-4"><Notice title="Requests could not be loaded" tone="error" onRetry={() => { onRetry(); void visibility.refetch(); }} /></div>
+      {failed || visibility.isError ? <div className="p-4"><Notice title="Requests could not be loaded" tone="error" onRetry={() => { onRetry(); if (visibility.isError) void visibility.refetch(); }} /></div>
         : loading || visibility.isLoading ? <div className="p-5"><ActionSpinner label="Loading requests" /></div>
         : !rows.length ? <div className="p-5">
           <EmptyState title={filtered ? 'No matching submissions' : archived ? 'No archived reviews here' : tab === 'Needs Review' ? 'You’re all caught up'
@@ -121,11 +139,11 @@ export default function ReviewQueue<T extends ReviewItem>({
             description={filtered ? 'Try a different name, email, title or department.'
               : archived ? 'Archived decisions appear here until you restore or delete them.'
               : tab === 'Needs Review' ? `New ${title.toLowerCase()} tasks and resubmissions will appear here.`
-              : tab === 'Declined' ? 'Your declines and requests for revision will appear here with their reasons.'
+              : tab === 'Declined' ? 'Declined submissions and requests for revision will appear here.'
               : 'Submissions and your decisions will appear here as they are recorded.'} />
         </div> : <>
           <div className={`${columns} hidden border-b border-brandBorder bg-brandSurface px-6 py-3 text-[11px] font-bold uppercase tracking-wider text-mutedSlate`}>
-            <span>{items[0]?.kind === 'registration' ? 'Student' : 'Research title & lead'}</span><span>Department</span><span>Date</span><span>Your status</span><span className="pl-8">Actions</span>
+            <span>{faculty ? 'Faculty applicant' : items[0]?.kind === 'registration' ? 'Student' : 'Research title & lead'}</span><span>Department</span><span>Date</span><span>{defense || faculty ? 'Status' : 'Your status'}</span><span className="pl-8">Actions</span>
           </div>
           <ul className="divide-y divide-brandBorder">{rows.map(item => {
             const actionable = item.outcome === 'Needs Review';
@@ -139,7 +157,8 @@ export default function ReviewQueue<T extends ReviewItem>({
                 <span className="[overflow-wrap:anywhere]"><span className="font-semibold xl:sr-only">Department: </span>{item.department || '—'}</span>
                 <span><span className="font-semibold xl:sr-only">Date: </span>{item.date ? new Date(item.date).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}</span>
               </div>
-              <div><PersonalBadge outcome={item.outcome} invitation={item.kind === 'invitation'} positive={item.kind === 'adviser' ? 'Endorsed' : item.kind === 'invitation' ? 'Accepted' : 'Approved'} /></div>
+              <div>{defense || faculty ? <StatusBadge status={item.status} /> :
+                <PersonalBadge outcome={item.outcome} invitation={item.kind === 'invitation'} positive={item.kind === 'adviser' ? 'Endorsed' : item.kind === 'invitation' ? 'Accepted' : 'Approved'} />}</div>
               <div className="ml-auto grid grid-cols-[7.5rem_2.25rem] items-center gap-1 font-semibold text-brandNavy">
                 <button type="button" aria-haspopup="dialog" className={`${actionable ? 'rk-btn-primary' : 'rk-btn-secondary'} rk-btn-sm min-h-9`}
                   onClick={() => setSelection(key)}>

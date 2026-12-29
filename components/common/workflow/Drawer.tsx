@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import styles from './ReviewDrawer.module.css';
 
 export default function Drawer({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -14,7 +15,7 @@ export default function Drawer({ title, close, children }: { title: string; clos
     return () => { dialog.close(); root.style.overflow = previous; };
   }, []);
   return <dialog ref={ref} aria-label={title} onCancel={e => { e.preventDefault(); close(); }}
-    className="fixed inset-y-0 ml-auto mr-0 h-dvh max-h-none w-full max-w-2xl bg-white text-ink shadow-xl backdrop:bg-brandNavy/40">
+    className={`${styles.drawer} bg-brandSurface text-ink`}>
     <header className="sticky top-0 z-10 flex items-center justify-between border-b border-brandBorder bg-white px-5 py-4">
       <h2 className="text-xl font-bold text-brandNavy">{title}</h2>
       <button type="button" className="rounded-lg p-2 hover:bg-brandSurface" aria-label="Close" onClick={close}><X size={19} /></button>

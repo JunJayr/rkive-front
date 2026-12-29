@@ -1,4 +1,4 @@
-import type { PanelInvitation, PanelNomination, PersonalReview } from '@/redux/features/authApiSlice';
+import type { PanelInvitation, PanelNomination, PersonalReview, WorkflowApplication } from '@/redux/features/authApiSlice';
 
 export const tabs = ['Needs Review', 'Approved', 'Declined', 'All Submissions'] as const;
 export type Tab = typeof tabs[number];
@@ -10,12 +10,20 @@ export type ReviewItem = {
   role?: string;
   token?: string;
   status?: string;
+  stage?: string;
   outcome: Outcome;
   kind?: string;
   department: string;
   date?: string | null;
   search: string;
 };
+
+export function defenseOutcome(app: WorkflowApplication, dean: boolean): Outcome {
+  if (dean ? app.permissions?.can_final_approve : app.permissions?.can_recommend) return 'Needs Review';
+  if (dean ? app.status === 'approved' : app.dh_recommended_at || ['recommended', 'approved'].includes(app.status)) return 'Approved';
+  if (['revision_required', 'rejected'].includes(app.status)) return 'Declined';
+  return 'Waiting';
+}
 
 export function decisionOutcome(decision?: string): Outcome {
   if (decision === 'accepted' || decision === 'approved') return 'Approved';

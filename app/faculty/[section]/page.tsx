@@ -5,8 +5,10 @@ import Link from 'next/link';
 import WorkspaceDashboard from '@/components/common/faculty/WorkspaceDashboard';
 import DepartmentReports from '@/components/common/faculty/DepartmentReports';
 import FacultySidebar from '@/components/common/faculty/FacultySidebar';
-import { DeanDashboardContent } from '@/components/common/faculty/dashboards/DeanDashboardContent';
-import { DepartmentHeadContent } from '@/components/common/faculty/dashboards/DepartmentHeadContent';
+import DefenseQueue from '@/components/common/faculty/dashboards/DefenseQueue';
+import StudentMonitor from '@/components/common/faculty/StudentMonitor';
+import { DepartmentHeadNominationReviews } from '@/components/common/workflow/NominationReviews';
+import { PanelRegistrationReviewQueue, PendingPanelRegistrationQueue } from '@/components/common/workflow/Registrations';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 import RequireAuth from '@/components/utils/RequireAuth';
@@ -54,8 +56,11 @@ export default function FacultySection() {
         {ready && <p className="mb-4 text-sm text-mutedSlate">Showing decisions you can make now. <Link className="rk-link" href={`/faculty/${routes[section] ?? section}`}>Show all</Link></p>}
         {section === 'directory' || section === 'reports'
           ? <DepartmentReports key={`${section}-${params.get('stage')}`} directory={section === 'directory'} initialStage={params.get('stage')} />
-          : dean ? <DeanDashboardContent key={initialId} page={section} initialId={initialId} readyOnly={ready} />
-          : <DepartmentHeadContent key={`${section}-${initialId}-${ready}`} page={section} initialId={initialId} readyOnly={ready} />}
+          : section === 'student-registrations' ? <StudentMonitor />
+          : section === 'panel-registrations' ? <PanelRegistrationReviewQueue />
+          : section === 'pending-panel-registrations' ? <PendingPanelRegistrationQueue />
+          : section === 'nominations' ? <DepartmentHeadNominationReviews />
+          : <DefenseQueue key={`${section}-${initialId}-${ready}`} page={section} initialId={initialId} readyOnly={ready} />}
       </DashboardShell>
     </RequireAuth>
   );
