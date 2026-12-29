@@ -25,7 +25,7 @@ export default function DashboardShell({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen bg-brandSurface text-ink">
+    <div className="rk-workspace-shell flex min-h-screen bg-brandSurface text-ink">
       {sidebar}
       <div className="flex min-w-0 flex-1 flex-col">
         <main className="flex-1 px-4 pb-14 pt-20 sm:px-6 md:pt-2 lg:px-8">

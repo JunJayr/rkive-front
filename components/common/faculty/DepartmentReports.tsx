@@ -66,7 +66,7 @@ export default function DepartmentReports({ directory, initialStage }: { directo
     ...filtered.map(([a]) => [a.research_title, a.lead_researcher, a.department, a.adviser_name || a.adviser || '',
       a.stage_label, a.status, a.submitted_at?.slice(0, 10) || '']),
   ];
-  return <section className="rk-card overflow-hidden !rounded-2xl">
+  return <section className="rk-card rk-print-report overflow-hidden !rounded-2xl">
     <div className="flex flex-wrap items-center justify-between gap-3 p-5">
       <div>
         <h2 className="text-lg font-semibold text-brandNavy">{directory ? 'College faculty workload' : 'Department research progress'}</h2>

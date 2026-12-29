@@ -190,7 +190,7 @@ function Calendar({ schedules, panel, head, dean, pending }: {
     && [s.department, s.research_title, s.venue_or_link, s.adviser, s.panel_chair, ...s.panel_members ?? []]
       .join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   return <>
-    <div className="mb-5 flex flex-wrap items-center gap-3">
+    <div className="mb-5 flex flex-wrap items-center gap-3 print:hidden">
       <input className="rk-input min-w-0 sm:!w-80" type="search" placeholder="Search project, venue, faculty or department" aria-label="Search calendar" value={search} onChange={e => setSearch(e.target.value)} />
       <select className="rk-input !w-auto" aria-label="Defense type" value={stage} onChange={e => setStage(e.target.value)}>
         <option value="">All stages</option><option value="concept">Concept</option><option value="proposal">Proposal</option><option value="final">Final</option>
@@ -201,6 +201,8 @@ function Calendar({ schedules, panel, head, dean, pending }: {
       {dean && <Link href="/faculty/dean-schedules" className="rk-link">College schedules</Link>}
       <button type="button" className="rk-btn-secondary print:hidden" onClick={() => window.print()}>Print agenda</button>
     </div>
-    {pending ? <p role="status">Loading calendar…</p> : <ScheduleCalendar key={`${week}-${stage}-${search}`} schedules={rows} groupLinks={panel && !head && !dean} title="Defense schedule" emptyText="No defenses match this view." />}
+    <div className="rk-print-agenda">
+      {pending ? <p role="status">Loading calendar…</p> : <ScheduleCalendar key={`${week}-${stage}-${search}`} schedules={rows} groupLinks={panel && !head && !dean} title="Defense schedule" emptyText="No defenses match this view." />}
+    </div>
   </>;
 }
