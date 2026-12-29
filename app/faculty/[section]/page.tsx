@@ -10,7 +10,7 @@ import RequireAuth from '@/components/utils/RequireAuth';
 import { useAppSelector } from '@/redux/hooks';
 
 const pages: Record<string, string> = {
-  'student-registrations': 'Student Registrations',
+  'student-registrations': 'Student Monitoring',
   'panel-registrations': 'Panel Registrations',
   'pending-panel-registrations': 'New Panel Registrations',
   nominations: 'Panel Nominations',

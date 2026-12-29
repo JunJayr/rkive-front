@@ -1,7 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import { useAppSelector } from '@/redux/hooks';
-import { hasRole, type Role } from '@/constants/rbac';
+import { FACULTY_ROLES, ROLE_LABELS, hasRole, type FacultyRole, type Role } from '@/constants/rbac';
 import FacultySidebar from '@/components/common/faculty/FacultySidebar';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 import { PanelDashboardContent } from '@/components/common/faculty/dashboards/PanelDashboardContent';
@@ -15,13 +16,28 @@ import { DeanDashboardContent } from '@/components/common/faculty/dashboards/Dea
  */
 export default function WorkspaceDashboard() {
   const roles = (useAppSelector((state) => state.auth.roles) || []) as Role[];
-  const isPanel = hasRole(roles, 'panel');
-  const isHead = hasRole(roles, 'department_head');
-  const isDean = hasRole(roles, 'dean');
+  const [filter, setFilter] = useState<FacultyRole | 'all'>('all');
+  const assigned = FACULTY_ROLES.filter(role => hasRole(roles, role));
+  const active = filter !== 'all' && assigned.includes(filter) ? filter : 'all';
+  const visible = assigned.filter(role => active === 'all' || role === active);
+  const panelHome = assigned.includes('panel');
+  const isPanel = visible.includes('panel');
+  const isHead = visible.includes('department_head');
+  const isDean = visible.includes('dean');
 
   return (
-    <DashboardShell sidebar={<FacultySidebar />} notificationsHref={isPanel ? '/panel/notifications' : '/faculty/notifications'}
-      dashboardHref={isPanel ? '/panel/dashboard' : '/faculty'} maxWidth="max-w-6xl">
+    <DashboardShell sidebar={<FacultySidebar />} notificationsHref={panelHome ? '/panel/notifications' : '/faculty/notifications'}
+      dashboardHref={panelHome ? '/panel/dashboard' : '/faculty'} maxWidth="max-w-6xl">
+      {assigned.length > 1 && (
+        <div role="group" aria-label="Dashboard roles" className="mb-6 flex flex-wrap gap-2">
+          {(['all', ...assigned] as const).map(role => (
+            <button key={role} type="button" aria-pressed={active === role} onClick={() => setFilter(role)}
+              className={`rounded-lg border border-brandBorder px-4 py-2 text-sm font-semibold ${active === role ? 'bg-brandNavy text-white' : 'bg-white text-brandNavy hover:bg-brandSurface'}`}>
+              {role === 'all' ? 'All roles' : ROLE_LABELS[role]}
+            </button>
+          ))}
+        </div>
+      )}
       {isPanel ? (
         <section id="panel-workspace" aria-label="Panel and Adviser workspace">
           <PanelDashboardContent />

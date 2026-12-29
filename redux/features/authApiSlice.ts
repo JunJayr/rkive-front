@@ -1507,6 +1507,12 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: () => '/registration/student/',
 		providesTags: ['Registrations', 'Workflow'],
 	  }),
+	  getDepartmentStudentMonitor: builder.query<Array<{
+	    key: string; name: string; adviser: string; status: string; submitted_at: string;
+	  }>, void>({
+		query: () => '/registration/student/?scope=department',
+		providesTags: ['Registrations'],
+	  }),
 	  getAssignedStudentRegistrations: builder.query<StudentRegistration[], void>({
 		query: () => '/registration/student/?scope=assigned',
 		providesTags: ['Registrations'],
@@ -1979,6 +1985,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useReviewNominationAsDepartmentHeadMutation,
 	useGetStudentRegistrationQuery,
 	useGetAssignedStudentRegistrationsQuery,
+	useGetDepartmentStudentMonitorQuery,
 	useSubmitStudentRegistrationMutation,
 	useReviewStudentRegistrationMutation,
 	useGetPanelRegistrationQuery,

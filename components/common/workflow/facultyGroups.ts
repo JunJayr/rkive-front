@@ -35,6 +35,9 @@ export interface FacultyDepartmentGroup {
 
 /** Legacy program-code aliases, mirrored on the backend canonicalisation. */
 export const LEGACY_DEPARTMENT_ALIASES: Record<string, string> = {
+  cs: 'computer science',
+  it: 'information technology',
+  tcm: 'technology communication management',
   bsit: 'information technology',
   bscs: 'computer science',
   bsds: 'data science',

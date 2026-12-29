@@ -4,8 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { scheduleSummary } from '@/components/common/workflow/schedule';
 import { CalendarDays, ClipboardList, Layers, Search, ShieldCheck } from 'lucide-react';
 import { toast } from 'react-toastify';
-import { useAppSelector } from '@/redux/hooks';
-import { hasRole } from '@/constants/rbac';
+import StudentMonitor from '../StudentMonitor';
 
 import {
   useGetUserProfileQuery, useGetFacultyQuery,
@@ -20,7 +19,6 @@ import { DepartmentHeadNominationReviews } from '@/components/common/workflow/No
 import {
   PanelRegistrationReviewQueue,
   PendingPanelRegistrationQueue,
-  StudentRegistrationReviewQueue,
 } from '@/components/common/workflow/Registrations';
 import { FacultySelector } from '@/components/common/workflow/FacultySelector';
 import ManagePanelRoster from '@/components/common/workflow/ManagePanelRoster';
@@ -33,10 +31,9 @@ import { workflowErrorText } from '@/components/common/workflow/errors';
 
 export function DepartmentHeadContent({ page = '', initialId = null }: { page?: string; initialId?: number | null }) {
   const { data: profile } = useGetUserProfileQuery();
-  const panel = useAppSelector(state => hasRole(state.auth.roles, 'panel'));
   const { data: faculty } = useGetFacultyQuery(undefined, { skip: page !== 'applications' });
   const { data: applications, refetch: refetchApps, isLoading, isError } = useGetApplicationsQuery(
-    { scope: 'department' }, { pollingInterval: 30000, refetchOnMountOrArgChange: true },
+    { scope: 'department' }, { skip: page === 'student-registrations', pollingInterval: 30000, refetchOnMountOrArgChange: true },
   );
 
   const [assignPanelist] = useAssignPanelistMutation();
@@ -124,7 +121,7 @@ export function DepartmentHeadContent({ page = '', initialId = null }: { page?: 
       <DashboardHeader
         eyebrow="Department administration"
         title="Department Head Portal"
-        subtitle={`Coordinate defense panels and schedules for ${profile?.department || 'your department'}. Registration reviews, nominations, panel assignments and recommendations are scoped to your department.`}
+        subtitle={`Monitor students, review faculty registrations and coordinate defenses for ${profile?.department || 'your department'}. Assigned advisers review student registrations.`}
       />
 
       <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Department statistics">
@@ -134,7 +131,7 @@ export function DepartmentHeadContent({ page = '', initialId = null }: { page?: 
         <StatCard label="Schedules on record" value={(applications ?? []).filter((a) => a.schedule?.published).length} icon={CalendarDays} tone="navy" detail="Fully approved" href="/faculty/schedules" />
       </section>
       </>}
-      {page === 'student-registrations' && <StudentRegistrationReviewQueue includeApplications={panel} />}
+      {page === 'student-registrations' && <StudentMonitor department={profile?.department} />}
       {(page === 'applications' || page === 'schedules') && isLoading && <p role="status">Loading applications…</p>}
       {isError && <button className="rk-link mb-4" onClick={() => refetchApps()}>Could not load applications. Retry</button>}
       {page === 'panel-registrations' && <PanelRegistrationReviewQueue />}

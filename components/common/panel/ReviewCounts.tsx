@@ -1,16 +1,14 @@
 'use client';
 
 import {
-  useGetApplicationsQuery, useGetAssignedStudentRegistrationsQuery,
+  useGetApplicationsQuery,
   useGetDepartmentPanelRegistrationsQuery, useGetPanelNominationsQuery,
-  useGetPendingPanelQueueQuery, useGetPendingStudentQueueQuery, useGetReviewQueueCountsQuery,
+  useGetPendingPanelQueueQuery, useGetReviewQueueCountsQuery,
 } from '@/redux/features/authApiSlice';
 import { panelReviewComplete } from '@/components/common/workflow/ApprovalActions';
 
-export function useFacultyCounts(head: boolean, dean: boolean, panel: boolean) {
+export function useFacultyCounts(head: boolean, dean: boolean) {
   const options = { skip: !head, pollingInterval: 30000, refetchOnMountOrArgChange: true };
-  const { data: students } = useGetAssignedStudentRegistrationsQuery(undefined, options);
-  const { data: applicants } = useGetPendingStudentQueueQuery(undefined, { ...options, skip: !head || !panel });
   const { data: panels } = useGetDepartmentPanelRegistrationsQuery(undefined, options);
   const { data: newPanels } = useGetPendingPanelQueueQuery(undefined, options);
   const { data: nominations } = useGetPanelNominationsQuery({ scope: 'department' }, options);
@@ -18,7 +16,6 @@ export function useFacultyCounts(head: boolean, dean: boolean, panel: boolean) {
   const { data: all } = useGetApplicationsQuery({ scope: 'all' }, { ...options, skip: !dean });
   const submitted = (row: { status: string }) => row.status === 'submitted';
   return {
-    students: (students?.filter(submitted).length ?? 0) + (panel ? applicants?.filter(submitted).length ?? 0 : 0),
     panels: panels?.filter(submitted).length,
     newPanels: newPanels?.filter(submitted).length,
     nominations: nominations?.filter(n => n.ready_for_department_head || n.status === 'replacement_required').length,
@@ -29,10 +26,11 @@ export function useFacultyCounts(head: boolean, dean: boolean, panel: boolean) {
   };
 }
 
-export const queues = [
-  ['registrations', 'Student Registrations'], ['nominations', 'Panel Nominations'],
+export const academicQueues = [
+  ['nominations', 'Panel Nominations'],
   ['concept', 'Concept Defense'], ['proposal', 'Proposal Defense'], ['final', 'Final Defense'],
 ] as const;
+export const queues = [['registrations', 'Student Registrations'], ...academicQueues] as const;
 
 export function useReviewCounts(skip = false) {
   return useGetReviewQueueCountsQuery(undefined, {

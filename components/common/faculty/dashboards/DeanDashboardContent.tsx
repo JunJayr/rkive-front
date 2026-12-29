@@ -14,7 +14,9 @@ import StatCard from '@/components/common/workflow/StatCard';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import Panel from '@/components/common/workflow/Panel';
 import { workflowErrorText } from '@/components/common/workflow/errors';
+import { departmentsMatch } from '@/components/common/workflow/facultyGroups';
 import {
+  useGetPublicDepartmentsQuery,
   useGetApplicationQuery,
   useGetApplicationsQuery,
   useLazyGetSignedFormQuery,
@@ -57,7 +59,7 @@ function ApplicationRow({
 
 export function DeanDashboardContent({ page = '', initialId = null }: { page?: string; initialId?: number | null }) {
   const {
-    data: applications = [],
+    data: allApplications = [],
     isLoading,
     isError,
     error,
@@ -67,6 +69,11 @@ export function DeanDashboardContent({ page = '', initialId = null }: { page?: s
   const [getSignedForm] = useLazyGetSignedFormQuery();
   const [downloading, setDownloading] = useState(false);
   const [query, setQuery] = useState('');
+  const [department, setDepartment] = useState('');
+  const { data: departments = [] } = useGetPublicDepartmentsQuery();
+  const applications = useMemo(() => department
+    ? allApplications.filter(app => departmentsMatch(app.department, department, departments))
+    : allApplications, [allApplications, department, departments]);
 
   const awaitingDean = useMemo(
     () => applications.filter((app) => app.status === 'recommended'),
@@ -118,9 +125,17 @@ export function DeanDashboardContent({ page = '', initialId = null }: { page?: s
       <DashboardHeader
         eyebrow="RKIVE / Dean"
         title="Dean Final Approval"
-        subtitle="Review recommended applications and record your final decision."
+        subtitle="Review recommendations across departments and record your final decision."
       />
-
+      </>}
+      <label className="mb-5 block max-w-md">
+        <span className="rk-label">Department</span>
+        <select className="rk-input" value={department} onChange={event => setDepartment(event.target.value)}>
+          <option value="">All departments</option>
+          {departments.map(d => <option key={d.name} value={d.name}>{d.name}</option>)}
+        </select>
+      </label>
+      {!page && <>
       <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Dean queue at a glance">
         <StatCard label="Awaiting Dean final approval" value={awaitingDean.length} icon={Inbox} tone="gold" detail="Recommended by Department Heads" href="/faculty/awaiting-dean" />
         <StatCard label="Total applications" value={applications.length} icon={Layers} tone="navy" detail="Visible to your Dean account" href="/faculty/all-applications" />

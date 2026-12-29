@@ -47,6 +47,7 @@ export default function ProfilePage() {
       ? <AdminSidebar />
       : <Sidebar />;
   const isPanel = activeRoles.includes('panel');
+  const managesDepartment = activeRoles.includes('department_head');
   const dashboardHref = isPanel ? ROLE_HOME.panel : hasFacultyRole ? '/faculty' : (ROLE_HOME[role] || '/user');
 
   const { data: profile, isLoading, refetch } = useGetProfileQuery();
@@ -215,16 +216,17 @@ export default function ProfilePage() {
                 </label>
                 <label className="block">
                   <span className="rk-label">Department</span>
-                  <select className={workflowInputClass} value={department} onChange={(e) => setDepartment(e.target.value)} disabled={busy}>
+                  <select className={workflowInputClass} value={department} onChange={(e) => setDepartment(e.target.value)} disabled={busy || managesDepartment}>
                     <option value="">Select department</option>
                     {departmentOptions.map((option) => (
                       <option key={option.value} value={option.value}>{option.label}</option>
                     ))}
                   </select>
+                  {managesDepartment && <span className="text-xs text-mutedSlate">Contact an administrator to change your managed department.</span>}
                 </label>
               </div>
               <p className="text-xs text-mutedSlate">
-                Role: <span className="font-semibold text-ink">{profile ? (ACCOUNT_TYPE_LABELS[profile.account_type] || profile.account_type) : '—'}</span>
+                Roles: <span className="font-semibold text-ink">{activeRoles.map(r => ACCOUNT_TYPE_LABELS[r]).join(' · ')}</span>
                 {' '}· Email and role are managed by an administrator and cannot be changed here.
               </p>
               <div className="flex items-center gap-3">

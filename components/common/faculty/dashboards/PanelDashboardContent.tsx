@@ -20,7 +20,7 @@ export function PanelDashboardContent() {
   const upcoming = upcomingDefenses(schedules ?? [])
     .sort((a, b) => `${a.date} ${a.start_time}`.localeCompare(`${b.date} ${b.start_time}`));
   const tasks = queues.filter(([key]) => counts?.[key]).map(([key, label]) => ({
-    label, detail: `${counts?.[key]} pending`, href: `/panel/reviews?queue=${key}`,
+    label, detail: `${counts?.[key]} pending`, href: key === 'registrations' ? '/panel/registrations' : `/panel/reviews?queue=${key}`,
     icon: key === 'registrations' ? Users : ClipboardCheck,
   }));
   const total = counts && Object.values(counts).reduce((sum, count) => sum + count, 0);

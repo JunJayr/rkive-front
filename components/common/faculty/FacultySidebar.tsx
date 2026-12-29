@@ -28,8 +28,8 @@ export default function FacultySidebar() {
   const panel = hasRole(roles, 'panel');
   const home = panel ? '/panel/dashboard' : '/faculty';
   const counts = useReviewCounts(!panel);
-  const pending = useFacultyCounts(hasRole(roles, 'department_head'), hasRole(roles, 'dean'), hasRole(roles, 'panel'));
-  const total = counts && Object.values(counts).reduce((sum, count) => sum + count, 0);
+  const pending = useFacultyCounts(hasRole(roles, 'department_head'), hasRole(roles, 'dean'));
+  const total = counts && counts.nominations + counts.concept + counts.proposal + counts.final;
 
   const sections: SidebarSection[] = [
     {
@@ -42,6 +42,7 @@ export default function FacultySidebar() {
     sections.push({
       label: 'Panel / Adviser',
       items: [
+        { name: 'Student Registration Requests', href: '/panel/registrations', icon: GraduationCap, badge: <OutstandingBadge count={counts?.registrations} /> },
         { name: 'Assigned Students', href: '/panel/students', icon: Users },
         {
           name: 'Academic Requests',
@@ -49,7 +50,7 @@ export default function FacultySidebar() {
           icon: ClipboardCheck,
           badge: total ? <OutstandingBadge count={total} /> : null,
         },
-        { name: 'Defense Schedules', href: '/panel/schedules', icon: CalendarDays },
+        { name: 'My Defense Schedules', href: '/panel/schedules', icon: CalendarDays },
       ],
     });
   }
@@ -58,12 +59,12 @@ export default function FacultySidebar() {
     sections.push({
       label: 'Department Administration',
       items: [
-        { name: 'Student Registrations', href: '/faculty/student-registrations', badge: <OutstandingBadge count={pending.students} />, icon: GraduationCap },
+        { name: 'Student Monitoring', href: '/faculty/student-registrations', icon: GraduationCap },
         { name: 'Panel Registrations', href: '/faculty/panel-registrations', badge: <OutstandingBadge count={pending.panels} />, icon: ShieldCheck },
         { name: 'New Panel Registrations', href: '/faculty/pending-panel-registrations', badge: <OutstandingBadge count={pending.newPanels} />, icon: ShieldCheck },
         { name: 'Nominations', href: '/faculty/nominations', badge: <OutstandingBadge count={pending.nominations} />, icon: Users },
         { name: 'Defense Applications', href: '/faculty/applications', badge: <OutstandingBadge count={pending.applications} />, icon: ClipboardList },
-        { name: 'Defense Schedules', href: '/faculty/schedules', badge: <OutstandingBadge count={pending.schedules} />, icon: CalendarDays },
+        { name: 'Department Schedules', href: '/faculty/schedules', badge: <OutstandingBadge count={pending.schedules} />, icon: CalendarDays },
       ],
     });
   }
@@ -93,9 +94,9 @@ export default function FacultySidebar() {
 
   return (
     <AppSidebar
-      workspaceLabel={panel ? 'Panel Workspace' : 'Faculty workspace'}
+      workspaceLabel={panel && roles.length === 1 ? 'Panel Workspace' : 'Faculty workspace'}
       homeHref={home}
-      navLabel={panel ? 'Panel navigation' : 'Faculty navigation'}
+      navLabel="Faculty navigation"
       footerNote={
         hasRole(roles, 'department_head') && department ? (
           <>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { BookOpen, Building2, CalendarClock, Check, GraduationCap, Landmark, ShieldCheck, UserRound, UsersRound } from 'lucide-react';
 import {
   FiCheckCircle,
   FiDownload,
@@ -57,9 +58,9 @@ const CREATABLE_ROLES: AccountType[] = ['student', 'panel', 'department_head', '
 
 const ROLE_DESCRIPTIONS: Record<AccountType, string> = {
   student: 'Research group workspace: applications, progress, manuscript submission, repository.',
-  panel: 'Academic reviewer: adviser, chair, panelist and scoring. Added to the nomination roster automatically.',
-  department_head: 'Own department only: scoped accounts, panel assignment, and scheduling.',
-  dean: 'Final defense approver only (provisioned by an Admin).',
+  panel: 'Evaluate assigned groups across departments. Only the assigned adviser reviews student registration.',
+  department_head: 'Monitor students, review faculty registrations and manage defenses in the assigned department.',
+  dean: 'Review recommendations and make final defense decisions across all four departments.',
   admin: 'System administration: accounts, departments, documents and configuration. No academic approval authority.',
 };
 
@@ -134,6 +135,24 @@ function isExclusiveAccountRole(roles: AccountType[]): boolean {
   return roles.length === 1 && (roles[0] === 'student' || roles[0] === 'admin');
 }
 
+const facultyChoices = [
+  { role: 'panel', icon: UsersRound, detail: 'Advise and evaluate assigned groups across departments.' },
+  { role: 'department_head', icon: Building2, detail: 'Monitor students and manage department defenses.' },
+  { role: 'dean', icon: Landmark, detail: 'Make final defense decisions across all four departments.' },
+] as const;
+
+function FacultyAccessPreview({ roles, department }: { roles: AccountType[]; department?: string }) {
+  if (!roles.some(role => FACULTY_ROLE_OPTIONS.includes(role))) return null;
+  return (
+    <div aria-live="polite" className="mt-3 rounded-xl border border-brandBorder bg-brandSurface p-3 text-xs leading-5 text-brandNavy">
+      <p className="font-bold">Access preview</p>
+      {roles.includes('panel') && <p>Panel / Adviser · Assigned groups in any department</p>}
+      {roles.includes('department_head') && <p>Department Head · {department || 'Select a department'} · Read-only student registrations</p>}
+      {roles.includes('dean') && <p>Dean · Final decisions for CS, DS, IT and TCM</p>}
+    </div>
+  );
+}
+
 function RoleBadge({ user }: { user: AccountUser }) {
   const roles = accountRoleList(user);
   if (!roles.length) {
@@ -190,7 +209,7 @@ export default function AdminUsersPage() {
 
   const [addUser, { isLoading: creating }] = useAddUserMutation();
   const [updateUser, { isLoading: savingAccess }] = useUpdateUserMutation();
-  const [revokeUserRole] = useRevokeUserRoleMutation();
+  const [revokeUserRole, { isLoading: revoking }] = useRevokeUserRoleMutation();
   const [bulkDelete, { isLoading: bulkDeleting }] = useBulkDeleteAccountsMutation();
   const [sendActivation, { isLoading: sendingActivation }] = useSendAccountActivationMutation();
   const [pageNotice, setPageNotice] = useState<NoticeState | null>(null);
@@ -223,11 +242,16 @@ export default function AdminUsersPage() {
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
   const [accessNotice, setAccessNotice] = useState<NoticeState | null>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
+  const manageDialog = useRef<HTMLDialogElement>(null);
+  const managedId = selectedUser?.userID;
+  const busy = savingAccess || revoking || sendingActivation;
+  const accountKind = editRoles.includes('student') ? 'student' : editRoles.includes('admin') ? 'admin' : 'faculty';
 
   const currentUserId = profile?.userID !== undefined && profile?.userID !== null
     ? String(profile.userID)
     : '';
   const isSelfAccount = (userID: string | number) => currentUserId !== '' && String(userID) === currentUserId;
+  const locked = !!selectedUser && isSelfAccount(selectedUser.userID);
 
   const visibleIds = useMemo(
     () => users.map((user) => String(user.userID)),
@@ -326,13 +350,16 @@ export default function AdminUsersPage() {
   };
 
   useEffect(() => {
-    if (!selectedUser) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !savingAccess) setSelectedUser(null);
+    const dialog = manageDialog.current;
+    if (!dialog) return;
+    const overflow = document.body.style.overflow;
+    dialog.showModal();
+    document.body.style.overflow = 'hidden';
+    return () => {
+      dialog.close();
+      document.body.style.overflow = overflow;
     };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [selectedUser, savingAccess]);
+  }, [managedId]);
 
   const toggleSelectAll = (checked: boolean) => {
     setSelectedIds(checked ? selectableIds : []);
@@ -445,6 +472,10 @@ export default function AdminUsersPage() {
     // Superuser status is never granted from this screen. Administrators
     // also never change their own role/privileges (enforced server-side too).
     if (!isSelf) {
+      if (editRoles.includes('department_head') && !selectedUser.department?.trim()) {
+        setAccessNotice({ tone: 'error', text: 'Select a department for the Department Head.' });
+        return;
+      }
       if (!editRoles.length) {
         setAccessNotice({ tone: 'error', text: 'Select at least one account role.' });
         return;
@@ -1006,6 +1037,7 @@ export default function AdminUsersPage() {
                       ))}
                     </select>
                   </label>
+                  <FacultyAccessPreview roles={createForm.roles} department={createForm.department} />
                   <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-brandSurface p-4">
                     <input
                       type="checkbox"
@@ -1173,84 +1205,64 @@ export default function AdminUsersPage() {
             </div>
 
       {selectedUser ? (
-        <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-4"
+        <dialog
+          ref={manageDialog}
+          aria-labelledby="manage-account-title"
+          className="fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-[860px] overflow-hidden rounded-2xl bg-white p-0 text-ink shadow-2xl backdrop:bg-slate-950/55 backdrop:backdrop-blur-[3px] open:flex open:flex-col"
+          onCancel={event => {
+            event.preventDefault();
+            if (!busy) setSelectedUser(null);
+          }}
           onClick={(event) => {
-            if (event.target === event.currentTarget && !savingAccess) setSelectedUser(null);
+            if (event.target === event.currentTarget && !busy) setSelectedUser(null);
           }}
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="manage-account-title"
-            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl"
-          >
-            <div className="mb-5 flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <FiShield className="text-brandNavy" aria-hidden="true" />
-                <h3 id="manage-account-title" className="text-lg font-bold text-brandNavy">Manage account</h3>
-              </div>
-              <button
-                type="button"
-                className="rk-btn-secondary !px-2.5"
-                onClick={() => setSelectedUser(null)}
-                disabled={savingAccess}
-                aria-label="Close account management"
-              >
-                <FiX size={16} aria-hidden="true" />
-              </button>
+          <header className="flex shrink-0 items-center gap-3 bg-brandNavy px-5 py-4 text-white sm:px-7">
+            <span className="grid size-10 place-items-center rounded-xl bg-brandGold text-brandNavy">
+              <ShieldCheck size={22} aria-hidden />
+            </span>
+            <div className="grow">
+              <p className="text-[10px] font-bold uppercase tracking-[.16em] text-brandGold-200">Accounts &amp; roles</p>
+              <h2 id="manage-account-title" className="text-xl font-semibold">Manage account</h2>
             </div>
-
-            <section aria-label="Account information" className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
-              <h4 className="mb-3 text-xs font-bold uppercase tracking-wide text-mutedSlate">Account information</h4>
-              <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                <div>
-                  <dt className="text-xs font-semibold text-mutedSlate">Name</dt>
-                  <dd className="mt-0.5 font-semibold text-ink">{accountDisplayName(selectedUser)}</dd>
+            <button type="button" className="grid size-9 place-items-center rounded-lg text-white/80 transition hover:bg-white/15 hover:text-white focus-visible:outline-brandGold"
+              onClick={() => setSelectedUser(null)} disabled={busy} aria-label="Close account management">
+              <FiX size={21} aria-hidden />
+            </button>
+          </header>
+          <div className="min-h-0 overflow-y-auto overscroll-contain">
+            <div className="grid md:grid-cols-[minmax(0,37%)_minmax(0,1fr)]">
+            <section aria-label="Account information" className="min-w-0 border-b border-brandBorder bg-brandSurface/80 p-5 md:border-b-0 md:border-r md:p-6">
+              <div className="flex items-center gap-3">
+                <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-brandNavy-100 text-base font-bold uppercase text-brandNavy">
+                  {`${selectedUser.first_name?.[0] || ''}${selectedUser.last_name?.[0] || ''}` || selectedUser.email[0]}
+                </span>
+                <div className="min-w-0">
+                  <h3 className="break-words text-base font-bold text-brandNavy">{accountDisplayName(selectedUser)}</h3>
+                  <p className="break-all text-xs text-mutedSlate">{selectedUser.email}</p>
                 </div>
-                <div>
-                  <dt className="text-xs font-semibold text-mutedSlate">Email</dt>
-                  <dd className="mt-0.5 break-all text-ink">{selectedUser.email}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs font-semibold text-mutedSlate">Roles</dt>
-                  <dd className="mt-1"><RoleBadge user={selectedUser} /></dd>
-                </div>
-                <div>
-                  <dt className="text-xs font-semibold text-mutedSlate">Department</dt>
-                  <dd className="mt-0.5 text-ink">{selectedUser.department || '—'}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs font-semibold text-mutedSlate">Activation status</dt>
-                  <dd className="mt-1">
-                    <StatusBadge status={selectedUser.is_active ? 'active' : 'inactive'} label={selectedUser.is_active ? 'Active' : 'Inactive'} />
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs font-semibold text-mutedSlate">Review</dt>
-                  <dd className="mt-1"><ReviewBadge user={selectedUser} /></dd>
-                </div>
-              </dl>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <StatusBadge status={selectedUser.is_active ? 'active' : 'inactive'} label={selectedUser.is_active ? 'Active' : 'Inactive'} />
+                {accountReviewInfo(selectedUser).badge && <ReviewBadge user={selectedUser} />}
+              </div>
               {accountRoleList(selectedUser).includes('student') ? (
                 <p className="mt-3 text-xs leading-5 text-mutedSlate">
-                  Academic registration approval is managed in the registration review workflows; this directory only shows its status.
+                  Only the assigned adviser can review student registration. This directory shows its status.
                 </p>
               ) : null}
-            </section>
-
-            <section aria-label="Account actions" className="mt-6">
-              <h4 className="mb-3 text-xs font-bold uppercase tracking-wide text-mutedSlate">Account actions</h4>
               {isSelfAccount(selectedUser.userID) ? (
-                <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-800">
+                <p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-800">
                   This is your own account. You cannot change your own role or deactivate your own account; another administrator must do that.
                 </p>
               ) : null}
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-mutedSlate">Department</span>
+              <label className="mt-5 block border-t border-brandBorder pt-5">
+                <span className="mb-2 block text-sm font-semibold text-brandNavy">Department</span>
                 <select
-                  className="rk-input"
+                  className="rk-input !px-2 !text-xs"
+                  title={selectedUser.department}
                   value={selectedUser.department || ''}
-                  disabled={isSelfAccount(selectedUser.userID)}
+                  disabled={locked || busy}
                   onChange={(event) => setSelectedUser({ ...selectedUser, department: event.target.value })}
                 >
                   <option value="">Select department</option>
@@ -1259,50 +1271,12 @@ export default function AdminUsersPage() {
                   ))}
                 </select>
               </label>
-              <fieldset className="mt-5">
-                <legend className="mb-2 text-xs font-bold uppercase tracking-wide text-mutedSlate">Roles</legend>
-                <div className="space-y-2">
-                  {CREATABLE_ROLES.map((item) => {
-                    const checked = editRoles.includes(item);
-                    const isFacultyOption = FACULTY_ROLE_OPTIONS.includes(item);
-                    return (
-                      <div
-                        key={item}
-                        className={`rounded-xl border px-4 py-3 ${
-                          isSelfAccount(selectedUser.userID) ? 'opacity-60' : ''
-                        } ${checked ? 'border-brandNavy bg-brandNavy-50' : 'border-slate-200'}`}
-                      >
-                        <label className={`flex items-center gap-3 ${isSelfAccount(selectedUser.userID) ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
-                          <input
-                            type="checkbox"
-                            disabled={isSelfAccount(selectedUser.userID)}
-                            checked={checked}
-                            onChange={(event) => toggleSelectedRole(item, event.target.checked)}
-                          />
-                          <span className="text-sm font-semibold">{ACCOUNT_TYPE_LABELS[item]}</span>
-                        </label>
-                        {isFacultyOption && checked ? (
-                          <label className="mt-2 block pl-7">
-                            <span className="mb-1 block text-[11px] font-semibold text-mutedSlate">Expires at (optional)</span>
-                            <input
-                              type="datetime-local"
-                              className="rk-input"
-                              disabled={isSelfAccount(selectedUser.userID)}
-                              value={editExpiries[item] || ''}
-                              onChange={(event) => setEditExpiries((previous) => ({ ...previous, [item]: event.target.value }))}
-                            />
-                          </label>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-                <p className="mt-2 text-[11px] leading-4 text-mutedSlate">
-                  Unchecking a faculty role and saving revokes it immediately. Student and Admin are separate account types.
-                </p>
+              <div className="mt-5">
+                <h4 className="mb-2 text-sm font-semibold text-brandNavy">Current access</h4>
+                <RoleBadge user={selectedUser} />
                 {(selectedUser.role_details || []).some((item) => item.is_active !== false) ? (
-                  <div className="mt-3 rounded-xl border border-brandBorder bg-brandSurface/60 p-3">
-                    <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-mutedSlate">Role assignments</p>
+                  <details className="mt-3 text-xs text-mutedSlate">
+                    <summary className="mb-2 cursor-pointer font-medium hover:text-brandNavy">Assignment details</summary>
                     <ul className="space-y-2">
                       {(selectedUser.role_details || []).filter((item) => item.is_active !== false).map((item) => (
                         <li key={`${item.role}-${item.id ?? 'legacy'}`} className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1317,20 +1291,21 @@ export default function AdminUsersPage() {
                           {!isSelfAccount(selectedUser.userID) ? (
                             <button
                               type="button"
-                              className="rk-btn-danger-outline !px-2.5 !py-1 text-[11px]"
+                              className="font-semibold text-rose-700 hover:underline"
+                              disabled={busy}
                               onClick={() => void revokeSelectedRole(item.role)}
                             >
-                              Revoke
+                              Revoke now
                             </button>
                           ) : null}
                         </li>
                       ))}
                     </ul>
-                  </div>
+                  </details>
                 ) : null}
-              </fieldset>
+              </div>
 
-              <div className="mt-5 flex flex-wrap items-center gap-2">
+              <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-brandBorder pt-4">
                 {selectedUser.is_active ? (
                   confirmDeactivate ? (
                     <span className="flex flex-wrap items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
@@ -1350,9 +1325,9 @@ export default function AdminUsersPage() {
                   ) : (
                     <button
                       type="button"
-                      className="rk-btn-danger-outline"
+                      className="py-1 text-xs font-semibold text-rose-700 hover:underline disabled:opacity-50"
                       onClick={() => setConfirmDeactivate(true)}
-                      disabled={isSelfAccount(selectedUser.userID)}
+                      disabled={busy || locked}
                       title={isSelfAccount(selectedUser.userID) ? 'You cannot deactivate your own account' : undefined}
                     >
                       Deactivate account
@@ -1381,9 +1356,96 @@ export default function AdminUsersPage() {
                 )}
               </div>
             </section>
-
+            <fieldset disabled={locked || busy} className="min-w-0 p-5 disabled:opacity-70 sm:p-6">
+              <legend className="sr-only">Account access</legend>
+              <p id="account-kind" className="text-sm font-semibold text-brandNavy">Account type</p>
+              <div role="radiogroup" aria-labelledby="account-kind" className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-brandSurface p-1">
+                {([
+                  ['student', 'Student', GraduationCap],
+                  ['faculty', 'Faculty', BookOpen],
+                  ['admin', 'Admin', ShieldCheck],
+                ] as const).map(([kind, label, Icon]) => (
+                  <label key={kind} className="min-w-0 cursor-pointer">
+                    <input type="radio" name="account-kind" className="peer sr-only" checked={accountKind === kind}
+                      onChange={() => setEditRoles(kind === 'faculty'
+                        ? accountRoleList(selectedUser).filter(r => FACULTY_ROLE_OPTIONS.includes(r)) : [kind])} />
+                    <span className="flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-semibold text-mutedSlate transition hover:text-brandNavy peer-checked:bg-white peer-checked:text-brandNavy peer-checked:shadow-sm peer-focus-visible:ring-2 peer-focus-visible:ring-brandNavy sm:text-sm">
+                      <Icon size={16} className="hidden sm:block" aria-hidden />{label}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {accountKind === 'faculty' ? (
+                <div className="mt-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-brandNavy">Faculty roles</h3>
+                    <span className="text-xs font-medium text-mutedSlate" aria-live="polite">{editRoles.length} selected</span>
+                  </div>
+                  <p className="mt-1 text-xs text-mutedSlate">Select one or more roles. Access is permanent unless you set an expiry.</p>
+                  <div className="mt-3 space-y-2.5">
+                    {facultyChoices.map(({ role, icon: Icon, detail }) => {
+                      const checked = editRoles.includes(role);
+                      const expiry = editExpiries[role];
+                      return (
+                        <div key={role} className={`rounded-xl border transition-colors ${checked ? 'border-brandNavy-400 bg-brandNavy-50/70' : 'border-brandBorder hover:border-brandNavy-200'}`}>
+                          <label className="flex cursor-pointer items-start gap-3 p-3">
+                            <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${checked ? 'bg-brandNavy text-white' : 'bg-brandSurface text-mutedSlate'}`}>
+                              <Icon size={18} aria-hidden />
+                            </span>
+                            <span className="grow">
+                              <span className="block text-sm font-semibold text-brandNavy">{ACCOUNT_TYPE_LABELS[role]}</span>
+                              <span className="mt-0.5 block text-xs leading-[1.45] text-slate-600">{detail}</span>
+                            </span>
+                            <span className="relative mt-1 shrink-0">
+                              <input type="checkbox" className="peer sr-only" checked={checked} aria-label={ACCOUNT_TYPE_LABELS[role]}
+                                onChange={event => toggleSelectedRole(role, event.target.checked)} />
+                              <span className="grid size-5 place-items-center rounded-md border border-slate-300 bg-white text-transparent peer-checked:border-brandNavy peer-checked:bg-brandNavy peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-brandGold peer-focus-visible:ring-offset-2">
+                                <Check size={14} strokeWidth={3} aria-hidden />
+                              </span>
+                            </span>
+                          </label>
+                          {checked && (
+                            <details className="-mt-1 px-3 pb-3 sm:pl-[60px]">
+                              <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 text-xs font-semibold text-brandNavy-400 hover:underline">
+                                <CalendarClock size={14} aria-hidden />
+                                {expiry ? `Expires ${new Date(expiry).toLocaleString()}` : 'Set expiry'}
+                              </summary>
+                              <div className="mt-2 flex flex-wrap items-center gap-2">
+                                <input type="datetime-local" aria-label={`${ACCOUNT_TYPE_LABELS[role]} expiry`}
+                                  className="rk-input min-w-0 max-w-full !w-auto !text-xs" value={expiry || ''}
+                                  onChange={event => {
+                                    const value = event.target.value;
+                                    setEditExpiries(previous => ({ ...previous, [role]: value }));
+                                  }} />
+                                {expiry && <button type="button" className="text-xs font-semibold text-brandNavy hover:underline"
+                                  onClick={() => setEditExpiries(previous => ({ ...previous, [role]: '' }))}>Clear</button>}
+                              </div>
+                            </details>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-5 flex gap-3 rounded-xl border border-brandBorder p-4">
+                  <UserRound size={20} className="shrink-0 text-brandNavy" aria-hidden />
+                  <div>
+                    <h3 className="text-sm font-semibold text-brandNavy">{ACCOUNT_TYPE_LABELS[accountKind]} access</h3>
+                    <p className="mt-1 text-sm text-slate-600">{ROLE_DESCRIPTIONS[accountKind]}</p>
+                  </div>
+                </div>
+              )}
+              {accountRoleList(selectedUser).some(role => !editRoles.includes(role)) && (
+                <p role="status" className="mt-3 rounded-lg bg-brandGold-50 p-3 text-xs text-amber-900">
+                  Saving removes: {accountRoleList(selectedUser).filter(role => !editRoles.includes(role)).map(role => ACCOUNT_TYPE_LABELS[role]).join(', ')}.
+                </p>
+              )}
+            </fieldset>
+            </div>
+          </div>
             {accessNotice ? (
-              <div className="mt-4">
+              <div className="max-h-[20dvh] overflow-y-auto border-t border-brandBorder px-5 py-2">
                 <Notice
                   tone={accessNotice.tone}
                   title={accessNotice.tone === 'success' ? 'Done' : 'Account not updated'}
@@ -1391,22 +1453,22 @@ export default function AdminUsersPage() {
                 />
               </div>
             ) : null}
-            <div className="mt-6 flex justify-end gap-3 border-t border-slate-100 pt-5">
-              <button type="button" className="rk-btn-secondary" onClick={() => setSelectedUser(null)} disabled={savingAccess}>
+            <footer className="flex shrink-0 items-center justify-end gap-3 border-t border-brandBorder bg-white px-5 py-4 sm:px-7">
+              <span className="mr-auto hidden items-center gap-2 text-xs text-mutedSlate sm:flex"><FiShield aria-hidden />Changes are recorded in the audit log.</span>
+              <button type="button" className="rk-btn-secondary" onClick={() => setSelectedUser(null)} disabled={busy}>
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => void saveAccess()}
-                disabled={savingAccess}
-                className="inline-flex items-center gap-2 rounded-xl bg-brandNavy px-5 py-2 text-sm font-bold text-white disabled:opacity-60"
+                disabled={busy || locked || !editRoles.length || confirmDeactivate}
+                className="rk-btn-primary"
               >
                 <FiSave size={16} aria-hidden="true" />
                 {savingAccess ? 'Saving...' : 'Save changes'}
               </button>
-            </div>
-          </div>
-        </div>
+            </footer>
+        </dialog>
       ) : null}
 
       {bulkConfirmOpen ? (
