@@ -10,6 +10,15 @@ function panelQueryString(params?: Record<string, string | number | undefined>):
 	return qs ? `?${qs}` : '';
 }
 
+export interface FacultyWorkload {
+  id: number;
+  name: string;
+  department: string;
+  adviser: number;
+  chair: number;
+  member: number;
+}
+
 interface Faculty {
 	facultyID: number;
 	name: string;
@@ -1767,6 +1776,10 @@ const authApiSlice = apiSlice.injectEndpoints({
 		}),
 		keepUnusedDataFor: 0,
 	  }),
+	  getFacultyWorkload: builder.query<FacultyWorkload[], void>({
+		query: () => '/faculty/workload/',
+		providesTags: ['Workflow', 'Accounts'],
+	  }),
 	  getReviewQueueCounts: builder.query<ReviewCounts, void>({
 		query: () => '/review-queue-counts/',
 		providesTags: ['Workflow', 'Registrations'],
@@ -2029,6 +2042,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useUnlockPanelCorrectionMutation,
 	useGetPanelInvitationsQuery,
 	useGetReviewQueueCountsQuery,
+	useGetFacultyWorkloadQuery,
 	useGetReviewVisibilityQuery,
 	useSetReviewVisibilityMutation,
 	useLazyGetReviewDocumentQuery,

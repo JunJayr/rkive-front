@@ -3,7 +3,7 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { BookOpen, ChevronLeft, ChevronRight, Lock, LogOut, Menu, X } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, Lock, LogOut, Menu, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 
 import { useAppDispatch } from '@/redux/hooks';
@@ -18,6 +18,7 @@ export interface SidebarItem {
   icon: ComponentType<{ size?: number; className?: string; 'aria-hidden'?: boolean }>;
   /** Match only the exact pathname (sample: dashboard root). */
   exact?: boolean;
+  related?: string[];
   /** Rendered as a locked, non-navigable item (workflow gate not yet met). */
   locked?: boolean;
   lockedHint?: string;
@@ -25,6 +26,7 @@ export interface SidebarItem {
 
 export interface SidebarSection {
   label?: string;
+  collapsible?: boolean;
   items: SidebarItem[];
 }
 
@@ -59,6 +61,7 @@ export default function AppSidebar({
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [folded, setFolded] = useState<string[]>([]);
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
@@ -97,6 +100,7 @@ export default function AppSidebar({
     // In-page anchors (e.g. /panel#reviews) never claim the active state;
     // the exact dashboard item owns it on that path.
     if (item.href.includes('#')) return false;
+    if (item.related?.includes(pathname)) return true;
     const path = item.href;
     if (item.exact) return pathname === path;
     return pathname === path || pathname.startsWith(`${path}/`);
@@ -155,14 +159,23 @@ export default function AppSidebar({
     <nav aria-label={navLabel} className="rk-scroll flex-1 overflow-y-auto overflow-x-hidden px-3 py-4">
       {sections.map((section, sectionIndex) => (
         <div key={section.label ?? `section-${sectionIndex}`} className={sectionIndex > 0 ? 'mt-6' : ''}>
-          {section.label && showLabels ? (
+          {section.label && section.collapsible && showLabels ? (
+            <button type="button" className="mb-1 flex w-full items-center justify-between px-3 py-1 text-[10px] font-bold uppercase tracking-[.15em] text-blue-100/70 hover:text-white"
+              aria-expanded={!folded.includes(section.label)}
+              onClick={() => {
+                const name = section.label!;
+                setFolded(prev => prev.includes(name) ? prev.filter(label => label !== name) : [...prev, name]);
+              }}>
+              {section.label}<ChevronDown aria-hidden size={14} className={folded.includes(section.label) ? '-rotate-90' : ''} />
+            </button>
+          ) : section.label && showLabels ? (
             <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-blue-200/50">
               {section.label}
             </p>
           ) : sectionIndex > 0 ? (
             <div className="mb-3 border-t border-white/10" aria-hidden="true" />
           ) : null}
-          <ul className="space-y-0.5">
+          <ul className="space-y-0.5" hidden={showLabels && folded.includes(section.label ?? '')}>
             {section.items.map((item) => (
               <li key={`${item.href}-${item.name}`}>{renderItem(item, showLabels)}</li>
             ))}
