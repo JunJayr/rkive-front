@@ -1,20 +1,18 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { scheduleSummary } from '@/components/common/workflow/schedule';
-import { Search } from 'lucide-react';
+import { useState } from 'react';
+import { Metrics } from '../Metrics';
 import { toast } from 'react-toastify';
 import StudentMonitor from '../StudentMonitor';
 
 import {
-  useGetUserProfileQuery, useGetFacultyQuery,
+  useGetFacultyQuery,
   useGetApplicationsQuery, useGetApplicationQuery,
   useAssignPanelistMutation,
   useUnlockPanelCorrectionMutation,
 } from '@/redux/features/authApiSlice';
 import { StatusBadge } from '@/components/common/Feedback';
 import { FacultyDefenseReview } from '@/components/common/workflow/ApprovalActions';
-import { Documents } from '@/components/common/workflow/ReviewContent';
 import { DepartmentHeadNominationReviews } from '@/components/common/workflow/NominationReviews';
 import {
   PanelRegistrationReviewQueue,
@@ -23,56 +21,38 @@ import {
 import { FacultySelector } from '@/components/common/workflow/FacultySelector';
 import ManagePanelRoster from '@/components/common/workflow/ManagePanelRoster';
 import AssignmentManager from '@/components/common/workflow/AssignmentManager';
-import ScheduleCalendar from '@/components/common/workflow/ScheduleCalendar';
-import Panel from '@/components/common/workflow/Panel';
 import { workflowErrorText } from '@/components/common/workflow/errors';
 
 export function DepartmentHeadContent({ page, initialId = null, readyOnly }: { page: string; initialId?: number | null; readyOnly: boolean }) {
-  const { data: profile } = useGetUserProfileQuery();
-  const { data: faculty } = useGetFacultyQuery(undefined, { skip: page !== 'applications' });
+  const [selectedId, setSelectedId] = useState(initialId);
+  const { data: faculty } = useGetFacultyQuery(undefined, { skip: page !== 'applications' || !selectedId });
   const { data: applications, refetch: refetchApps, isLoading, isError } = useGetApplicationsQuery(
-    { scope: 'department' }, { skip: !['applications', 'schedules'].includes(page), pollingInterval: 30000, refetchOnMountOrArgChange: true },
+    { scope: 'department' }, { skip: page !== 'applications', pollingInterval: 30000, refetchOnMountOrArgChange: true },
   );
 
   const [assignPanelist] = useAssignPanelistMutation();
   const [unlockPanel] = useUnlockPanelCorrectionMutation();
 
-  const [selectedId, setSelectedId] = useState(initialId);
   const [appQuery, setAppQuery] = useState('');
   const [facultyId, setFacultyId] = useState('');
   const [assignmentReason, setAssignmentReason] = useState('');
   const [position, setPosition] = useState('panel1');
   const [busy, setBusy] = useState(false);
 
-  const filteredApplications = useMemo(() => {
-    const q = appQuery.trim().toLowerCase();
-    const list = (applications ?? []).filter(a => !readyOnly || a.permissions?.can_recommend);
-    if (!q) return list;
-    return list.filter((a) =>
-      [a.research_title, a.lead_researcher, a.department, a.status, a.stage_label]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [applications, appQuery, readyOnly]);
 
-  const active = filteredApplications.find(a => a.application_id === selectedId) ?? filteredApplications[0];
+  const [stage, setStage] = useState('');
+  const [status, setStatus] = useState('');
+  const [sort, setSort] = useState('Newest');
+  const list = (applications ?? []).filter(a => !readyOnly || a.permissions?.can_recommend);
+  const filtered = list.filter(a => (!stage || a.stage === stage) && (!status || a.status === status)
+    && [a.research_title, a.lead_researcher, a.adviser_name, a.stage_label, a.status].join(' ').toLowerCase().includes(appQuery.trim().toLowerCase()))
+    .sort((a,b) => sort === 'Title' ? a.research_title.localeCompare(b.research_title)
+      : (sort === 'Newest' ? 1 : -1) * (b.submitted_at || b.created_at || '').localeCompare(a.submitted_at || a.created_at || ''));
+  const active = list.find(a => a.application_id === selectedId);
   const { currentData: detail } = useGetApplicationQuery(active?.application_id ?? 0, {
     skip: !active || page !== 'applications', pollingInterval: 30000, refetchOnMountOrArgChange: true,
   });
-  const selected = detail ?? active;
-
-  useEffect(() => {
-    if (!selectedId && applications?.length) setSelectedId(applications[0].application_id);
-  }, [applications, selectedId]);
-
-  // Keep the detail pane on a visible result while searching.
-  useEffect(() => {
-    if (appQuery.trim() && filteredApplications.length && !filteredApplications.some((a) => a.application_id === selectedId)) {
-      setSelectedId(filteredApplications[0].application_id);
-    }
-  }, [appQuery, filteredApplications, selectedId]);
+  const selected = active && (detail ?? active);
 
   const run = async (action: () => Promise<void>, success: string) => {
     setBusy(true);
@@ -115,194 +95,123 @@ export function DepartmentHeadContent({ page, initialId = null, readyOnly }: { p
 
   return (
     <>
-      {page === 'student-registrations' && <StudentMonitor department={profile?.department} />}
-      {(page === 'applications' || page === 'schedules') && isLoading && <p role="status">Loading applications…</p>}
+      {page === 'student-registrations' && <StudentMonitor />}
+      {page === 'applications' && isLoading && <p role="status">Loading applications…</p>}
       {isError && <button className="rk-link mb-4" onClick={() => refetchApps()}>Could not load applications. Retry</button>}
       {page === 'panel-registrations' && <PanelRegistrationReviewQueue />}
       {page === 'pending-panel-registrations' && <PendingPanelRegistrationQueue />}
       {page === 'nominations' && <><ManagePanelRoster /><DepartmentHeadNominationReviews /></>}
-      {page === 'applications' && <>
-      <Panel
-        id="applications"
-        title="Defense applications & panels"
-        description="Select an application to manage its panel and recommendation and view the schedule. Adviser endorsement and panel decisions remain with their assigned reviewers."
-        className="mb-6"
-        padded={false}
-      >
-        <div className="grid lg:grid-cols-[300px_minmax(0,1fr)]">
-          <div className="border-b border-brandBorder p-4 lg:border-b-0 lg:border-r">
-            <div className="relative mb-3">
-              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mutedSlate" aria-hidden />
-              <input
-                type="search"
-                value={appQuery}
-                onChange={(e) => setAppQuery(e.target.value)}
-                placeholder="Search title, researcher, status…"
-                aria-label="Search defense applications"
-                className="rk-input !pl-9"
-              />
-            </div>
-            <div className="rk-scroll max-h-[32rem] space-y-2 overflow-y-auto pr-1">
-              {filteredApplications.map((app) => (
-                <button
-                  key={app.application_id}
-                  type="button"
-                  onClick={() => setSelectedId(app.application_id)}
-                  aria-pressed={selected?.application_id === app.application_id}
-                  className={`w-full rounded-lg border p-3 text-left transition ${
-                    selected?.application_id === app.application_id
-                      ? 'border-brandNavy bg-brandNavy-50'
-                      : 'border-brandBorder bg-white hover:border-brandNavy-200'
-                  }`}
-                >
-                  <p className="line-clamp-2 text-[13px] font-bold text-ink">{app.research_title || 'Untitled'}</p>
-                  <p className="mt-1 text-xs text-mutedSlate">{app.stage_label} · {app.lead_researcher || '—'}</p>
-                  <span className="mt-2 block"><StatusBadge status={app.status} /></span>
-                </button>
-              ))}
-              {!filteredApplications.length && (
-                <p className="px-1 py-6 text-center text-sm text-mutedSlate">
-                  {appQuery ? 'No applications match your search.' : 'No applications in this department yet.'}
-                </p>
-              )}
-            </div>
+
+      {page === 'applications' && !isLoading && !isError && <div className="space-y-4">
+        <Metrics items={[
+          ['For review', filtered.filter(a => a.permissions?.can_recommend).length],
+          ['In progress', filtered.filter(a => !a.permissions?.can_recommend && !['approved','rejected','revision_required'].includes(a.status)).length],
+          ['Approved', filtered.filter(a => a.status === 'approved').length],
+        ]} />
+        <section className="rk-card overflow-hidden">
+          <div className="flex flex-wrap gap-3 p-4">
+            <input type="search" className="rk-input min-w-44 flex-1" value={appQuery} onChange={e => setAppQuery(e.target.value)}
+              aria-label="Search defense applications" placeholder="Search title, researcher or adviser" />
+            <select className="rk-input !w-auto" aria-label="Stage" value={stage} onChange={e => setStage(e.target.value)}>
+              <option value="">All stages</option><option value="concept">Concept</option><option value="proposal">Proposal</option><option value="final">Final</option>
+            </select>
+            <select className="rk-input !w-auto" aria-label="Status" value={status} onChange={e => setStatus(e.target.value)}>
+              <option value="">All statuses</option>{Array.from(new Set(list.map(a=>a.status))).sort().map(value =>
+                <option key={value} value={value}>{value.replaceAll('_',' ')}</option>)}
+            </select>
+            <select className="rk-input !w-auto" aria-label="Sort" value={sort} onChange={e => setSort(e.target.value)}>
+              <option>Newest</option><option>Oldest</option><option>Title</option>
+            </select>
           </div>
-
-          <div className="min-w-0 space-y-5 p-5 sm:p-6">
-            {selected ? (
-              <>
-                <div>
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="font-sans text-base font-bold text-ink">{selected.research_title || 'Untitled research'}</h3>
-                      <p className="mt-1 text-xs text-mutedSlate">
-                        {selected.stage_label} · {selected.department || '—'} · Lead: {selected.lead_researcher || '—'}
-                      </p>
-                    </div>
-                    <StatusBadge status={selected.status} />
-                  </div>
-                  {!!selected.submit_blockers?.length && (
-                    <ul className="mt-3 list-disc space-y-1 rounded-lg border border-danger/25 bg-danger/10 px-4 py-3 pl-8 text-xs leading-5 text-[#9c2b2b]">
-                      {selected.submit_blockers.map((reason) => <li key={reason}>{reason}</li>)}
-                    </ul>
-                  )}
-                  {!!selected.decision_reason && !['recommended', 'approved'].includes(selected.status) && (
-                    <p className="mt-2 text-xs font-semibold text-[#9c2b2b]">Decision: {selected.decision_reason}</p>
-                  )}
-                </div>
-
-                <FacultyDefenseReview key={`${selected.application_id}:${selected.attempt}`} application={selected} role="department_head" />
-
-                {awaitingNomination ? <p className="text-sm text-mutedSlate">
-                  Manage the roster on the Nominations page. Changes restart required approvals.
-                </p> : <>
-                <p className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-xs leading-5 text-[#7c4a08]">
-                  Panel replacement: declined invitations above must be replaced before final approval.
-                  Changing the panel after Adviser endorsement invalidates that endorsement — the
-                  application returns to the Adviser for renewed endorsement and new panel reviews
-                  (previous decisions stay in history). Use correction/unlock only before submission
-                  when the panel is locked.
-                </p>
-
-                <div>
-                  <h4 className="rk-panel-title mb-3 font-sans !text-sm">Add panel member</h4>
-                  <div className="flex flex-wrap items-end gap-3">
-                    <div className="min-w-52 flex-1">
-                      <label htmlFor="dh-faculty" className="rk-label">Panel / Adviser member</label>
-                      <FacultySelector
-                        id="dh-faculty"
-                        faculty={availableFaculty}
-                        value={facultyId}
-                        onChange={setFacultyId}
-                        department={selected.department}
-                        placeholder="Choose member…"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="dh-position" className="rk-label">Position</label>
-                      <select id="dh-position" value={position} onChange={(e) => setPosition(e.target.value)} className="rk-input">
-                        <option value="panel_chair">Panel Chair</option>
-                        <option value="panel1">Member 1</option>
-                        <option value="panel2">Member 2</option>
-                        <option value="panel3">Member 3</option>
-                        <option value="extra">Additional Member</option>
-                      </select>
-                    </div>
-                    <label className="rk-label">Reason for assignment
-                      <input className="rk-input" value={assignmentReason} onChange={e => setAssignmentReason(e.target.value)} />
-                    </label>
-                    <button type="button" onClick={assign} disabled={busy || !facultyId || !assignmentReason.trim()} className="rk-btn-primary disabled:opacity-50">Assign</button>
-                    {selected.panel_locked && (
-                      <button type="button" onClick={unlock} disabled={busy} className="rk-btn-amber disabled:opacity-50">
-                        Unlock for correction
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                </>}
-                <AssignmentManager
-                  mode="application"
-                  applicationId={selected.application_id}
+          <div className="hidden grid-cols-[2fr_1fr_1fr_5rem] gap-4 bg-brandSurface px-5 py-3 text-xs font-bold text-mutedSlate lg:grid">
+            <span>Research title</span><span>Stage</span><span>Status</span><span>Action</span>
+          </div>
+          {filtered.map(a => <button key={a.application_id} onClick={() => setSelectedId(a.application_id)}
+            className="grid w-full grid-cols-2 items-center gap-3 border-t border-brandBorder px-5 py-4 text-left text-sm hover:bg-blue-50 lg:grid-cols-[2fr_1fr_1fr_5rem] lg:gap-4">
+            <span className="col-span-2 min-w-0 font-semibold text-brandNavy [overflow-wrap:anywhere] lg:col-span-1">{a.research_title || 'Untitled defense'}
+              <span className="mt-1 block text-xs font-normal text-mutedSlate">{a.lead_researcher}</span></span>
+            <span>{a.stage_label}</span><span><StatusBadge status={a.status} /></span>
+            <span className="font-semibold text-brandNavy">{a.permissions?.can_recommend ? 'Review' : 'View'} →</span>
+          </button>)}
+          {!filtered.length && <p className="p-6 text-center text-sm text-mutedSlate">No matching applications.</p>}
+        </section>
+        {selected && <FacultyDefenseReview key={`${selected.application_id}:${selected.attempt}`} application={selected} role="department_head"
+          close={() => { setSelectedId(null); setFacultyId(''); setAssignmentReason(''); setPosition('panel1'); }}
+          panel={<>
+            {awaitingNomination && <p>Manage this roster under Panel nominations.</p>}
+            {!!selected.panel_confirmations?.declined?.length && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+              Replace declined invitations before approval. Panel changes may require renewed endorsement and reviews.
+            </p>}
+            {!awaitingNomination && selected.panel_locked && ['draft','revision_required','rejected'].includes(selected.status) &&
+              <button onClick={unlock} disabled={busy} className="rk-btn-secondary">Unlock for correction</button>}
+            {selected.permissions?.can_assign_panels && <details className="rounded-xl border border-brandBorder bg-white p-4">
+              <summary className="mb-3 cursor-pointer text-sm font-semibold text-brandNavy">Add panel member</summary>
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="min-w-52 flex-1">
+                <label htmlFor="dh-faculty" className="rk-label">Panel / Adviser member</label>
+                <FacultySelector
+                  id="dh-faculty"
+                  faculty={availableFaculty}
+                  value={facultyId}
+                  onChange={setFacultyId}
                   department={selected.department}
-                  assignments={activePanel.map((a) => ({
-                    assignmentId: a.assignment_id,
-                    role: a.position,
-                    label: a.position_label,
-                    facultyId: a.faculty_id,
-                    name: a.name,
-                    response: a.response,
-                    note: a.response_reason || undefined,
-                  }))}
-                  canDirectReplace={!awaitingNomination}
-                  canReplaceAdviser={!selected.nomination_id && !awaitingNomination}
-                  canRequest={false}
-                  onChanged={() => refetchApps()}
+                  placeholder="Choose member…"
                 />
+              </div>
+              <div>
+                <label htmlFor="dh-position" className="rk-label">Position</label>
+                <select id="dh-position" value={position} onChange={(e) => setPosition(e.target.value)} className="rk-input">
+                  <option value="panel_chair">Panel Chair</option>
+                  <option value="panel1">Member 1</option>
+                  <option value="panel2">Member 2</option>
+                  <option value="panel3">Member 3</option>
+                  <option value="extra">Additional Member</option>
+                </select>
+              </div>
+              <label className="rk-label">Reason for assignment
+                <input className="rk-input" value={assignmentReason} onChange={e => setAssignmentReason(e.target.value)} />
+              </label>
+              <button type="button" onClick={assign} disabled={busy || !facultyId || !assignmentReason.trim()} className="rk-btn-primary disabled:opacity-50">Assign</button>
 
-                {!!selected.panel_history?.length && (
-                  <details className="rounded-xl border border-brandBorder px-4 py-3 text-sm">
-                    <summary className="cursor-pointer font-sans text-[13px] font-semibold text-ink">Response history ({selected.panel_history.length})</summary>
-                    <ul className="mt-3 space-y-1.5 text-xs text-mutedSlate">
-                      {selected.panel_history.map((h) => (
-                        <li key={h.assignment_id} className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-ink">{h.name}</span> — {h.position_label} — <StatusBadge status={h.response} withDot={false} />
-                          {h.response_reason ? <span>({h.response_reason})</span> : ''}
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-              </>
-            ) : (
-              <p className="py-10 text-center text-sm text-mutedSlate">Select an application to manage its panel and schedule.</p>
+              </div>
+            </details>}
+            <AssignmentManager
+              mode="application"
+              applicationId={selected.application_id}
+              department={selected.department}
+              assignments={activePanel.map((a) => ({
+                assignmentId: a.assignment_id,
+                role: a.position,
+                label: a.position_label,
+                facultyId: a.faculty_id,
+                name: a.name,
+                response: a.response,
+                note: a.response_reason || undefined,
+              }))}
+              canDirectReplace={!awaitingNomination && selected.status !== 'approved'}
+              canReplaceAdviser={!selected.nomination_id && !awaitingNomination && selected.status !== 'approved'}
+              canRequest={false}
+              onChanged={() => refetchApps()}
+            />
+
+          </>}
+          history={<>
+            {!!selected.panel_history?.length && (
+              <details className="rounded-xl border border-brandBorder px-4 py-3 text-sm">
+                <summary className="cursor-pointer font-sans text-[13px] font-semibold text-ink">Response history ({selected.panel_history.length})</summary>
+                <ul className="mt-3 space-y-1.5 text-xs text-mutedSlate">
+                  {selected.panel_history.map((h) => (
+                    <li key={h.assignment_id} className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-ink">{h.name}</span> — {h.position_label} — <StatusBadge status={h.response} withDot={false} />
+                      {h.response_reason ? <span>({h.response_reason})</span> : ''}
+                    </li>
+                  ))}
+                </ul>
+              </details>
             )}
-          </div>
-        </div>
-      </Panel>
-      </>}
-      {page === 'schedules' && <>
-      <section id="schedule-calendar" className="mb-6">
-        <ScheduleCalendar
-          schedules={(applications ?? []).flatMap((a) => (a.schedule?.published ? [a.schedule] : []))}
-          title="Department defense schedule calendar"
-          emptyText="No defense schedules in your department yet."
-        />
-      </section>
-      <label className="rk-label mb-5 block">Defense application
-        <select className="rk-input mt-1" value={selected?.application_id ?? ''} onChange={e => setSelectedId(Number(e.target.value))}>
-          {applications?.map(app => <option key={app.application_id} value={app.application_id}>
-            {app.stage_label} · {app.research_title} · {app.lead_researcher}
-          </option>)}
-        </select>
-      </label>
-      {selected && <Panel id="schedules" title="Defense schedule" className="mb-6">
-        <p>{selected.scheduling_status_label} · {selected.approval_status_label}</p>
-        {selected.schedule && <p>{scheduleSummary(selected.schedule)}</p>}
-        {selected.signed_form_ready && <Documents inline key={selected.pdf_file} file={selected.pdf_file}
-          path={`application/${selected.application_id}/${selected.attempt}`} />}
-      </Panel>}
-      </>}
+          </>}
+        />}
+      </div>}
     </>
   );
 }

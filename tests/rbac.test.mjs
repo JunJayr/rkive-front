@@ -24,10 +24,9 @@ test('permissions are the union of assigned roles only', () => {
 });
 
 test('workspace home routes follow assigned roles', () => {
-  assert.equal(homeRouteForRoles(['panel']), '/panel/dashboard');
-  assert.equal(homeRouteForRoles(['dean', 'panel']), '/panel/dashboard');
-  assert.equal(homeRouteForRoles(['department_head', 'panel']), '/panel/dashboard');
-  assert.equal(homeRouteForRoles(['department_head', 'dean']), '/faculty');
+  for (const roles of [['panel'], ['dean', 'panel'], ['department_head', 'panel'], ['department_head', 'dean'], ['dean'], ['department_head']]) {
+    assert.equal(homeRouteForRoles(roles), '/faculty/dashboard');
+  }
   assert.equal(homeRouteForRoles(['admin']), '/admin');
   assert.equal(homeRouteForRoles(['student']), '/user');
   assert.equal(homeRouteForRoles([]), '/no-access');

@@ -1,14 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
-import { AlertCircle, ChevronDown, ChevronLeft, ChevronRight, Clock, ExternalLink, MapPin, Pencil } from 'lucide-react';
-import { EmptyState, StatusBadge } from '@/components/common/Feedback';
+import Drawer from './Drawer';
+import { useState, useEffect } from 'react';
+import { AlertCircle, ChevronLeft, ChevronRight, Clock, ExternalLink, MapPin, Pencil } from 'lucide-react';
+import { StatusBadge } from '@/components/common/Feedback';
 import type { DefenseSchedule } from '@/redux/features/authApiSlice';
 import { ScheduleActions } from './DefenseScheduleFields';
 import { defenseStart, defenseTime, isUpcoming, localDay } from './schedule';
 
-type Range = 'upcoming' | 'past' | 'all';
+
 
 function dayLabel(iso: string) {
   return new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', {
@@ -16,13 +17,13 @@ function dayLabel(iso: string) {
   });
 }
 
-function DefenseCard({ schedule: s, groupLinks }: { schedule: DefenseSchedule; groupLinks: boolean }) {
+function DefenseCard({ schedule: s, href }: { schedule: DefenseSchedule; href?: string }) {
   const [editing, setEditing] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+
   const title = s.research_title || s.group || 'Untitled defense';
   const venue = s.venue_or_link?.trim();
   return (
-    <li className="rk-card min-w-0 overflow-hidden text-sm text-ink [overflow-wrap:anywhere]">
+    <article className="rk-card min-w-0 overflow-hidden text-sm text-ink [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brandBorder bg-brandNavy-50/50 px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <time dateTime={`${s.date}T${s.start_time}`} className="flex items-center gap-2 text-lg font-bold text-brandNavy">
@@ -34,7 +35,7 @@ function DefenseCard({ schedule: s, groupLinks }: { schedule: DefenseSchedule; g
       </div>
       <div className="space-y-2 px-4 py-4">
         <h4 className="font-sans text-base font-bold leading-snug">
-          {groupLinks ? <Link className="text-brandNavy underline-offset-4 hover:underline" href={`/panel/students/${s.application_id}`}>{title}</Link> : title}
+          {href ? <Link className="text-brandNavy underline-offset-4 hover:underline" href={href}>{title}</Link> : title}
         </h4>
         <p className="flex items-start gap-2">
           <MapPin className="mt-0.5 shrink-0 text-mutedSlate" size={16} aria-hidden />
@@ -51,14 +52,10 @@ function DefenseCard({ schedule: s, groupLinks }: { schedule: DefenseSchedule; g
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brandBorder pt-3">
-          <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
-            className="flex items-center gap-1 py-1 font-semibold text-brandNavy">
-            Defense details <ChevronDown aria-hidden size={16} className={`transition-transform ${expanded ? 'rotate-180' : ''}`} />
-          </button>
           {s.can_reschedule && !editing && <button type="button" className="rk-btn-secondary rk-btn-sm ml-auto"
             onClick={() => setEditing(true)}><Pencil size={14} aria-hidden /> Edit Schedule</button>}
         </div>
-        {expanded && <dl className="mt-3 grid gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]">
+        <dl className="mt-3 grid gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]">
             {[
               ['Department', s.department], ['Adviser', s.adviser], ['Panel chair', s.panel_chair || 'Unassigned'],
               ['Panel members', s.panel_members?.join(' · ') || 'Unassigned'],
@@ -68,127 +65,135 @@ function DefenseCard({ schedule: s, groupLinks }: { schedule: DefenseSchedule; g
                 <dt className="text-mutedSlate">{label}</dt><dd>{value}</dd>
               </div>
             ))}
-          </dl>}
+          </dl>
         {(s.can_authorize || (s.can_reschedule && editing)) && <ScheduleActions
           key={editing ? 'edit' : 'authorize'} schedule={s} hideEditButton
           onClose={editing ? () => setEditing(false) : undefined} />}
       </div>
-    </li>
+    </article>
   );
 }
 
-export default function ScheduleCalendar({
-  schedules, groupLinks = false, initialRange = 'all', title = 'Your defenses',
-  emptyText = 'Your defense schedules will appear here once approved.',
-}: {
-  schedules: DefenseSchedule[];
-  groupLinks?: boolean;
-  initialRange?: Range;
-  title?: string;
-  emptyText?: string;
+const modes = ['Month', 'Week', 'Agenda'] as const;
+type Mode = typeof modes[number];
+const shift = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+
+export default function ScheduleCalendar({ schedules, initialWeek, initialEvent, applicationHref, emptyText = 'No defenses match this view.' }: {
+  schedules: DefenseSchedule[]; initialWeek?: boolean; applicationHref?: (id: number) => string;
+  emptyText?: string; initialEvent?: number;
 }) {
-  const [range, setRange] = useState<Range>(initialRange);
+  const [mode, setMode] = useState<Mode>(initialWeek ? 'Week' : 'Month');
+  const [cursor, setCursor] = useState(() => new Date());
   const [selected, setSelected] = useState('');
-  const [month, setMonth] = useState<Date>();
+  const [eventId, setEventId] = useState(initialEvent);
+  const [search, setSearch] = useState('');
+  const [stage, setStage] = useState('');
+  const [department, setDepartment] = useState('');
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    if (initialWeek) return;
+    let preferred: Mode | null = null;
+    try { preferred = localStorage.getItem('rkive-calendar') as Mode | null; } catch {}
+    setMode(preferred && modes.includes(preferred) ? preferred : window.innerWidth < 768 ? 'Agenda' : 'Month');
+  }, [initialWeek]);
+  function choose(value: Mode) {
+    setSelected('');
+    setMode(value);
+    try { localStorage.setItem('rkive-calendar', value); } catch {}
+  }
   const now = new Date();
   const today = localDay(now);
-  const sorted = [...schedules].sort((a, b) => a.date.localeCompare(b.date) || a.start_time.localeCompare(b.start_time));
-  const days = new Map<string, DefenseSchedule[]>();
-  for (const schedule of sorted) {
-    if (!days.has(schedule.date)) days.set(schedule.date, []);
-    days.get(schedule.date)!.push(schedule);
+  const month = mode === 'Month';
+  const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+  const start = month ? shift(first, -first.getDay()) : cursor;
+  const length = month ? Math.ceil((first.getDay() + new Date(cursor.getFullYear(), cursor.getMonth()+1, 0).getDate()) / 7) * 7 : 7;
+  const days = Array.from({ length }, (_, i) => shift(start, i));
+  const short = (date: Date) => date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const departments = Array.from(new Set(schedules.map(s => s.department).filter(Boolean))).sort();
+  const rows = schedules.filter(s => !s.superseded && s.status !== 'cancelled' && (!stage || s.stage === stage)
+    && (!department || s.department === department)
+    && [s.department, s.research_title, s.group, s.lead_researcher, s.venue_or_link, s.adviser, s.panel_chair, ...s.panel_members ?? []]
+      .join(' ').toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a,b) => a.date.localeCompare(b.date) || a.start_time.localeCompare(b.start_time));
+  const byDate = new Map<string, DefenseSchedule[]>();
+  for (const row of rows) {
+    if (!byDate.has(row.date)) byDate.set(row.date, []);
+    byDate.get(row.date)!.push(row);
   }
-  const upcomingIndex = sorted.findIndex(s => isUpcoming(s, now));
-  const split = upcomingIndex < 0 ? sorted.length : upcomingIndex;
-  const focus = range === 'past' ? sorted[split - 1] : sorted[split] ?? sorted[split - 1];
-  const cursor = month ?? (focus ? new Date(`${focus.date}T00:00:00`) : now);
-  const year = cursor.getFullYear();
-  const index = cursor.getMonth();
-  const offset = new Date(year, index, 1).getDay();
-  const length = new Date(year, index + 1, 0).getDate();
-  const groups = [...days.entries()].map(([date, rows]): [string, DefenseSchedule[]] => {
-    if (selected) return [date, date === selected ? rows : []];
-    return [date, range === 'all' ? rows : rows.filter(s => isUpcoming(s, now) === (range === 'upcoming'))];
-  }).filter(([, rows]) => rows.length);
-  if (!selected && range === 'past') groups.reverse();
-  const count = groups.reduce((sum, [, rows]) => sum + rows.length, 0);
-
-  function chooseRange(value: Range) {
-    setRange(value);
+  const current = rows.find(s => s.schedule_id === eventId);
+  const agenda = selected ? byDate.get(selected) ?? [] : mode === 'Week'
+    ? rows.filter(s => s.date >= localDay(start) && s.date <= localDay(days[6]))
+    : rows.filter(s => (mode === 'Agenda' && past) || isUpcoming(s, now));
+  const move = (n: number) => {
     setSelected('');
-    setMonth(undefined);
-  }
-
-  if (!schedules.length) return <EmptyState title="No defenses found" description={emptyText} />;
-
-  return (
-    <section aria-label={title} className="grid items-start gap-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
-      <div className="rk-card min-w-0 p-4">
-        <div className="flex items-center justify-between">
-          <button type="button" aria-label="Previous month" className="rounded-lg p-2 hover:bg-brandSurface"
-            onClick={() => setMonth(new Date(year, index - 1, 1))}><ChevronLeft size={18} /></button>
-          <h3 aria-live="polite" className="font-sans text-base font-bold text-ink">
-            {cursor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-          </h3>
-          <button type="button" aria-label="Next month" className="rounded-lg p-2 hover:bg-brandSurface"
-            onClick={() => setMonth(new Date(year, index + 1, 1))}><ChevronRight size={18} /></button>
-        </div>
-        <div className="mt-3 grid grid-cols-7 gap-1 text-center">
-          {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d =>
-            <span key={d} className="pb-1 text-xs font-semibold text-mutedSlate">{d}</span>)}
-          {Array.from({ length }, (_, i) => {
-            const iso = localDay(new Date(year, index, i + 1));
-            const n = days.get(iso)?.length ?? 0;
-            return (
-              <button key={iso} type="button" style={i === 0 ? { gridColumnStart: offset + 1 } : undefined}
-                aria-label={`${dayLabel(iso)}, ${n} ${n === 1 ? 'defense' : 'defenses'}`}
-                aria-current={iso === today ? 'date' : undefined} aria-pressed={iso === selected}
-                onClick={() => setSelected(iso)}
-                className={`relative h-10 rounded-lg text-sm transition ${iso === selected
-                  ? 'bg-brandNavy font-bold text-white' : n ? 'bg-brandNavy-50 font-bold text-brandNavy hover:bg-blue-100'
-                    : 'text-mutedSlate hover:bg-brandSurface'} ${iso === today ? 'ring-2 ring-inset ring-brandGold' : ''}`}>
-                {i + 1}
-                {n > 0 && <span aria-hidden className={`absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full ${iso === selected ? 'bg-white' : 'bg-brandNavy'}`} />}
-              </button>
-            );
-          })}
-        </div>
-        <div className="mt-4 flex items-center justify-between gap-2 border-t border-brandBorder pt-3 text-xs">
-          <span className="flex items-center gap-2 text-mutedSlate"><span className="h-2 w-2 rounded-full bg-brandNavy" />Defense scheduled</span>
-          <button type="button" className="rk-link" onClick={() => { setMonth(now); setSelected(today); }}>Today</button>
-        </div>
-        <p className="mt-2 text-xs leading-5 text-mutedSlate">Select a date to see that day’s defenses.</p>
+    setCursor(!n ? now : month ? new Date(cursor.getFullYear(), cursor.getMonth()+n, 1) : shift(cursor, n*7));
+  };
+  return <div className="rk-print-agenda space-y-5">
+    <div className="flex flex-wrap gap-2 print:hidden">
+      <input className="rk-input min-w-44 flex-1" type="search" aria-label="Search calendar" placeholder="Search titles, people or venues" value={search} onChange={e => setSearch(e.target.value)} />
+      <select className="rk-input !w-auto" aria-label="Defense stage" value={stage} onChange={e => setStage(e.target.value)}>
+        <option value="">All stages</option>{['concept','proposal','final'].map(s => <option key={s} value={s}>{s[0].toUpperCase()+s.slice(1)}</option>)}
+      </select>
+      {departments.length > 1 && <select className="rk-input !w-auto max-w-full" aria-label="Department" value={department} onChange={e => setDepartment(e.target.value)}>
+        <option value="">All departments</option>{departments.map(d => <option key={d}>{d}</option>)}
+      </select>}
+      <button className="rk-btn-secondary" onClick={() => window.print()}>Print</button>
+    </div>
+    <div className="rk-card overflow-hidden print:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+        {mode === 'Agenda' ? <label className="flex items-center gap-2 text-sm print:hidden">
+          <input type="checkbox" checked={past} onChange={e => setPast(e.target.checked)} />Include past defenses</label> :
+          <div className="flex flex-wrap items-center gap-2">
+            <button className="rounded-lg p-2 hover:bg-brandSurface" aria-label="Previous" onClick={() => move(-1)}><ChevronLeft size={18}/></button>
+            <h2 aria-live="polite" className="text-center font-sans text-sm font-bold text-brandNavy sm:text-base">{month
+              ? cursor.toLocaleDateString('en-US',{month:'long',year:'numeric'}) : `${short(start)} – ${short(days[6])}`}</h2>
+            <button className="rounded-lg p-2 hover:bg-brandSurface" aria-label="Next" onClick={() => move(1)}><ChevronRight size={18}/></button>
+            <button className="rk-btn-secondary rk-btn-sm" onClick={() => move(0)}>Today</button>
+          </div>}
+        <div className="flex rounded-lg bg-brandSurface p-1 print:hidden">{modes.map(m =>
+          <button key={m} aria-pressed={mode === m} onClick={() => choose(m)}
+            className={`rounded-md px-3 py-2 text-sm font-semibold ${mode === m ? 'bg-brandNavy text-white' : 'text-mutedSlate'}`}>{m}</button>)}</div>
       </div>
-      <div className="min-w-0 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-sans text-lg font-bold text-ink">{title}</h2>
-          <div role="group" aria-label="Show defenses" className="flex rounded-xl border border-brandBorder bg-white p-1">
-            {(['upcoming', 'past', 'all'] as const).map(option => (
-              <button key={option} type="button" aria-pressed={!selected && range === option} onClick={() => chooseRange(option)}
-                className="rounded-lg px-3 py-2 text-sm font-semibold capitalize text-brandNavy hover:bg-brandSurface aria-pressed:bg-brandNavy aria-pressed:text-white">
-                {option}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div role="status" className="flex flex-wrap items-center justify-between gap-2 text-sm text-mutedSlate">
-          <span>{count} {count === 1 ? 'defense' : 'defenses'} {selected ? `on ${dayLabel(selected)}` :
-            range === 'upcoming' ? 'scheduled to start' : range === 'past' ? 'with a past start time' : 'in total'}</span>
-          {selected && <button type="button" className="rk-link" onClick={() => chooseRange(range)}>Clear date</button>}
-        </div>
-        {groups.map(([date, rows]) => (
-          <section key={date}>
-            {!selected && <h3 className="mb-2 flex items-center gap-3 font-sans text-sm font-bold text-brandNavy after:h-px after:flex-1 after:bg-brandBorder">
-              {date === today && 'Today · '}{dayLabel(date)}
-            </h3>}
-            <ul className="space-y-3">{rows.map(s => <DefenseCard key={s.schedule_id} schedule={s} groupLinks={groupLinks} />)}</ul>
-          </section>
-        ))}
-        {!count && <div className="rk-card p-6 text-center">
-          <p className="font-semibold text-ink">{selected ? 'No defenses on this date.' : `No ${range} defenses.`}</p>
-          <button type="button" className="rk-link mt-3" onClick={() => chooseRange('all')}>Show all defenses</button>
-        </div>}
+      {mode !== 'Agenda' && <div className="grid grid-cols-7 gap-px border-t border-brandBorder bg-brandBorder">
+        {days.slice(0,7).map(d => <div key={d.getDay()} className="bg-brandSurface py-2 text-center text-xs font-semibold text-mutedSlate">{d.toLocaleDateString('en-US',{weekday:'short'})}</div>)}
+        {days.map(d => {
+          const iso = localDay(d);
+          const events = byDate.get(iso) ?? [];
+          return <div key={iso} className={`min-h-16 p-1 sm:min-h-24 sm:p-2 ${iso === selected ? 'bg-blue-50' : month && d.getMonth() !== cursor.getMonth() ? 'bg-slate-50 text-slate-400' : 'bg-white'}`}>
+            <button aria-label={`${dayLabel(iso)}, ${events.length} defenses`} aria-pressed={iso === selected}
+              className="w-full rounded-lg text-sm hover:bg-blue-100 sm:text-left" onClick={() => setSelected(iso === selected ? '' : iso)}>
+              <span className={`inline-grid size-7 place-items-center rounded-full ${iso === today ? 'bg-brandNavy font-bold text-white' : ''}`}>{d.getDate()}</span>
+              {!!events.length && <span className="block font-bold text-brandNavy lg:hidden">{events.length}</span>}
+            </button>
+            {events.slice(0,month ? 2 : undefined).map(s => <button key={s.schedule_id} onClick={() => setEventId(s.schedule_id)}
+              className={`mt-1 hidden w-full rounded-md border-l-2 p-1.5 text-left text-xs lg:block ${s.conflicts?.length ? 'border-red-600 bg-red-50 text-red-800' : 'border-brandGold bg-brandNavy-50 text-brandNavy hover:bg-blue-100'}`}>
+              <strong>{s.conflicts?.length ? 'Conflict · ' : ''}{defenseTime(s.start_time)}</strong><span className="block truncate">{s.research_title || s.group}</span>
+            </button>)}
+            {month && events.length > 2 && <button className="rk-link hidden lg:block" onClick={() => setSelected(iso)}>+{events.length-2} more</button>}
+          </div>;
+        })}
+      </div>}
+    </div>
+    <div className="rk-card divide-y divide-brandBorder">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
+        <h2 className="font-sans text-base font-bold text-brandNavy">{selected ? dayLabel(selected) : mode === 'Week' ? 'Week agenda' : mode === 'Agenda' && past ? 'All defenses' : 'Upcoming Defenses'}</h2>
+        {selected ? <button className="rk-link" onClick={() => setSelected('')}>Clear date</button> : month && <button className="rk-link" onClick={() => choose('Agenda')}>View all</button>}
       </div>
-    </section>
-  );
+      {!agenda.length && <p className="p-5 text-sm text-mutedSlate">{emptyText}</p>}
+      {agenda.map((s,i) => <div key={s.schedule_id} className={`relative flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4 text-sm hover:bg-brandSurface ${month && !selected && i >= 5 ? 'hidden print:flex' : 'flex'}`}>
+        <time className="w-32 text-xs text-mutedSlate">{short(new Date(`${s.date}T12:00`))}<strong className="block text-base text-brandNavy">{defenseTime(s.start_time)}</strong></time>
+        <div className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
+          <button className="text-left font-bold text-brandNavy after:absolute after:inset-0" onClick={() => setEventId(s.schedule_id)}>{s.research_title || s.group || 'Untitled defense'}</button>
+          <p className="mt-1 text-xs text-mutedSlate">{s.stage_label} · {s.venue_or_link || 'Venue pending'}</p>
+        </div>
+        <StatusBadge status={s.conflicts?.length ? 'error' : s.status} label={s.conflicts?.length ? 'Conflict' : s.scheduling_status_label} />
+        <ChevronRight size={16} aria-hidden />
+      </div>)}
+    </div>
+    {current && <Drawer title="Defense Details" close={() => setEventId(undefined)}>
+      <p className="font-semibold">{dayLabel(current.date)}</p>
+      <DefenseCard key={current.schedule_id} schedule={current} href={applicationHref?.(current.application_id)} />
+      {applicationHref && <Link className="rk-btn-secondary" href={applicationHref(current.application_id)}>View Application</Link>}
+    </Drawer>}
+  </div>;
 }

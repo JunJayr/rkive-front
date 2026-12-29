@@ -30,7 +30,7 @@ type NoticeState = { tone: 'success' | 'error'; text: string } | null;
 
 const ROLE_HOME: Record<AccountType, string> = {
   student: '/user',
-  panel: '/panel/dashboard',
+  panel: '/faculty/dashboard',
   department_head: '/department-head',
   dean: '/dean',
   admin: '/admin',
@@ -46,9 +46,8 @@ export default function ProfilePage() {
     : role === 'admin' || activeRoles.includes('admin')
       ? <AdminSidebar />
       : <Sidebar />;
-  const isPanel = activeRoles.includes('panel');
   const managesDepartment = activeRoles.includes('department_head');
-  const dashboardHref = isPanel ? ROLE_HOME.panel : hasFacultyRole ? '/faculty' : (ROLE_HOME[role] || '/user');
+  const dashboardHref = hasFacultyRole ? '/faculty/dashboard' : (ROLE_HOME[role] || '/user');
 
   const { data: profile, isLoading, refetch } = useGetProfileQuery();
   const [updateProfile, { isLoading: savingProfile }] = useUpdateProfileMutation();
@@ -184,7 +183,7 @@ export default function ProfilePage() {
 
   return (
     <Layout>
-      <DashboardShell sidebar={sidebar} notificationsHref={isPanel ? '/panel/notifications' : dashboardHref} dashboardHref={dashboardHref} maxWidth="max-w-4xl">
+      <DashboardShell sidebar={sidebar} notificationsHref={hasFacultyRole ? '/faculty/notifications' : dashboardHref} dashboardHref={dashboardHref} maxWidth="max-w-4xl">
         <DashboardHeader
           eyebrow="Your account"
           title="Profile"

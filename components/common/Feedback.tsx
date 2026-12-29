@@ -135,10 +135,11 @@ export function EmptyState({
   );
 }
 
-type BadgeTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'gold';
+type BadgeTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'gold' | 'purple';
 
 // Keep complete class names visible to Tailwind's production scanner.
 const badgeClasses: Record<BadgeTone, string> = {
+  purple: 'bg-violet-50 text-violet-800 border-violet-200',
   success: 'rk-badge--success', warning: 'rk-badge--warning', danger: 'rk-badge--danger',
   info: 'rk-badge--info', neutral: 'rk-badge--neutral', gold: 'rk-badge--gold',
 };
@@ -164,7 +165,7 @@ const STATUS_TONES: Record<string, BadgeTone> = {
   enrolled: 'info',
   invited: 'info',
 
-  recommended: 'gold',
+  recommended: 'purple',
 
   revision_required: 'warning',
   returned: 'warning',

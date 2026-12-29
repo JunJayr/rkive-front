@@ -12,7 +12,11 @@ export function mergedSchedules(personal: DefenseSchedule[], applications: Workf
     const s = app.schedule;
     if (s?.published) schedules.set(s.schedule_id, s);
   }
-  for (const s of personal) schedules.set(s.schedule_id, s);
+  for (const s of personal) {
+    if (s.published === false) continue;
+    // The assignment feed includes conflicts; the application can also include Dean authorization.
+    schedules.set(s.schedule_id, { ...schedules.get(s.schedule_id), ...s });
+  }
   return Array.from(schedules.values()).filter(s => s.status !== 'cancelled' && !s.superseded)
     .sort((a, b) => a.date.localeCompare(b.date) || a.start_time.localeCompare(b.start_time));
 }

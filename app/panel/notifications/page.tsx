@@ -7,8 +7,8 @@ export default function PanelNotificationsPage() {
   return (
     <NotificationsPage
       sidebar={<PanelSidebar />}
-      notificationsHref="/panel/notifications"
-      dashboardHref="/panel/dashboard"
+      notificationsHref="/faculty/notifications"
+      dashboardHref="/faculty/dashboard"
       maxWidth="max-w-4xl"
     />
   );

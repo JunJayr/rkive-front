@@ -7,7 +7,6 @@ import { Download, Search } from 'lucide-react';
 
 import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import { FacultyDefenseReview } from '@/components/common/workflow/ApprovalActions';
-import ScheduleCalendar from '@/components/common/workflow/ScheduleCalendar';
 import { ScheduleActions } from '@/components/common/workflow/DefenseScheduleFields';
 import { Documents } from '@/components/common/workflow/ReviewContent';
 import Panel from '@/components/common/workflow/Panel';
@@ -93,7 +92,7 @@ export function DeanDashboardContent({ page, initialId = null, readyOnly }: { pa
   const choices = page === 'awaiting-dean' ? awaitingDean : filtered;
   const active = choices.find(app => app.application_id === selectedId) ?? choices[0];
   const { currentData: detail } = useGetApplicationQuery(active?.application_id ?? 0, {
-    skip: !active || !page || page === 'dean-schedules', refetchOnMountOrArgChange: true, pollingInterval: 30000,
+    skip: !active || !page, refetchOnMountOrArgChange: true, pollingInterval: 30000,
   });
   const selected = detail ?? active;
 
@@ -250,15 +249,6 @@ export function DeanDashboardContent({ page, initialId = null, readyOnly }: { pa
         </div>
       )}
       </>}
-      {page === 'dean-schedules' &&
-      <section id="dean-schedules" className="mt-8">
-        <ScheduleCalendar
-          schedules={applications.flatMap((a) => (a.schedule?.published ? [a.schedule] : []))}
-          title="Defense schedules"
-          emptyText="No defense schedules are attached to applications in this list."
-        />
-      </section>}
-
       <p className="mt-6 max-w-3xl text-xs leading-5 text-mutedSlate">
         Only Dean accounts can record final approval. Administrator accounts are excluded by both this interface layout and the backend.
       </p>

@@ -6,7 +6,7 @@ import { Suspense, useState } from 'react';
 import { ArrowUpRight, CalendarDays, CheckCircle2, ChevronRight, Clock3, Files, GraduationCap, ListChecks, Users, type LucideIcon } from 'lucide-react';
 import { FACULTY_ROLES, ROLE_LABELS, type FacultyRole } from '@/constants/rbac';
 import { useAppSelector } from '@/redux/hooks';
-import { useGetFacultyWorkloadQuery, useGetPanelSchedulesQuery, useGetPanelStudentsQuery, useGetPublicDepartmentsQuery, type DefenseSchedule, type WorkflowApplication } from '@/redux/features/authApiSlice';
+import { useGetFacultyWorkloadQuery, useGetPanelSchedulesQuery, useGetPanelStudentsQuery, useGetPublicDepartmentsQuery, type WorkflowApplication } from '@/redux/features/authApiSlice';
 import { departmentsMatch } from '../workflow/facultyGroups';
 import DashboardShell from '../workflow/DashboardShell';
 import ScheduleCalendar from '../workflow/ScheduleCalendar';
@@ -17,7 +17,7 @@ import FacultySidebar from './FacultySidebar';
 import { groupApplications, mergedSchedules, orderedFaculty, workloadTotal } from './workspaceData';
 
 type Page = 'dashboard' | 'tasks' | 'calendar';
-const titles = { dashboard: 'Dashboard', tasks: 'My tasks', calendar: 'Defense calendar' };
+const titles = { dashboard: 'Dashboard', tasks: 'My tasks', calendar: 'Defense Calendar' };
 const refresh = { pollingInterval: 30000, refetchOnMountOrArgChange: true };
 
 export default function WorkspaceDashboard({ page = 'dashboard' }: { page?: Page }) {
@@ -26,15 +26,19 @@ export default function WorkspaceDashboard({ page = 'dashboard' }: { page?: Page
 
 function Workspace({ page }: { page: Page }) {
   const { roles, department } = useAppSelector(state => state.auth);
-  const requested = useSearchParams().get('view');
+  const params = useSearchParams();
+  const scopes = { panel: 'personal', department_head: 'department', dean: 'college' };
+  const calendar = page === 'calendar';
+  const requested = calendar && params.has('scope')
+    ? FACULTY_ROLES.find(role => scopes[role] === params.get('scope')) : params.get('view');
   const assigned = FACULTY_ROLES.filter(role => roles.includes(role));
   const view = assigned.find(role => role === requested) ?? 'all';
   const visible = (role: FacultyRole) => assigned.includes(role) && (view === 'all' || view === role);
   const panel = visible('panel'), head = visible('department_head'), dean = visible('dean');
-  const home = assigned.includes('panel') ? '/panel/dashboard' : '/faculty';
+  const home = '/faculty/dashboard';
   const query = view === 'all' ? '' : `?view=${view}`;
   const taskUrl = `/faculty/tasks${query}`;
-  const calendarUrl = `/faculty/calendar${query}`;
+  const calendarUrl = `/faculty/calendar${view === 'all' ? '' : `?scope=${scopes[view]}`}`;
   const dashboard = page === 'dashboard';
   const { counts, total, tasks, loading, failed } = useWorkspaceTasks(panel, head, dean);
   const students = useGetPanelStudentsQuery({ page_size: 1 }, { ...refresh, skip: !panel || !dashboard });
@@ -50,12 +54,12 @@ function Workspace({ page }: { page: Page }) {
   const cards: { label: string; value?: number; icon: LucideIcon; href: string }[] = [
     { label: 'My tasks', value: loading || failed ? undefined : total, icon: ListChecks, href: taskUrl },
   ];
-  if (panel) cards.push({ label: 'Active advisees', value: stats?.active_advisees, icon: GraduationCap, href: '/panel/students?role=adviser&status=active' });
+  if (panel) cards.push({ label: 'Active advisees', value: stats?.active_advisees, icon: GraduationCap, href: '/faculty/students?role=adviser&status=active' });
   if (head) cards.push({ label: 'Research groups', value: counts.department && groups.length, icon: Users, href: '/faculty/reports' });
   if (dean) cards.push({ label: 'College applications', value: counts.college?.length, icon: Files, href: '/faculty/all-applications' });
   if (cards.length === 2) {
-    if (panel) cards.push({ label: 'Panel assignments', value: stats?.panel_assignments, icon: Users, href: '/panel/students?role=panelist' });
-    if (head) cards.push({ label: 'Applications', value: counts.department?.length, icon: Files, href: '/faculty/applications' });
+    if (panel) cards.push({ label: 'Panel assignments', value: stats?.panel_assignments, icon: Users, href: '/faculty/students?role=panelist' });
+    if (head) cards.push({ label: 'Applications', value: counts.department?.length, icon: Files, href: '/faculty/approvals' });
     if (dean) cards.push({ label: 'Awaiting Dean', value: counts.college?.filter(a => a.status === 'recommended').length, icon: Clock3, href: '/faculty/awaiting-dean' });
   }
   const calendarPending = personal.isLoading || (head && !counts.department) || (dean && !counts.college);
@@ -63,8 +67,8 @@ function Workspace({ page }: { page: Page }) {
   const needsRetry = failed || students.isError || personal.isError || workload.isError;
   const base = dashboard ? home : `/faculty/${page}`;
   return (
-    <DashboardShell sidebar={<FacultySidebar view={view} />} dashboardHref={home} maxWidth="max-w-[1440px]"
-      notificationsHref={assigned.includes('panel') ? '/panel/notifications' : '/faculty/notifications'}>
+    <DashboardShell sidebar={<FacultySidebar />} dashboardHref={home} maxWidth="max-w-[1440px]"
+      notificationsHref={'/faculty/notifications'}>
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="rk-page-title">{titles[page]}</h1>
@@ -72,9 +76,9 @@ function Workspace({ page }: { page: Page }) {
         </div>
         {assigned.length > 1 && <nav className="flex max-w-full flex-wrap gap-1 rounded-xl border border-brandBorder bg-white p-1 shadow-sm" aria-label="Workspace view">
           {(['all', ...assigned] as const).map(role => <Link key={role} scroll={false}
-            href={role === 'all' ? base : `${base}?view=${role}`} aria-current={view === role ? 'page' : undefined}
+            href={role === 'all' ? base : calendar ? `${base}?scope=${scopes[role]}` : `${base}?view=${role}`} aria-current={view === role ? 'page' : undefined}
             className={`grow rounded-lg px-3 py-2.5 text-center text-xs font-semibold transition sm:px-4 sm:text-sm ${role === view ? 'bg-brandNavy text-white' : 'text-slate-600 hover:bg-brandSurface'}`}>
-            {role === 'all' ? 'Overview' : ROLE_LABELS[role]}
+            {calendar ? role === 'all' ? 'All' : ({ panel: 'My Defenses', department_head: 'Department', dean: 'College' })[role] : role === 'all' ? 'Overview' : ROLE_LABELS[role]}
           </Link>)}
         </nav>}
       </header>
@@ -95,7 +99,10 @@ function Workspace({ page }: { page: Page }) {
           </Link>
         ))}
       </div>}
-      {page === 'calendar' ? <Calendar key={view} schedules={schedules} panel={panel} head={head} dean={dean} pending={calendarPending && !needsRetry} /> :
+      {page === 'calendar' ? calendarPending && !needsRetry ? <p role="status">Loading calendar…</p> :
+        <ScheduleCalendar key={view} schedules={schedules} initialWeek={params.get('range') === 'week'} initialEvent={Number(params.get('event')) || undefined}
+          applicationHref={id => apps.some(a => a.application_id === id) ? `/faculty/approvals?id=${id}`
+            : college.some(a => a.application_id === id) ? `/faculty/all-applications?id=${id}` : `/faculty/students/${id}`} /> :
         <div className={dashboard ? 'grid gap-5 xl:grid-cols-[1.1fr_1fr]' : ''}>
           <Panel title="Requires attention" className="!rounded-2xl" padded={false}
             actions={dashboard && <Link href={taskUrl} className="rk-link !text-xs">All tasks →</Link>}>
@@ -113,10 +120,10 @@ function Workspace({ page }: { page: Page }) {
               </li>)}
             </ul>
           </Panel>
-          {dashboard && <Panel title="Upcoming defenses" description="Next 7 days" padded={false} className="!rounded-2xl"
-            actions={<Link href={calendarUrl} className="rk-link !text-xs">Calendar →</Link>}>
+          {dashboard && <Panel title="Upcoming Defenses" description="Next 7 days" padded={false} className="!rounded-2xl"
+            actions={<Link href={calendarUrl} className="rk-link !text-xs">Defense Calendar →</Link>}>
             {!upcoming.length && <p className="p-6 text-sm text-mutedSlate">{calendarPending || personal.isError ? needsRetry ? 'Schedule unavailable.' : 'Loading schedule…' : 'No defenses scheduled in the next 7 days.'}</p>}
-            {upcoming.slice(0, 4).map(s => <Link key={s.schedule_id} href={calendarUrl}
+            {upcoming.slice(0, 4).map(s => <Link key={s.schedule_id} href={`${calendarUrl}${query ? '&' : '?'}event=${s.schedule_id}`}
               className="flex items-center gap-4 border-b border-brandBorder px-5 py-4 last:border-0 hover:bg-brandSurface sm:px-6">
               <time dateTime={s.date} className="w-12 shrink-0 rounded-xl bg-brandNavy-50 py-1.5 text-center text-brandNavy">
                 <span className="block text-[10px] font-bold uppercase tracking-widest">{new Date(`${s.date}T12:00`).toLocaleString('en', { month: 'short' })}</span>
@@ -177,32 +184,4 @@ function CollegeSummary({ applications }: { applications: WorkflowApplication[] 
       </div>)}
     </div>
   </Panel>;
-}
-
-function Calendar({ schedules, panel, head, dean, pending }: {
-  schedules: DefenseSchedule[]; panel: boolean; head: boolean; dean: boolean; pending: boolean;
-}) {
-  const [search, setSearch] = useState('');
-  const [stage, setStage] = useState('');
-  const range = useSearchParams().get('range');
-  const [week, setWeek] = useState(range === 'week');
-  const rows = (week ? upcomingDefenses(schedules) : schedules).filter(s => (!stage || s.stage === stage)
-    && [s.department, s.research_title, s.venue_or_link, s.adviser, s.panel_chair, ...s.panel_members ?? []]
-      .join(' ').toLowerCase().includes(search.trim().toLowerCase()));
-  return <>
-    <div className="mb-5 flex flex-wrap items-center gap-3 print:hidden">
-      <input className="rk-input min-w-0 sm:!w-80" type="search" placeholder="Search project, venue, faculty or department" aria-label="Search calendar" value={search} onChange={e => setSearch(e.target.value)} />
-      <select className="rk-input !w-auto" aria-label="Defense type" value={stage} onChange={e => setStage(e.target.value)}>
-        <option value="">All stages</option><option value="concept">Concept</option><option value="proposal">Proposal</option><option value="final">Final</option>
-      </select>
-      <button type="button" aria-pressed={week} className={week ? 'rk-btn-primary' : 'rk-btn-secondary'} onClick={() => setWeek(!week)}>Next 7 days</button>
-      {panel && <Link href="/panel/schedules" className="rk-link">My schedule</Link>}
-      {head && <Link href="/faculty/schedules" className="rk-link">Department schedules</Link>}
-      {dean && <Link href="/faculty/dean-schedules" className="rk-link">College schedules</Link>}
-      <button type="button" className="rk-btn-secondary print:hidden" onClick={() => window.print()}>Print agenda</button>
-    </div>
-    <div className="rk-print-agenda">
-      {pending ? <p role="status">Loading calendar…</p> : <ScheduleCalendar key={`${week}-${stage}-${search}`} schedules={rows} groupLinks={panel && !head && !dean} title="Defense schedule" emptyText="No defenses match this view." />}
-    </div>
-  </>;
 }

@@ -145,7 +145,7 @@ function Schedule({ detail, adviser }: { detail?: PanelStudentDetail; adviser: b
         : 'The adviser sets the date, time and venue during endorsement.'}</p>
     </div>}
     {adviser && app?.action === 'adviser_endorse' && !schedule?.can_reschedule &&
-      <Link className="rk-btn-primary rk-btn-sm mt-3" href={`/panel/reviews?queue=${app.stage}&request=adviser-${app.application_id}-${app.attempt}`}>
+      <Link className="rk-btn-primary rk-btn-sm mt-3" href={`/faculty/academic-requests?queue=${app.stage}&request=adviser-${app.application_id}-${app.attempt}`}>
         Schedule &amp; Endorse
       </Link>}
   </Panel>;
@@ -159,7 +159,7 @@ function Members({ group, detail }: { group?: RosterGroup; detail?: PanelStudent
       key={`${group.attempt}:${group.faculty_roster.map(m => m.faculty_id).join()}`}>
       {close => <RosterEditor group={group} cancel={close} saved={saved => {
         close();
-        if (!group.nomination_id && saved.nomination_id) router.replace(`/panel/students/group-${group.student_id}-${saved.nomination_id}`);
+        if (!group.nomination_id && saved.nomination_id) router.replace(`/faculty/students/group-${group.student_id}-${saved.nomination_id}`);
       }} />}
     </Editor>}>
     <ul className="-my-2 divide-y divide-brandBorder/70">
@@ -259,8 +259,8 @@ export default function PanelStudentDetailPage() {
   const research = detail?.research;
   const status = research?.status ?? group?.status ?? '';
   const loading = initial ? groups.isFetching && !group : isFetching && !detail;
-  return <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel/notifications" dashboardHref="/panel/dashboard" maxWidth="max-w-6xl">
-    <Link href="/panel/students" className="rk-btn-secondary rk-btn-sm mb-4">
+  return <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/faculty/notifications" dashboardHref="/faculty/dashboard" maxWidth="max-w-6xl">
+    <Link href="/faculty/students" className="rk-btn-secondary rk-btn-sm mb-4">
       <ArrowLeft size={14} aria-hidden /> Back to Assigned Students
     </Link>
     {loading ? <ActionSpinner label="Loading student details" /> : isError || (!detail && !group) ?

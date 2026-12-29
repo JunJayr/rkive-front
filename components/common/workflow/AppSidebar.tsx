@@ -2,14 +2,9 @@
 
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, Lock, LogOut, Menu, X } from 'lucide-react';
-import { toast } from 'react-toastify';
+import { usePathname } from 'next/navigation';
+import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, Lock, Menu, X } from 'lucide-react';
 
-import { useAppDispatch } from '@/redux/hooks';
-import { useLogoutMutation } from '@/redux/features/authApiSlice';
-import { logout as setLogout } from '@/redux/features/authSlice';
-import Spinner from '@/components/common/Spinner';
 
 export interface SidebarItem {
   name: string;
@@ -37,7 +32,6 @@ export interface SidebarSection {
  * - Mobile: fixed brand bar + slide-in drawer with overlay.
  * - Active item: white/10 surface, gold left indicator bar, gold icon —
  *   gold stays an accent, never a full background.
- * - Sign-out uses the existing logout endpoint + Redux action.
  */
 export default function AppSidebar({
   workspaceLabel,
@@ -55,14 +49,25 @@ export default function AppSidebar({
   navLabel?: string;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const dispatch = useAppDispatch();
-  const [logoutMutation] = useLogoutMutation();
-
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [folded, setFolded] = useState<string[]>([]);
-  const [loggingOut, setLoggingOut] = useState(false);
+  const storageKey = `rkive-nav:${workspaceLabel}`;
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? '{}');
+      setCollapsed(saved.collapsed === true);
+      if (Array.isArray(saved.folded)) setFolded(saved.folded);
+    } catch { /* Storage may be disabled. */ }
+  }, [storageKey]);
+
+  function saveNavigation(compact: boolean, closed: string[]) {
+    setCollapsed(compact);
+    setFolded(closed);
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify({ collapsed: compact, folded: closed }));
+    } catch { /* Keep the current in-memory preference. */ }
+  }
 
   useEffect(() => {
     setMobileOpen(false);
@@ -80,21 +85,6 @@ export default function AppSidebar({
       document.body.style.overflow = '';
     };
   }, [mobileOpen]);
-
-  const handleLogout = async () => {
-    if (loggingOut) return;
-    setLoggingOut(true);
-    try {
-      await logoutMutation(undefined).unwrap();
-      dispatch(setLogout());
-      toast.success('Signed out');
-      router.replace('/auth/login');
-    } catch {
-      toast.error('Failed to sign out.');
-    } finally {
-      setLoggingOut(false);
-    }
-  };
 
   const isActive = (item: SidebarItem) => {
     // In-page anchors (e.g. /panel#reviews) never claim the active state;
@@ -164,7 +154,7 @@ export default function AppSidebar({
               aria-expanded={!folded.includes(section.label)}
               onClick={() => {
                 const name = section.label!;
-                setFolded(prev => prev.includes(name) ? prev.filter(label => label !== name) : [...prev, name]);
+                saveNavigation(collapsed, folded.includes(name) ? folded.filter(label => label !== name) : [...folded, name]);
               }}>
               {section.label}<ChevronDown aria-hidden size={14} className={folded.includes(section.label) ? '-rotate-90' : ''} />
             </button>
@@ -205,22 +195,6 @@ export default function AppSidebar({
         </span>
       ) : null}
     </Link>
-  );
-
-  const signOutButton = (showLabels: boolean) => (
-    <button
-      type="button"
-      onClick={() => void handleLogout()}
-      disabled={loggingOut}
-      title={!showLabels ? 'Sign out' : undefined}
-      aria-label={!showLabels ? 'Sign out' : undefined}
-      className={`flex h-10 w-full items-center rounded-lg text-[13px] font-semibold text-blue-100/85 transition-colors hover:bg-red-500/15 hover:text-red-100 disabled:opacity-50 ${
-        showLabels ? 'gap-3 px-3' : 'justify-center px-0'
-      }`}
-    >
-      {loggingOut ? <Spinner sm /> : <LogOut size={18} className="shrink-0" aria-hidden />}
-      {showLabels ? <span>{loggingOut ? 'Signing out…' : 'Sign out'}</span> : null}
-    </button>
   );
 
   return (
@@ -273,7 +247,6 @@ export default function AppSidebar({
           </button>
         </div>
         {renderNav(true)}
-        <div className="shrink-0 border-t border-white/10 p-3">{signOutButton(true)}</div>
       </aside>
 
       {/* Desktop sidebar */}
@@ -287,10 +260,9 @@ export default function AppSidebar({
         </div>
         {renderNav(!collapsed)}
         <div className="relative shrink-0 border-t border-white/10 p-3">
-          {signOutButton(!collapsed)}
           <button
             type="button"
-            onClick={() => setCollapsed((value) => !value)}
+            onClick={() => saveNavigation(!collapsed, folded)}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-expanded={!collapsed}
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}

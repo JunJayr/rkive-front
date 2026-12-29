@@ -80,7 +80,7 @@ function AssignedStudentsInner() {
       else next.set(key, String(value));
     });
     const qs = next.toString();
-    router.replace(qs ? `/panel/students?${qs}` : '/panel/students', { scroll: false });
+    router.replace(qs ? `/faculty/students?${qs}` : '/faculty/students', { scroll: false });
   };
 
   // Debounced search writes back to the URL so filters persist across pages.
@@ -110,14 +110,14 @@ function AssignedStudentsInner() {
 
   const resetFilters = () => {
     setSearchInput('');
-    router.replace('/panel/students', { scroll: false });
+    router.replace('/faculty/students', { scroll: false });
   };
 
   const selectClass = 'rk-input';
   const labelClass = 'block text-xs font-bold text-mutedSlate mb-1';
 
   return (
-    <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel/notifications" dashboardHref="/panel/dashboard" maxWidth="max-w-6xl">
+    <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/faculty/notifications" dashboardHref="/faculty/dashboard" maxWidth="max-w-6xl">
       <DashboardHeader title="Assigned Students" />
       <Panel padded={false} className="mb-6">
         <div className="border-b border-brandBorder p-4 sm:p-5">
@@ -224,7 +224,7 @@ function AssignedStudentsInner() {
                           {row.student.email ? <span className="block text-xs text-mutedSlate">{row.student.email}</span> : null}
                         </td>
                         <td>
-                          <Link href={`/panel/students/${row.id}`} className="text-sm font-semibold text-brandNavy hover:underline">
+                          <Link href={`/faculty/students/${row.id}`} className="text-sm font-semibold text-brandNavy hover:underline">
                             {row.research_title || 'Untitled research'}
                           </Link>
                           <span className="block text-xs text-mutedSlate">{row.stage_label} · {row.department || '—'}</span>
@@ -232,7 +232,7 @@ function AssignedStudentsInner() {
                         <td><StatusBadge status={row.status} label={row.status === 'awaiting_submission' ? 'Awaiting Nomination' : undefined} /></td>
                         <td className="text-xs font-semibold text-ink">{row.my_role.startsWith('adviser') ? 'Adviser' : 'Panel'}</td>
                         <td>
-                          <Link href={`/panel/students/${row.id}`} className="rk-btn-secondary rk-btn-sm inline-flex items-center gap-1.5 whitespace-nowrap">
+                          <Link href={`/faculty/students/${row.id}`} className="rk-btn-secondary rk-btn-sm inline-flex items-center gap-1.5 whitespace-nowrap">
                             <Eye size={13} aria-hidden /> View details
                           </Link>
                         </td>
@@ -259,7 +259,7 @@ function AssignedStudentsInner() {
                     <p className="mt-0.5 text-xs text-mutedSlate">
                       {row.stage_label} · {row.department || '—'}
                     </p>
-                    <Link href={`/panel/students/${row.id}`} className="rk-btn-secondary rk-btn-sm mt-3 inline-flex items-center gap-1.5">
+                    <Link href={`/faculty/students/${row.id}`} className="rk-btn-secondary rk-btn-sm mt-3 inline-flex items-center gap-1.5">
                       <Eye size={13} aria-hidden /> View details
                     </Link>
                   </li>
@@ -287,7 +287,7 @@ export default function AssignedStudentsPage() {
   return (
     <Suspense
       fallback={
-        <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel/notifications" dashboardHref="/panel/dashboard" maxWidth="max-w-6xl">
+        <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/faculty/notifications" dashboardHref="/faculty/dashboard" maxWidth="max-w-6xl">
           <DashboardHeader title="Assigned Students" />
           <div className="space-y-2" aria-label="Loading assigned students">
             {[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-lg bg-white" aria-hidden="true" />)}

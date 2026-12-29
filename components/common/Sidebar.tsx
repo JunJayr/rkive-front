@@ -60,7 +60,7 @@ export default function Sidebar() {
         { name: 'Browse Research', href: '/user/search', icon: Search },
         { name: 'My Collection', href: '/user/bookmarks', icon: Bookmark },
         { name: 'Submit Manuscript', href: '/user/submit-study', icon: Upload },
-        { name: 'Defense Schedule', href: '/user/schedule', icon: CalendarDays },
+        { name: 'Defense Calendar', href: '/user/schedule', icon: CalendarDays },
       ],
     },
     {
@@ -77,8 +77,7 @@ export default function Sidebar() {
   const portalItems: SidebarSection['items'] = [];
   const assignedRoles = auth.roles?.length ? auth.roles : [];
   if (assignedRoles.some((r) => r === 'panel' || r === 'department_head' || r === 'dean')) {
-    const panel = assignedRoles.includes('panel');
-    portalItems.push({ name: panel ? 'Panel Workspace' : 'Faculty Workspace', href: panel ? '/panel/dashboard' : '/faculty', icon: SquareCheckBig });
+    portalItems.push({ name: 'Faculty Workspace', href: '/faculty/dashboard', icon: SquareCheckBig });
   }
   if (portalItems.length) {
     sections.push({ label: 'Academic portals', items: portalItems });

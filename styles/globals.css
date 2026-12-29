@@ -7,10 +7,9 @@
     display: block;
     background: white;
   }
-  .rk-workspace-shell:has(.rk-print-report, .rk-print-agenda) :is(aside, nav, button, footer),
+  .rk-workspace-shell:has(.rk-print-report, .rk-print-agenda) :is(aside, nav, footer),
   .rk-workspace-shell:has(.rk-print-report, .rk-print-agenda) > .fixed,
-  .rk-workspace-shell:has(.rk-print-report, .rk-print-agenda) main > div > div:first-child,
-  .rk-print-agenda > section > div:first-child {
+  .rk-workspace-shell:has(.rk-print-report, .rk-print-agenda) main > div > div:first-child {
     display: none !important;
   }
   .rk-workspace-shell:has(.rk-print-report, .rk-print-agenda) main { padding: 0; }

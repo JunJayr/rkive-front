@@ -4,7 +4,7 @@ import { PanelRegistrationCard } from '@/components/common/workflow/Registration
 
 export default function PanelRegistrationPage() {
   return (
-    <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/panel/notifications" dashboardHref="/panel/dashboard">
+    <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/faculty/notifications" dashboardHref="/faculty/dashboard">
       <PanelRegistrationCard />
     </DashboardShell>
   );

@@ -31,13 +31,12 @@ export default function StudentSchedulePage() {
 
   return (
     <Layout>
-      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user/notifications" dashboardHref="/user" maxWidth="max-w-5xl">
+      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user/notifications" dashboardHref="/user" maxWidth="max-w-[1440px]">
         <Link href="/user/defense-application" className="rk-link mb-4 inline-flex items-center gap-1.5 !text-xs">
           <ArrowLeft size={13} aria-hidden /> Defense applications
         </Link>
         <DashboardHeader
-          eyebrow="Schedule"
-          title="Defense Schedule Calendar"
+          title="Defense Calendar"
           subtitle="Approved defense schedules for your research group."
         />
         {isLoading ? (
@@ -45,7 +44,7 @@ export default function StudentSchedulePage() {
         ) : isError ? (
           <Notice tone="error" title="Schedules could not be loaded." message={workflowErrorText(error)} onRetry={() => void refetch()} />
         ) : (
-          <ScheduleCalendar schedules={schedules} title="Your defense schedules" />
+          <ScheduleCalendar schedules={schedules} applicationHref={id => `/user/defense-application/${applications.find(a => a.application_id === id)?.stage ?? ''}`} />
         )}
       </DashboardShell>
     </Layout>

@@ -10,6 +10,13 @@ test('shared defense appears once and cancelled or unpublished records stay out'
   assert.deepEqual(rows, [common]);
 });
 
+test('calendar combines server-provided actions and conflicts without exposing unpublished assignments', () => {
+  const event = { schedule_id: 2, published: true, date: '2026-12-30', start_time: '10:00' };
+  const conflicts = [{ group: 'B' }];
+  assert.deepEqual(mergedSchedules([{ ...event, conflicts }, { ...event, schedule_id: 3, published: false }],
+    [{ schedule: { ...event, can_authorize: true } }]), [{ ...event, can_authorize: true, conflicts }]);
+});
+
 test('progress uses linked defense stages and keeps unlinked applications separate', () => {
   const groups = groupApplications([
     { nomination_id: 7, application_id: 6, stage: 'concept' },

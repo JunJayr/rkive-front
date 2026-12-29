@@ -16,43 +16,46 @@ const pages: Record<string, string> = {
   'student-registrations': 'Student Monitoring',
   'panel-registrations': 'Faculty registration',
   'pending-panel-registrations': 'Faculty registration',
-  nominations: 'Approval center',
-  applications: 'Approval center',
+  nominations: 'Approval Center',
+  applications: 'Approval Center',
   directory: 'Faculty directory',
-  reports: 'Research reports',
-  schedules: 'Defense Schedules',
+  reports: 'Research Reports',
   'awaiting-dean': 'Awaiting Dean',
   'all-applications': 'All Applications',
-  'dean-schedules': 'Defense Schedules',
+};
+
+const routes: Record<string, string> = {
+  applications: 'approvals', nominations: 'approvals/nominations', 'student-registrations': 'student-monitoring',
 };
 
 export default function FacultySection() {
-  const { section } = useParams<{ section: string }>();
+  const { section: slug } = useParams<{ section?: string }>();
+  const section = !slug ? 'nominations' : Object.keys(routes).find(key => routes[key] === slug) ?? slug;
   const params = useSearchParams();
   const initialId = Number(params.get('id')) || null;
   const ready = params.get('review') === 'ready';
-  const panel = useAppSelector(state => state.auth.roles.includes('panel'));
-  const home = panel ? '/panel/dashboard' : '/faculty';
+  const department = useAppSelector(state => state.auth.department);
+  if (section === 'dashboard') return <WorkspaceDashboard />;
   if (section === 'tasks' || section === 'calendar') return <WorkspaceDashboard page={section} />;
   if (!Object.hasOwn(pages, section)) notFound();
-  const dean = ['awaiting-dean', 'all-applications', 'dean-schedules'].includes(section);
+  const dean = ['awaiting-dean', 'all-applications'].includes(section);
   const tabs = [
     [['pending-panel-registrations', 'New applicants'], ['panel-registrations', 'Existing accounts']],
     [['applications', 'Defense applications'], ['nominations', 'Panel nominations']],
   ].find(group => group.some(([slug]) => slug === section));
   return (
     <RequireAuth allow={[dean ? 'dean' : 'department_head']}>
-      <DashboardShell sidebar={<FacultySidebar />} notificationsHref={panel ? '/panel/notifications' : '/faculty/notifications'} dashboardHref={home} maxWidth="max-w-7xl">
-        <DashboardHeader eyebrow={dean ? 'Dean' : 'Department Head'} title={pages[section]} />
+      <DashboardShell sidebar={<FacultySidebar />} notificationsHref="/faculty/notifications" dashboardHref="/faculty/dashboard" maxWidth="max-w-[1440px]">
+        <DashboardHeader subtitle={dean || section === 'directory' ? undefined : department || undefined} title={pages[section]} />
         {tabs && <nav aria-label={pages[section]} className="mb-5 flex w-fit flex-wrap gap-1 rounded-xl border border-brandBorder bg-white p-1">
-          {tabs.map(([slug, label]) => <Link key={slug} href={`/faculty/${slug}`} aria-current={slug === section ? 'page' : undefined}
+          {tabs.map(([slug, label]) => <Link key={slug} href={`/faculty/${routes[slug] ?? slug}`} aria-current={slug === section ? 'page' : undefined}
             className={`rounded-lg px-4 py-2.5 text-sm font-semibold ${slug === section ? 'bg-brandNavy text-white' : 'text-brandNavy hover:bg-brandSurface'}`}>{label}</Link>)}
         </nav>}
-        {ready && <p className="mb-4 text-sm text-mutedSlate">Showing decisions you can make now. <Link className="rk-link" href={`/faculty/${section}`}>Show all</Link></p>}
+        {ready && <p className="mb-4 text-sm text-mutedSlate">Showing decisions you can make now. <Link className="rk-link" href={`/faculty/${routes[section] ?? section}`}>Show all</Link></p>}
         {section === 'directory' || section === 'reports'
           ? <DepartmentReports key={`${section}-${params.get('stage')}`} directory={section === 'directory'} initialStage={params.get('stage')} />
           : dean ? <DeanDashboardContent key={initialId} page={section} initialId={initialId} readyOnly={ready} />
-          : <DepartmentHeadContent key={initialId} page={section} initialId={initialId} readyOnly={ready} />}
+          : <DepartmentHeadContent key={`${section}-${initialId}-${ready}`} page={section} initialId={initialId} readyOnly={ready} />}
       </DashboardShell>
     </RequireAuth>
   );

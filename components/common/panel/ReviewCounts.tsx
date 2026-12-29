@@ -43,13 +43,13 @@ export function useWorkspaceTasks(panel: boolean, head: boolean, dean: boolean) 
   const tasks = [
     ...(panel ? queues.map(([key, title]) => ({
       title, role: 'Panel / Adviser', count: personal?.[key] ?? 0,
-      href: key === 'registrations' ? '/panel/registrations' : `/panel/reviews?queue=${key}`,
+      href: key === 'registrations' ? '/faculty/registrations' : `/faculty/academic-requests?queue=${key}`,
     })) : []),
     ...(head ? [
       { title: 'New faculty applicants', count: counts.newPanels ?? 0, href: '/faculty/pending-panel-registrations' },
       { title: 'Faculty registrations', count: counts.panels ?? 0, href: '/faculty/panel-registrations' },
-      { title: 'Panel nominations', count: counts.nominations ?? 0, href: '/faculty/nominations' },
-      { title: 'Defense recommendations', count: counts.applications ?? 0, href: '/faculty/applications?review=ready' },
+      { title: 'Panel nominations', count: counts.nominations ?? 0, href: '/faculty/approvals/nominations' },
+      { title: 'Defense recommendations', count: counts.applications ?? 0, href: '/faculty/approvals?review=ready' },
     ].map(task => ({ ...task, role: 'Department Head' })) : []),
     ...(dean ? [{ title: 'Final approvals', role: 'Dean', count: counts.dean ?? 0, href: '/faculty/awaiting-dean?review=ready' }] : []),
   ].filter(task => task.count > 0);

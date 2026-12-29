@@ -6,7 +6,23 @@ const nextConfig: NextConfig = {
   distDir: process.env.NODE_ENV === "development" ? ".next-dev" : ".next",
   reactStrictMode: false,
   async redirects() {
-    return [{ source: '/auth/register/continue', destination: '/auth/login', permanent: false }];
+    return [
+      ['/auth/register/continue', '/auth/login'],
+      ['/faculty', '/faculty/dashboard'],
+      ['/panel/dashboard', '/faculty/dashboard'],
+      ['/panel/schedule', '/faculty/calendar?scope=personal'],
+      ['/panel/notifications', '/faculty/notifications'],
+      ['/panel/settings', '/faculty/settings'],
+      ['/panel/students/:path*', '/faculty/students/:path*'],
+      ['/panel/registrations', '/faculty/registrations'],
+      ['/panel/reviews', '/faculty/academic-requests'],
+      ['/panel/schedules', '/faculty/calendar?scope=personal'],
+      ['/faculty/schedules', '/faculty/calendar?scope=department'],
+      ['/faculty/dean-schedules', '/faculty/calendar?scope=college'],
+      ['/faculty/student-registrations', '/faculty/student-monitoring'],
+      ['/faculty/applications', '/faculty/approvals'],
+      ['/faculty/nominations', '/faculty/approvals/nominations'],
+    ].map(([source, destination]) => ({ source, destination, permanent: false }));
   },
 };
 
