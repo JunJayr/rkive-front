@@ -219,6 +219,7 @@ export interface PanelNomination {
   department_head_approved_at?: string | null;
   department_head_approved_by?: string | null;
   permissions?: {
+    can_review_as_head?: boolean;
     can_view: boolean;
     can_edit: boolean;
     can_submit: boolean;
@@ -1776,6 +1777,9 @@ const authApiSlice = apiSlice.injectEndpoints({
 		}),
 		keepUnusedDataFor: 0,
 	  }),
+	  remindAdviser: builder.mutation<{ message: string }, { id: number; attempt: number }>({
+		query: ({ id, attempt }) => ({ url: `/applications/${id}/remind-adviser/`, method: 'POST', body: { attempt } }),
+	  }),
 	  getFacultyWorkload: builder.query<FacultyWorkload[], void>({
 		query: () => '/faculty/workload/',
 		providesTags: ['Workflow', 'Accounts'],
@@ -2043,6 +2047,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useGetPanelInvitationsQuery,
 	useGetReviewQueueCountsQuery,
 	useGetFacultyWorkloadQuery,
+	useRemindAdviserMutation,
 	useGetReviewVisibilityQuery,
 	useSetReviewVisibilityMutation,
 	useLazyGetReviewDocumentQuery,

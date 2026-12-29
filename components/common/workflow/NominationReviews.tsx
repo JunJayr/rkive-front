@@ -40,6 +40,8 @@ export function NominationReviewQueue({ head = false }: { head?: boolean }) {
         decide={(decision, comments, signature_consent) => (head ? reviewHead : reviewAdviser)({
           nomination_id: row.nomination_id, decision, comments, attempt: row.attempt, signature_consent,
         }).unwrap()}>
+        {head && row.ready_for_department_head && row.permissions?.can_review_as_head === false &&
+          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">An independent Department Head must review this nomination. You submitted or endorsed it.</p>}
         <Submission title={item.title} department={item.department} adviser={row.adviser_name} date={item.date}>
           <Documents inline file={row.pdf_file || row.docx_file} path={`nomination/${row.nomination_id}/${row.attempt}`} />
         </Submission>

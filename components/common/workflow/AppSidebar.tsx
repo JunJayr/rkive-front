@@ -101,7 +101,7 @@ export default function AppSidebar({
     // the exact dashboard item owns it on that path.
     if (item.href.includes('#')) return false;
     if (item.related?.includes(pathname)) return true;
-    const path = item.href;
+    const path = item.href.split('?')[0];
     if (item.exact) return pathname === path;
     return pathname === path || pathname.startsWith(`${path}/`);
   };

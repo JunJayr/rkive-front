@@ -3,15 +3,13 @@
 import { useMemo, useState } from 'react';
 import { scheduleSummary } from '@/components/common/workflow/schedule';
 import { toast } from 'react-toastify';
-import { Download, FileCheck2, Inbox, Layers, RotateCcw, Search } from 'lucide-react';
+import { Download, Search } from 'lucide-react';
 
 import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import { FacultyDefenseReview } from '@/components/common/workflow/ApprovalActions';
 import ScheduleCalendar from '@/components/common/workflow/ScheduleCalendar';
 import { ScheduleActions } from '@/components/common/workflow/DefenseScheduleFields';
 import { Documents } from '@/components/common/workflow/ReviewContent';
-import StatCard from '@/components/common/workflow/StatCard';
-import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import Panel from '@/components/common/workflow/Panel';
 import { workflowErrorText } from '@/components/common/workflow/errors';
 import { departmentsMatch } from '@/components/common/workflow/facultyGroups';
@@ -57,7 +55,7 @@ function ApplicationRow({
   );
 }
 
-export function DeanDashboardContent({ page = '', initialId = null }: { page?: string; initialId?: number | null }) {
+export function DeanDashboardContent({ page, initialId = null, readyOnly }: { page: string; initialId?: number | null; readyOnly: boolean }) {
   const {
     data: allApplications = [],
     isLoading,
@@ -76,8 +74,8 @@ export function DeanDashboardContent({ page = '', initialId = null }: { page?: s
     : allApplications, [allApplications, department, departments]);
 
   const awaitingDean = useMemo(
-    () => applications.filter((app) => app.status === 'recommended'),
-    [applications],
+    () => applications.filter((app) => app.status === 'recommended' && (!readyOnly || app.permissions?.can_final_approve)),
+    [applications, readyOnly],
   );
 
   const filtered = useMemo(() => {
@@ -121,13 +119,6 @@ export function DeanDashboardContent({ page = '', initialId = null }: { page?: s
 
   return (
     <>
-      {!page && <>
-      <DashboardHeader
-        eyebrow="RKIVE / Dean"
-        title="Dean Final Approval"
-        subtitle="Review recommendations across departments and record your final decision."
-      />
-      </>}
       <label className="mb-5 block max-w-md">
         <span className="rk-label">Department</span>
         <select className="rk-input" value={department} onChange={event => setDepartment(event.target.value)}>
@@ -135,14 +126,6 @@ export function DeanDashboardContent({ page = '', initialId = null }: { page?: s
           {departments.map(d => <option key={d.name} value={d.name}>{d.name}</option>)}
         </select>
       </label>
-      {!page && <>
-      <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Dean queue at a glance">
-        <StatCard label="Awaiting Dean final approval" value={awaitingDean.length} icon={Inbox} tone="gold" detail="Recommended by Department Heads" href="/faculty/awaiting-dean" />
-        <StatCard label="Total applications" value={applications.length} icon={Layers} tone="navy" detail="Visible to your Dean account" href="/faculty/all-applications" />
-        <StatCard label="Finally approved" value={applications.filter((a) => a.status === 'approved' && a.dean_approved_at).length} icon={FileCheck2} tone="success" detail="Dean approval recorded" href="/faculty/all-applications" />
-        <StatCard label="Returned / revision" value={applications.filter((a) => ['revision_required', 'rejected'].includes(a.status)).length} icon={RotateCcw} tone="warning" detail="Needs group revision" href="/faculty/all-applications" />
-      </section>
-      </>}
       {(page === 'awaiting-dean' || page === 'all-applications') && <>
       {isLoading ? (
         <ActionSpinner label="Loading applications for Dean review" />

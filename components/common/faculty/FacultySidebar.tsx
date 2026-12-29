@@ -16,13 +16,14 @@ export default function FacultySidebar({ view = 'all' }: { view?: FacultyRole | 
   const head = visible('department_head');
   const dean = visible('dean');
   const home = roles.includes('panel') ? '/panel/dashboard' : '/faculty';
+  const query = view === 'all' ? '' : `?view=${view}`;
   const { personal, counts, total } = useWorkspaceTasks(panel, head, dean);
   const sections: SidebarSection[] = [{
     label: 'Workspace',
     items: [
-      { name: 'Dashboard', href: home, icon: LayoutDashboard, exact: true },
-      { name: 'My tasks', href: '/faculty/tasks', icon: ListChecks, badge: <OutstandingBadge count={total} /> },
-      { name: 'Calendar', href: '/faculty/calendar', icon: CalendarDays },
+      { name: 'Dashboard', href: `${home}${query}`, icon: LayoutDashboard, exact: true },
+      { name: 'My tasks', href: `/faculty/tasks${query}`, icon: ListChecks, badge: <OutstandingBadge count={total} /> },
+      { name: 'Calendar', href: `/faculty/calendar${query}`, icon: CalendarDays },
       { name: 'Notifications', href: roles.includes('panel') ? '/panel/notifications' : '/faculty/notifications', icon: Bell },
     ],
   }];

@@ -33,6 +33,8 @@ export function FacultyDefenseReview({ application: app, role }: {
       decide={ready ? (decision, comments, signature_consent) => (dean ? approve : recommend)({
         applicationID: app.application_id, attempt: app.attempt, approved: decision === 'approved', comments, signature_consent,
       }).unwrap() : undefined}>
+      {!ready && (dean ? app.status === 'recommended' && app.dh_recommended_at : app.status === 'panel_review' && app.panel_review_completed_at) &&
+        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">This decision requires another authorized reviewer. Your account cannot approve this application at this stage.</p>}
       <Submission title={fields.title} department={app.department} adviser={app.adviser_name} date={app.submitted_at}>
         {app.signed_form_ready && <Documents inline file={app.pdf_file} signed={app.application_id}
           path={`application/${app.application_id}/${app.attempt}`} />}

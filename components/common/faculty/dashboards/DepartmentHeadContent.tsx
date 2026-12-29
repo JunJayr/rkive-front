@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { scheduleSummary } from '@/components/common/workflow/schedule';
-import { CalendarDays, ClipboardList, Layers, Search, ShieldCheck } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { toast } from 'react-toastify';
 import StudentMonitor from '../StudentMonitor';
 
@@ -24,16 +24,14 @@ import { FacultySelector } from '@/components/common/workflow/FacultySelector';
 import ManagePanelRoster from '@/components/common/workflow/ManagePanelRoster';
 import AssignmentManager from '@/components/common/workflow/AssignmentManager';
 import ScheduleCalendar from '@/components/common/workflow/ScheduleCalendar';
-import StatCard from '@/components/common/workflow/StatCard';
-import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import Panel from '@/components/common/workflow/Panel';
 import { workflowErrorText } from '@/components/common/workflow/errors';
 
-export function DepartmentHeadContent({ page = '', initialId = null }: { page?: string; initialId?: number | null }) {
+export function DepartmentHeadContent({ page, initialId = null, readyOnly }: { page: string; initialId?: number | null; readyOnly: boolean }) {
   const { data: profile } = useGetUserProfileQuery();
   const { data: faculty } = useGetFacultyQuery(undefined, { skip: page !== 'applications' });
   const { data: applications, refetch: refetchApps, isLoading, isError } = useGetApplicationsQuery(
-    { scope: 'department' }, { skip: page === 'student-registrations', pollingInterval: 30000, refetchOnMountOrArgChange: true },
+    { scope: 'department' }, { skip: !['applications', 'schedules'].includes(page), pollingInterval: 30000, refetchOnMountOrArgChange: true },
   );
 
   const [assignPanelist] = useAssignPanelistMutation();
@@ -48,7 +46,7 @@ export function DepartmentHeadContent({ page = '', initialId = null }: { page?: 
 
   const filteredApplications = useMemo(() => {
     const q = appQuery.trim().toLowerCase();
-    const list = applications ?? [];
+    const list = (applications ?? []).filter(a => !readyOnly || a.permissions?.can_recommend);
     if (!q) return list;
     return list.filter((a) =>
       [a.research_title, a.lead_researcher, a.department, a.status, a.stage_label]
@@ -57,7 +55,7 @@ export function DepartmentHeadContent({ page = '', initialId = null }: { page?: 
         .toLowerCase()
         .includes(q),
     );
-  }, [applications, appQuery]);
+  }, [applications, appQuery, readyOnly]);
 
   const active = filteredApplications.find(a => a.application_id === selectedId) ?? filteredApplications[0];
   const { currentData: detail } = useGetApplicationQuery(active?.application_id ?? 0, {
@@ -117,20 +115,6 @@ export function DepartmentHeadContent({ page = '', initialId = null }: { page?: 
 
   return (
     <>
-      {!page && <>
-      <DashboardHeader
-        eyebrow="Department administration"
-        title="Department Head Portal"
-        subtitle={`Monitor students, review faculty registrations and coordinate defenses for ${profile?.department || 'your department'}. Assigned advisers review student registrations.`}
-      />
-
-      <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Department statistics">
-        <StatCard label="Total applications" value={(applications ?? []).length} icon={Layers} tone="navy" detail={profile?.department || 'Your department'} href="/faculty/applications" />
-        <StatCard label="In panel review" value={(applications ?? []).filter((a) => a.status === 'panel_review').length} icon={ClipboardList} tone="gold" detail="Awaiting panel / your recommendation" href="/faculty/applications" />
-        <StatCard label="Awaiting Dean" value={(applications ?? []).filter((a) => a.status === 'recommended').length} icon={ShieldCheck} tone="navy" detail="Recommended for final approval" href="/faculty/applications" />
-        <StatCard label="Schedules on record" value={(applications ?? []).filter((a) => a.schedule?.published).length} icon={CalendarDays} tone="navy" detail="Fully approved" href="/faculty/schedules" />
-      </section>
-      </>}
       {page === 'student-registrations' && <StudentMonitor department={profile?.department} />}
       {(page === 'applications' || page === 'schedules') && isLoading && <p role="status">Loading applications…</p>}
       {isError && <button className="rk-link mb-4" onClick={() => refetchApps()}>Could not load applications. Retry</button>}

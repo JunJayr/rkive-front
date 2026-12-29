@@ -22,7 +22,7 @@ export function useFacultyCounts(head: boolean, dean: boolean) {
     college: dean ? all.currentData : undefined,
     panels: panels.currentData?.filter(submitted).length,
     newPanels: newPanels.currentData?.filter(submitted).length,
-    nominations: nominations.currentData?.filter(n => n.ready_for_department_head || n.status === 'replacement_required').length,
+    nominations: nominations.currentData?.filter(n => n.permissions?.can_review_as_head || n.status === 'replacement_required').length,
     applications: applications.currentData?.filter(a => a.permissions?.can_recommend).length,
     dean: all.currentData?.filter(a => a.permissions?.can_final_approve).length,
   };

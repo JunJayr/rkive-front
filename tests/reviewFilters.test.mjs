@@ -40,6 +40,8 @@ test('adviser and department head retain separate decisions until resubmission',
   assert.equal(nominationOutcome({ ...row, status: 'replacement_required' }, true), 'Waiting');
   assert.equal(nominationOutcome({ ...row, status: 'panel_invited', ready_for_department_head: false }, true), 'Waiting');
   assert.equal(nominationOutcome({ ...row, status: 'panel_invited', ready_for_department_head: true }, true), 'Needs Review');
+  assert.equal(nominationOutcome({ ...row, status: 'panel_invited', ready_for_department_head: true,
+    permissions: { can_review_as_head: false } }, true), 'Waiting');
 });
 
 test('panel responses and endorsements use the personal decision and attempt', () => {
