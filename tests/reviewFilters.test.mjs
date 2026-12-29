@@ -1,8 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  endorsementOutcome, filterReviews, invitationItem, nominationOutcome, researchFields,
+  defenseOutcome, endorsementOutcome, filterReviews, invitationItem, nominationOutcome, researchFields,
 } from '../components/common/workflow/reviewFilters.ts';
+
+test('defense queues separate department recommendations from Dean decisions', () => {
+  const app = { status: 'panel_review', permissions: { can_recommend: true } };
+  assert.equal(defenseOutcome(app, false), 'Needs Review');
+  assert.equal(defenseOutcome(app, true), 'Waiting');
+  const recommended = { status: 'recommended', permissions: { can_final_approve: true } };
+  assert.equal(defenseOutcome(recommended, false), 'Approved');
+  assert.equal(defenseOutcome(recommended, true), 'Needs Review');
+  assert.equal(defenseOutcome({status:'recommended'}, true), 'Waiting');
+  assert.equal(defenseOutcome({status:'revision_required'}, true), 'Declined');
+});
 
 test('search and department scope counts before sorting and pagination', () => {
   const items = Array.from({ length: 52 }, (_, i) => ({

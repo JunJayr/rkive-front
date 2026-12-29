@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { FiChevronDown, FiPlus, FiTrash2 } from 'react-icons/fi';
+import { FiPlus, FiTrash2 } from 'react-icons/fi';
+import Drawer from './Drawer';
 import { toast } from 'react-toastify';
 import { useGetRosterGroupsQuery, useUpdateRosterMutation, type RosterGroup } from '@/redux/features/authApiSlice';
 import { FacultySelector } from './FacultySelector';
@@ -77,35 +78,23 @@ export function RosterEditor({ group, saved, cancel }: {
   </form>;
 }
 
-export default function ManagePanelRoster({ groupKey, onCreated }: { groupKey?: string; onCreated?: (id: number) => void }) {
-  const [open, setOpen] = useState(Boolean(groupKey));
-  const [selected, setSelected] = useState('');
-  const { currentData: groups = [], isFetching, isError, refetch } = useGetRosterGroupsQuery(groupKey ? Number(groupKey.split(':')[0]) : undefined, {
-    skip: !open && !groupKey, refetchOnMountOrArgChange: !onCreated,
-  });
-  const group = groups.find(g => keyOf(g) === (selected || groupKey));
-  if (groupKey && !group && !isFetching && !isError) return null;
-  return <details open={open} id="manage-roster" className="group rk-card mb-6 p-5" onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary className="flex cursor-pointer items-center justify-between font-bold text-brandNavy">
-      Manage Panel Roster <FiChevronDown className="group-open:rotate-180" />
-    </summary>
-    {open && <div className="mt-4">
-      {isError ? <button className="rk-link" onClick={() => refetch()}>Unable to load groups. Retry</button> :
-        !groups.length ? <p className="text-sm text-mutedSlate">{isFetching ? 'Loading groups…' : 'No eligible research groups assigned.'}</p> :
-        groupKey ? <p className="text-sm text-mutedSlate">{group?.student} · {group?.research_title || group?.department}</p> :
-        <label className="rk-label">Research group
-          <select className="rk-input mt-1" value={selected} onChange={e => setSelected(e.target.value)}>
-            <option value="">Select a student or research group</option>
-            {groups.map(g => <option key={keyOf(g)} value={keyOf(g)}>
-              {g.student} · {g.research_title || g.department} {g.declined.length ? '· Replacement needed' : ''}
-            </option>)}
-          </select>
-        </label>}
-      {group && <RosterEditor key={`${keyOf(group)}:${group.attempt}:${group.faculty_roster.map(m => m.faculty_id).join()}`}
-        group={group} saved={g => {
-          setSelected(keyOf(g));
-          if (!group.nomination_id && g.nomination_id) onCreated?.(g.nomination_id);
-        }} />}
-    </div>}
-  </details>;
+export function GroupRoster({ studentKey, nominationId, onSaved }: {
+  studentKey?: string; nominationId?: number; onSaved?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const { currentData = [], isError, refetch } = useGetRosterGroupsQuery(undefined);
+  const groups = currentData.filter(g => g.can_transfer && (studentKey
+    ? `student-${g.student_id}` === studentKey : g.nomination_id === nominationId));
+  if (isError) return <button className="rk-link" onClick={refetch}>Retry loading panel information</button>;
+  if (!groups.length) return null;
+  const close = () => setOpen(false);
+  return <>
+    <button type="button" className="rk-link text-xs" onClick={() => setOpen(true)}>Edit panel</button>
+    {open && <Drawer title="Edit panel" close={close}>
+      {groups.map(group => <section key={keyOf(group)} className="rk-card p-4">
+        <h3 className="text-base font-bold text-brandNavy">{group.research_title || group.student}</h3>
+        <RosterEditor group={group} saved={() => { close(); onSaved?.(); }} cancel={close} />
+      </section>)}
+    </Drawer>}
+  </>;
 }

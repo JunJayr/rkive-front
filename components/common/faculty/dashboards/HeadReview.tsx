@@ -72,7 +72,7 @@ export function HeadReview({ selected, close, refetchApps, detailError }: {
   return (
     <FacultyDefenseReview application={selected} role="department_head" close={close} detailError={detailError}
           panel={<>
-            {awaitingNomination && <p>Manage this roster under Panel nominations.</p>}
+            {awaitingNomination && <p>Edit this roster from Panel nominations or Student monitoring.</p>}
             {!!selected.panel_confirmations?.declined?.length && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
               Replace declined invitations before approval. Panel changes may require renewed endorsement and reviews.
             </p>}

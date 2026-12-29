@@ -2,26 +2,15 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Download, Printer } from 'lucide-react';
 import { useGetApplicationsQuery, useGetFacultyWorkloadQuery, useRemindAdviserMutation, type WorkflowApplication } from '@/redux/features/authApiSlice';
 import { workflowErrorText } from '../workflow/errors';
-import { groupApplications, orderedFaculty, reportCsv, workloadTotal } from './workspaceData';
-import { localDay } from '../workflow/schedule';
+import { groupApplications, orderedFaculty, workloadTotal } from './workspaceData';
 import Drawer from '../workflow/Drawer';
 import { StatusBadge } from '../Feedback';
 import { Metrics } from './Metrics';
 
 const stages = ['concept', 'proposal', 'final'];
 const readableDate = (date?: string | null) => date ? new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
-
-function download(rows: (string | number)[][], name: string) {
-  const url = URL.createObjectURL(new Blob(['\uFEFF', reportCsv(rows)], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `rkive-${name}-${localDay(new Date())}.csv`;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 function AdviserReminder({ app }: { app: WorkflowApplication }) {
   const [remind, result] = useRemindAdviserMutation();
@@ -73,21 +62,13 @@ export default function DepartmentReports({ directory, initialStage }: { directo
   }).sort(([a],[b]) => sort === 'Title' ? a.research_title.localeCompare(b.research_title)
     : (sort === 'Newest' ? 1 : -1) * (b.submitted_at || b.created_at || '').localeCompare(a.submitted_at || a.created_at || ''));
   const history = filtered.find(([a]) => a.application_id === selected);
-  const rows = directory ? [
-    ['Faculty', 'Department', 'Adviser', 'Chair', 'Member', 'Total'],
-    ...people.map(f => [f.name, f.department, f.adviser, f.chair, f.member, workloadTotal(f)]),
-  ] : [
-    ['Research title', 'Lead researcher', 'Department', 'Adviser', 'Stage', 'Status', 'Submitted'],
-    ...filtered.map(([a]) => [a.research_title, a.lead_researcher, a.department, a.adviser_name || a.adviser || '',
-      a.stage_label, a.status, a.submitted_at?.slice(0, 10) || '']),
-  ];
-  const count = rows.length - 1;
+  const count = directory ? people.length : filtered.length;
   const current = Math.min(page, Math.max(1, Math.ceil(count / 10)));
   const start = (current - 1) * 10;
   const stageCounts = stages.map(value => filtered.filter(([a]) => a.stage === value).length);
   const statuses = new Map<string, number>();
   for (const [app] of filtered) statuses.set(app.status, (statuses.get(app.status) ?? 0) + 1);
-  return <section className="rk-print-report space-y-4">
+  return <section className="space-y-4">
     {directory ? <Metrics items={[
       ['Faculty', count], ['Advising', people.reduce((sum,f) => sum + f.adviser, 0)],
       ['Chairing', people.reduce((sum,f) => sum + f.chair, 0)], ['Memberships', people.reduce((sum,f) => sum + f.member, 0)],
@@ -115,10 +96,6 @@ export default function DepartmentReports({ directory, initialStage }: { directo
         <p className="mt-1 max-w-2xl text-sm text-mutedSlate">{directory
           ? 'Active faculty accounts and their open defense applications across departments. Each application counts once per person.'
           : 'Furthest defense stage per nomination. Unlinked applications appear separately. Completed means final defense approved.'}</p>
-      </div>
-      <div className="flex flex-wrap gap-2 print:hidden">
-        <button className="rk-btn-secondary" onClick={() => window.print()}><Printer size={16} aria-hidden />Print</button>
-        <button className="rk-btn-primary" disabled={rows.length === 1} onClick={() => download(rows, directory ? 'workload' : 'progress')}><Download size={16} aria-hidden />Export CSV</button>
       </div>
     </div>
     {!directory && <div className="flex flex-wrap gap-2 px-5 pb-3 print:hidden">
@@ -153,26 +130,25 @@ export default function DepartmentReports({ directory, initialStage }: { directo
         </div>}
       </>}
     </div>
-    <p role="status" className="px-5 py-3 text-xs text-mutedSlate">{rows.length - 1} {directory ? 'faculty members' : 'research groups'}
+    <p role="status" className="px-5 py-3 text-xs text-mutedSlate">{count} {directory ? 'faculty members' : 'research groups'}
       {waiting && ' · You can remind the assigned adviser once every 24 hours while endorsement is pending.'}</p>
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead className="bg-brandNavy-50 text-xs text-brandNavy"><tr>
-          {(directory ? rows[0] : ['Research title','Adviser','Progress','Status','Submitted']).map(label => <th className="px-5 py-3" key={label}>{label}</th>)}
+          {(directory ? ['Faculty', 'Department', 'Adviser', 'Chair', 'Member', 'Total'] : ['Research title','Adviser','Progress','Status','Submitted']).map(label => <th className="px-5 py-3" key={label}>{label}</th>)}
         </tr></thead>
         <tbody className="divide-y divide-brandBorder">
-          {rows.slice(1).map((row, i) => {
-            const visible = i >= start && i < start + 10 ? '' : 'hidden print:table-row';
-            if (directory) return <tr className={visible} key={people[i].id}>
-              {row.map((cell,j) => <td key={j} className="px-5 py-4 first:font-semibold first:text-brandNavy">{cell}</td>)}
-            </tr>;
-            const [a] = filtered[i];
-            return <tr key={a.application_id} className={`${visible} cursor-pointer hover:bg-brandSurface`} onClick={() => setSelected(a.application_id)}>
+          {directory ? people.slice(start, start+10).map(f => <tr key={f.id}>
+            {[f.name, f.department, f.adviser, f.chair, f.member, workloadTotal(f)].map((cell,j) =>
+              <td key={j} className="px-5 py-4 first:font-semibold first:text-brandNavy">{cell}</td>)}
+          </tr>) : filtered.slice(start, start+10).map(group => {
+            const [a] = group;
+            return <tr key={a.application_id} className="cursor-pointer hover:bg-brandSurface" onClick={() => setSelected(a.application_id)}>
               <td className="px-5 py-4"><button className="text-left font-semibold text-brandNavy">{a.research_title || 'Untitled defense'}</button>
                 <span className="mt-1 block text-xs text-mutedSlate">{a.lead_researcher}</span></td>
               <td className="px-5">{a.adviser_name || a.adviser || '—'}</td>
               <td className="px-5"><div className="mb-1 flex gap-1">{stages.map(value => <span key={value}
-                className={`h-1.5 w-5 rounded-full ${filtered[i].some(item => item.stage === value) ? 'bg-brandNavy' : 'bg-slate-200'}`} />)}</div>{a.stage_label}</td>
+                className={`h-1.5 w-5 rounded-full ${group.some(item => item.stage === value) ? 'bg-brandNavy' : 'bg-slate-200'}`} />)}</div>{a.stage_label}</td>
               <td className="px-5"><StatusBadge status={a.status} /></td>
               <td className="px-5">{readableDate(a.submitted_at)}</td>
             </tr>;
@@ -180,7 +156,7 @@ export default function DepartmentReports({ directory, initialStage }: { directo
         </tbody>
       </table>
     </div>
-    {rows.length === 1 && <p className="p-6 text-center text-sm text-mutedSlate">No records match these filters.</p>}
+    {!count && <p className="p-6 text-center text-sm text-mutedSlate">No records match these filters.</p>}
     {count > 10 && <div className="flex flex-wrap items-center justify-end gap-3 border-t border-brandBorder p-4 text-sm print:hidden">
       {start+1}–{Math.min(start+10,count)} of {count}
       <button className="rk-btn-secondary" disabled={!start} onClick={()=>setPage(current-1)}>Previous</button>

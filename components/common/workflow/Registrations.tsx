@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { FiClipboard, FiEye, FiPlus, FiSend, FiTrash2, FiUsers } from 'react-icons/fi';
 
-import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
+import { ActionSpinner, Notice, StatusBadge } from '@/components/common/Feedback';
+import ReviewQueue from './ReviewQueue';
 import Spinner from '@/components/common/Spinner';
 import { useDepartmentOptions } from '@/hooks';
 import {
@@ -25,6 +26,7 @@ import {
   useSubmitPanelRegistrationMutation,
   useSubmitStudentRegistrationMutation,
   type PendingRegistrationRecord,
+  type PanelRegistrationRecord,
   type RegistrationDecision,
   type StudentRegistration,
 } from '@/redux/features/authApiSlice';
@@ -507,54 +509,10 @@ export function PanelRegistrationCard() {
 /* -------------------------------------------------------------------------- */
 
 export function PanelRegistrationReviewQueue() {
-  const { data: registrations = [], isLoading } = useGetDepartmentPanelRegistrationsQuery();
+  const query = useGetDepartmentPanelRegistrationsQuery();
   const [review, { isLoading: reviewing }] = useReviewPanelRegistrationMutation();
-  const [selected, setSelected] = useState<number>();
-  const row = registrations.find(r => r.registration_id === selected);
-  return (
-    <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Panel registration approvals">
-      <div>
-        <h3 className="flex items-center gap-2 font-sans text-base font-bold text-ink"><FiUsers /> Panel registrations awaiting Department Head approval</h3>
-        <p className="mt-1 text-xs leading-5 text-mutedSlate">
-          Only registrations in your department are listed and can be approved. Approval is required
-          before a panel member may accept assignments.
-        </p>
-      </div>
-      {isLoading ? <ActionSpinner label="Loading panel registrations" /> : registrations.length === 0 ? (
-        <EmptyState title="No panel registrations" description="Panel registrations submitted in your department will appear here." />
-      ) : (
-        <ul className="space-y-3">
-          {registrations.map((registration) => (
-            <li key={registration.registration_id} className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p className="text-sm font-bold text-ink">{registration.full_name}</p>
-                  <p className="mt-0.5 text-xs text-mutedSlate">
-                    {registration.email} · {registration.department} · Submitted {formatDateTime(registration.submitted_at)}
-                  </p>
-                </div>
-                <StatusBadge status={registration.status} />
-              </div>
-              <button type="button" className="rk-btn-secondary rk-btn-sm mt-2"
-                onClick={() => setSelected(registration.registration_id)}>View Details</button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {row && <ReviewDrawer category="Panel Registration" busy={reviewing} close={() => setSelected(undefined)}
-        item={{ id: String(row.registration_id), title: row.full_name, department: row.department, search: row.email,
-          kind: 'registration', status: row.status, outcome: row.status === 'submitted' ? 'Needs Review' : decisionOutcome(row.status) }}
-        decide={async (decision, reason) => {
-          await review({ registration_id: row.registration_id, decision, reason }).unwrap();
-        }}>
-        <Submission title={row.full_name} department={row.department} date={row.submitted_at}>
-          <p>{row.email}</p>
-          {row.has_signature ? <PanelSignatureImage registrationId={row.registration_id} /> : <p>No applicant e-signature on file</p>}
-        </Submission>
-        {row.decision_reason && row.status !== 'submitted' && <Section title="Remarks">{row.decision_reason}</Section>}
-      </ReviewDrawer>}
-    </section>
-  );
+  return <FacultyRegistrations query={query} busy={reviewing}
+    decide={(registration_id, decision, reason) => review({ registration_id, decision, reason }).unwrap()} />;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -601,52 +559,41 @@ export function PendingPanelSignatureImage({ pendingId }: { pendingId: number })
  * account creation, scoped to the Department Head's department. Approval
  * creates the panel login account and its PanelRegistration record. */
 export function PendingPanelRegistrationQueue() {
-  const { data: registrations = [], isLoading } = useGetPendingPanelQueueQuery();
+  const query = useGetPendingPanelQueueQuery();
   const [review, { isLoading: reviewing }] = useReviewPendingPanelRegistrationMutation();
-  const [selected, setSelected] = useState<number>();
-  const row = registrations.find(r => r.pending_id === selected);
-  return (
-    <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Pending panel registration applications">
-      <div>
-        <h3 className="flex items-center gap-2 font-sans text-base font-bold text-ink"><FiUsers /> New panel registrations in your department</h3>
-        <p className="mt-1 text-xs leading-5 text-mutedSlate">
-          Public panel registrations submitted before account creation. Only the Department Head of the
-          selected department may approve, reject, or request revision — approval creates the panel account.
-        </p>
-      </div>
-      {isLoading ? <ActionSpinner label="Loading pending panel registrations" /> : registrations.length === 0 ? (
-        <EmptyState title="No pending panel registrations" description="Panel applicants who select your department on the public registration page will appear here for approval." />
-      ) : (
-        <ul className="space-y-3">
-          {registrations.map((registration) => (
-            <li key={registration.pending_id} className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p className="text-sm font-bold text-ink">{registration.full_name}</p>
-                  <p className="mt-0.5 text-xs text-mutedSlate">
-                    {registration.email} · {registration.department} · Submitted {formatDateTime(registration.submitted_at)}
-                  </p>
-                </div>
-                <StatusBadge status={registration.status} />
-              </div>
-              <button type="button" className="rk-btn-secondary rk-btn-sm mt-2"
-                onClick={() => setSelected(registration.pending_id)}>View Details</button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {row && <ReviewDrawer category="Panel Registration" busy={reviewing} close={() => setSelected(undefined)}
-        item={{ id: String(row.pending_id), title: row.full_name, department: row.department, search: row.email,
-          kind: 'registration', status: row.status, outcome: row.status === 'submitted' ? 'Needs Review' : decisionOutcome(row.status) }}
-        decide={async (decision, reason) => {
-          await review({ pending_id: row.pending_id, decision, reason }).unwrap();
-        }}>
-        <Submission title={row.full_name} department={row.department} date={row.submitted_at}>
+  return <FacultyRegistrations pending query={query} busy={reviewing}
+    decide={(pending_id, decision, reason) => review({ pending_id, decision, reason }).unwrap()} />;
+}
+
+function FacultyRegistrations({ pending, query, busy, decide }: {
+  pending?: boolean;
+  query: { currentData?: (PanelRegistrationRecord | PendingRegistrationRecord)[]; isLoading: boolean; isError: boolean; refetch: () => void };
+  busy: boolean;
+  decide: (id: number, decision: RegistrationDecision, reason: string) => Promise<unknown>;
+}) {
+  const items = (query.currentData ?? []).map(row => ({
+    id: String('pending_id' in row ? row.pending_id : row.registration_id),
+    title: row.full_name || row.email, subtitle: row.email, department: row.department,
+    date: row.submitted_at, kind: 'registration', status: row.status, row,
+    outcome: row.status === 'submitted' ? 'Needs Review' as const : decisionOutcome(row.status),
+    search: [row.full_name, row.email, row.department].join(' '),
+  }));
+  return <ReviewQueue faculty title={pending ? 'New Faculty Applicants' : 'Existing Faculty Accounts'}
+    icon={<FiUsers size={18} />} items={items} loading={query.isLoading} failed={query.isError} onRetry={query.refetch}
+    description={pending ? 'Approval creates a faculty account in your department.' : 'Review panel registrations for faculty in your department.'}>
+    {(item, close) => {
+      const { row } = item;
+      return <ReviewDrawer category="Panel Registration" busy={busy} close={close} item={item}
+        decide={(decision, reason) => decide(Number(item.id), decision, reason)}>
+        <Submission title={item.title} department={row.department} date={row.submitted_at}>
           <p>{row.email}</p>
-          {row.has_signature ? <PendingPanelSignatureImage pendingId={row.pending_id} /> : <p>No applicant e-signature on file</p>}
+          {!row.has_signature ? <p>No applicant e-signature on file</p> : 'pending_id' in row
+            ? <PendingPanelSignatureImage pendingId={row.pending_id} />
+            : <PanelSignatureImage registrationId={row.registration_id} />}
+          {pending && item.outcome === 'Needs Review' && <p>Approval creates the applicant’s login account.</p>}
         </Submission>
         {row.decision_reason && row.status !== 'submitted' && <Section title="Remarks">{row.decision_reason}</Section>}
-      </ReviewDrawer>}
-    </section>
-  );
+      </ReviewDrawer>;
+    }}
+  </ReviewQueue>;
 }

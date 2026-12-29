@@ -34,11 +34,3 @@ export function groupApplications(rows: WorkflowApplication[]) {
   return Array.from(groups.values(), history => history.sort((a, b) =>
     stages.indexOf(b.stage) - stages.indexOf(a.stage) || b.application_id - a.application_id));
 }
-
-export function reportCsv(rows: (string | number)[][]) {
-  return rows.map(row => row.map(value => {
-    const text = String(value ?? '');
-    const safe = /^\s*[=+@-]/.test(text) ? `'${text}` : text;
-    return `"${safe.replaceAll('"', '""')}"`;
-  }).join(',')).join('\r\n');
-}

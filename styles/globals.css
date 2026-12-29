@@ -3,22 +3,18 @@
 @tailwind utilities;
 
 @media print {
-  .rk-workspace-shell:has(.rk-print-report, .rk-print-agenda) {
+  .rk-workspace-shell:has(.rk-print-agenda) {
     display: block;
     background: white;
   }
-  .rk-workspace-shell:has(.rk-print-report, .rk-print-agenda) :is(aside, nav, footer),
-  .rk-workspace-shell:has(.rk-print-report, .rk-print-agenda) > .fixed,
-  .rk-workspace-shell:has(.rk-print-report, .rk-print-agenda) main > div > div:first-child {
+  .rk-workspace-shell:has(.rk-print-agenda) :is(aside, nav, footer),
+  .rk-workspace-shell:has(.rk-print-agenda) > .fixed,
+  .rk-workspace-shell:has(.rk-print-agenda) main > div > div:first-child {
     display: none !important;
   }
-  .rk-workspace-shell:has(.rk-print-report, .rk-print-agenda) main { padding: 0; }
-  .rk-print-report, .rk-print-report .overflow-x-auto { overflow: visible; }
-  .rk-print-report table { table-layout: fixed; font-size: 9pt; overflow-wrap: anywhere; }
-  .rk-print-report details { min-width: 0; }
-  .rk-print-report :is(td, th) { padding: 6pt 3pt; }
+  .rk-workspace-shell:has(.rk-print-agenda) main { padding: 0; }
   .rk-print-agenda > section { display: block; }
-  .rk-print-report tr, .rk-print-agenda li { break-inside: avoid; }
+  .rk-print-agenda li { break-inside: avoid; }
 }
 
 @layer base {

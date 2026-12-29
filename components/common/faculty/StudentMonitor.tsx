@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { StatusBadge } from '../Feedback';
+import { GroupRoster } from '../workflow/ManagePanelRoster';
 import { useGetDepartmentStudentMonitorQuery } from '@/redux/features/authApiSlice';
 
 export default function StudentMonitor() {
@@ -39,12 +40,13 @@ export default function StudentMonitor() {
         : !rows.length ? <p role="status">No matching registrations.</p>
         : <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="text-mutedSlate"><tr><th>Student</th><th>Assigned adviser</th><th>Status</th><th>Submitted</th></tr></thead>
+            <thead className="text-mutedSlate"><tr><th>Student</th><th>Assigned adviser</th><th>Status</th><th>Submitted</th><th>Panel</th></tr></thead>
             <tbody>{rows.map(row => (
               <tr className="border-t border-brandBorder" key={row.key}>
                 <td className="py-3 pr-3">{row.name || '—'}</td><td className="pr-3">{row.adviser || 'Unassigned'}</td>
                 <td className="pr-3"><StatusBadge status={row.status} /></td>
                 <td>{row.submitted_at ? new Date(row.submitted_at).toLocaleDateString() : '—'}</td>
+                <td>{row.status === 'approved' && <GroupRoster studentKey={row.key} />}</td>
               </tr>
             ))}</tbody>
           </table>
