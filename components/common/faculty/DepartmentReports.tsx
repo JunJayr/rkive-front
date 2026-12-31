@@ -9,7 +9,6 @@ import { useGetApplicationsQuery, useGetFacultyWorkloadQuery, useRemindAdviserMu
 import { workflowErrorText } from '../workflow/errors';
 import { groupApplications, orderedFaculty, workloadTotal } from './workspaceData';
 import Drawer from '../workflow/Drawer';
-import PeriodFilter from '../workflow/PeriodFilter';
 import { StatusBadge, RouteSkeleton, EmptyState } from '../Feedback';
 import { Metrics } from './Metrics';
 
@@ -36,8 +35,6 @@ export default function DepartmentReports({ directory, initialStage }: { directo
   const [stage, setStage] = useState(initialStage ?? '');
   const [status, setStatus] = useState('');
   const [department, setDepartment] = useState('');
-  const [period, setPeriod] = useState('');
-  const profileUrl = (id: number) => `/faculty/directory/${id}${period ? `?period=${encodeURIComponent(period)}` : ''}`;
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [tab, setTab] = useState('All groups');
@@ -47,8 +44,8 @@ export default function DepartmentReports({ directory, initialStage }: { directo
   const [selected, setSelected] = useState<number>();
   const waiting = tab === 'Pending 7+ days';
   const options = { pollingInterval: 60000, refetchOnMountOrArgChange: true };
-  const workload = useGetFacultyWorkloadQuery(period || undefined, { ...options, skip: !directory });
-  const applications = useGetApplicationsQuery({ scope: 'department', period: period || undefined }, { ...options, skip: directory });
+  const workload = useGetFacultyWorkloadQuery(undefined, { ...options, skip: !directory });
+  const applications = useGetApplicationsQuery({ scope: 'department' }, { ...options, skip: directory });
   const source = directory ? workload : applications;
   if (source.isError) return <button className="rk-btn-secondary" onClick={() => source.refetch()}>Could not load records. Retry</button>;
   if (source.isLoading) return <RouteSkeleton compact label="Loading records" />;
@@ -76,8 +73,6 @@ export default function DepartmentReports({ directory, initialStage }: { directo
   const statuses = new Map<string, number>();
   for (const [app] of filtered) statuses.set(app.status, (statuses.get(app.status) ?? 0) + 1);
   return <section className="space-y-4">
-    <PeriodFilter value={period} change={value => { setPeriod(value); setSelected(undefined); setPage(1); }} />
-    {period && <p className="text-xs text-mutedSlate">{directory ? 'Current assignments by latest submission date.' : 'Highest stage submitted within the selected period.'} Records without a submission date use their creation date.</p>}
     {directory ? <Metrics items={[
       ['Total Faculty', count], ['Advisers', people.filter(f => f.adviser > 0).length],
       ['Panel Chairs', people.filter(f => f.chair > 0).length], ['Panel Members', people.filter(f => f.member > 0).length],
@@ -146,13 +141,13 @@ export default function DepartmentReports({ directory, initialStage }: { directo
         </tr></thead>
         <tbody className="divide-y divide-brandBorder">
           {directory ? people.slice(start, start+10).map(f => <tr key={f.id} className="group rk-record" onClick={openRecord}>
-            <td><Link className="block px-5 py-4 font-semibold text-brandNavy group-hover:text-blue-700 focus-visible:text-blue-700" href={profileUrl(f.id)}>{f.name}</Link></td>
+            <td><Link className="block px-5 py-4 font-semibold text-brandNavy group-hover:text-blue-700 focus-visible:text-blue-700" href={`/faculty/directory/${f.id}`}>{f.name}</Link></td>
             {dean && <td className="px-5 py-4">{f.department}</td>}
             {[f.adviser, f.chair, f.member].map((cell,j) =>
               <td key={j} className="px-5 py-4">{cell}</td>)}
             <td className="px-5 py-4 font-semibold">{workloadTotal(f)}</td>
             <td className="px-5 py-3">
-              <RecordDetails title={f.name} href={profileUrl(f.id)} />
+              <RecordDetails title={f.name} href={`/faculty/directory/${f.id}`} />
             </td>
           </tr>) : filtered.slice(start, start+10).map(group => {
             const [a] = group;

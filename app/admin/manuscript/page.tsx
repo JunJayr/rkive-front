@@ -8,7 +8,6 @@ import { EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 import { useGetAdminManuscriptsQuery, useReviewManuscriptMutation } from '@/redux/features/authApiSlice';
-import PeriodFilter from '@/components/common/workflow/PeriodFilter';
 
 type Manuscript = {
   manuscriptID: number;
@@ -30,7 +29,6 @@ type Manuscript = {
 const statusOptions = ['', 'pending', 'under_review', 'revision_required', 'approved', 'rejected'] as const;
 
 export default function AdminManuscriptPage() {
-  const [period, setPeriod] = useState('');
   const [status, setStatus] = useState<string>('');
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
@@ -38,8 +36,8 @@ export default function AdminManuscriptPage() {
   const [busy, setBusy] = useState<number | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const args = useMemo(() => ({ status: status || undefined, q: query || undefined, period }), [status, query, period]);
-  const { currentData: data = [], isLoading, isError, refetch, isFetching } = useGetAdminManuscriptsQuery(args);
+  const args = useMemo(() => ({ status: status || undefined, q: query || undefined }), [status, query]);
+  const { data = [], isLoading, isError, refetch, isFetching } = useGetAdminManuscriptsQuery(args);
   const [reviewManuscript] = useReviewManuscriptMutation();
 
   const onReview = async (m: Manuscript, decision: 'approved' | 'rejected' | 'revision_required') => {
@@ -76,8 +74,7 @@ export default function AdminManuscriptPage() {
       )}
 
       <section className="rk-card mb-6 p-4 sm:p-5" aria-label="Manuscript search filters">
-        <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end">
-          <PeriodFilter value={period} change={setPeriod} />
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
           <div className="min-w-0 flex-1">
             <label htmlFor="q" className="rk-label">Search</label>
             <div className="relative">
@@ -103,7 +100,7 @@ export default function AdminManuscriptPage() {
             <button type="button" onClick={() => setQuery(q)} className="rk-btn-primary">Apply</button>
             <button
               type="button"
-              onClick={() => { setQ(''); setQuery(''); setStatus(''); setPeriod(''); refetch(); }}
+              onClick={() => { setQ(''); setQuery(''); setStatus(''); refetch(); }}
               className="rk-btn-secondary"
             >
               <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} aria-hidden /> Reset

@@ -12,7 +12,6 @@ import PaginationBar from '@/components/common/panel/PaginationBar';
 import { EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import FilterToggle from '@/components/common/workflow/FilterToggle';
-import PeriodFilter from '@/components/common/workflow/PeriodFilter';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 import Panel from '@/components/common/workflow/Panel';
 import { workflowErrorText } from '@/components/common/workflow/errors';
@@ -70,7 +69,6 @@ function AssignedStudentsInner() {
   const getParam = (name: string, fallback = '') => searchParams.get(name) || fallback;
 
   const q = getParam('q');
-  const period = getParam('period');
   const department = showDepartments ? getParam('department') : '';
   const status = getParam('status');
   const stage = getParam('stage');
@@ -104,7 +102,6 @@ function AssignedStudentsInner() {
 
   const queryParams: PanelListParams = useMemo(() => ({
     ...(facultyId ? { facultyId, tab } : {}),
-    ...(period ? { period } : {}),
     ...(q ? { q } : {}),
     ...(department ? { department } : {}),
     ...(status ? { status } : {}),
@@ -113,12 +110,12 @@ function AssignedStudentsInner() {
     ...(sort ? { sort } : {}),
     page,
     page_size: pageSize,
-  }), [facultyId, tab, q, department, status, stage, role, sort, page, pageSize, period]);
+  }), [facultyId, tab, q, department, status, stage, role, sort, page, pageSize]);
 
   const { currentData: data, isFetching, isError, error, refetch } = useGetPanelStudentsQuery(queryParams, { refetchOnMountOrArgChange: true });
   const isLoading = !data && isFetching;
   const rows = data?.results ?? [];
-  const hasFilters = Boolean(q || department || status || stage || role || sort || period);
+  const hasFilters = Boolean(q || department || status || stage || role || sort);
 
   const resetFilters = () => {
     setSearchInput('');
@@ -157,7 +154,6 @@ function AssignedStudentsInner() {
                 />
               </div>
             </div>
-            <PeriodFilter value={period} change={value => updateParams({ period: value, page: 1 })} />
             <FilterToggle expanded={expanded} toggle={() => setExpanded(!expanded)} controls="student-filters"
               count={[department, status, stage, role, sort].filter(Boolean).length} />
           </div>

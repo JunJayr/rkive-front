@@ -44,7 +44,7 @@ function DefenseDrawer({ summary, ...props }: DrawerProps & { summary: Summary }
   const loading = detail.isLoading || registration.isLoading || profile.isLoading;
   return <ReviewDrawer {...props} signing="panel"
     beforeActions={adviser && canAct && <Section title="Defense Schedule">
-      <ScheduleFields application={id!} value={schedule} change={setSchedule} warning={warning} />
+      <ScheduleFields value={schedule} change={setSchedule} warning={warning} />
     </Section>}
     blockApproval={adviser ? warning : undefined}
     confirmApproval={adviser ? `Endorse this defense for ${scheduleSummary(schedule)}?` : `Approve "${item.title}"?`}

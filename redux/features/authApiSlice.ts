@@ -820,7 +820,6 @@ export interface PagedEnvelope<T> {
 }
 
 export interface PanelListParams {
-  period?: string;
   facultyId?: string;
   q?: string;
   page?: number;
@@ -1030,34 +1029,8 @@ export type PanelNotificationsEnvelope = PagedEnvelope<NotificationItem> & { unr
 export interface ScheduleInput {
   date: string;
   start_time: string;
-  end_time?: string | null;
   venue_or_link: string;
   schedule_id?: number;
-}
-
-export interface AcademicPeriod {
-  id: number;
-  year: number;
-  semester: string;
-  start: string;
-  end: string;
-  current: boolean;
-}
-
-export interface Venue {
-  id: number;
-  name: string;
-  capacity: number;
-  active: boolean;
-  busy: boolean;
-}
-
-export interface TimeBlock {
-  id: number;
-  venue: number | null;
-  date: string;
-  start_time: string;
-  end_time: string;
 }
 
 const authApiSlice = apiSlice.injectEndpoints({
@@ -1254,10 +1227,9 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  }),
 
 	  // Manuscript review decision (approve / reject / revision required)
-	  getAdminManuscripts: builder.query<any[], { status?: string; q?: string; period?: string } | void>({
+	  getAdminManuscripts: builder.query<any[], { status?: string; q?: string } | void>({
 		query: (arg) => {
 		  const params = new URLSearchParams();
-          if (arg?.period) params.set('period', arg.period);
 		  if (arg && arg.status) params.set('status', arg.status);
 		  if (arg && arg.q) params.set('q', arg.q);
 		  const qs = params.toString();
@@ -1276,9 +1248,8 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  }),
   
 	  // Retrieve Stats for Admin
-	  getDocumentCount: builder.query<DocumentCount, string | void>({
-		query: period => `/document-count/${period ? panelQueryString({ period }) : ''}`,
-        providesTags: ['Workflow'],
+	  getDocumentCount: builder.query<DocumentCount, void>({
+		query: () => '/document-count/',
 	  }),
 	  listFiles: builder.query<{ generated_documents_files: string[]; manuscripts_files: string[] }, void>({
 		query: () => '/list-files/',
@@ -1681,10 +1652,9 @@ const authApiSlice = apiSlice.injectEndpoints({
 		query: (body) => ({ url: '/users/set_password/', method: 'POST', body }),
 	  }),
 
-	  getApplications: builder.query<WorkflowApplication[], { period?: string; stage?: WorkflowStage; scope?: 'mine' | 'department' | 'all' | 'endorsements' } | void>({
+	  getApplications: builder.query<WorkflowApplication[], { stage?: WorkflowStage; scope?: 'mine' | 'department' | 'all' | 'endorsements' } | void>({
 		query: (arg) => {
 		  const params = new URLSearchParams();
-          if (arg?.period) params.set('period', arg.period);
 		  if (arg?.stage) params.set('stage', arg.stage);
 		  if (arg?.scope) params.set('scope', arg.scope);
 		  const qs = params.toString();
@@ -1820,8 +1790,8 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  remindAdviser: builder.mutation<{ message: string }, { id: number; attempt: number }>({
 		query: ({ id, attempt }) => ({ url: `/applications/${id}/remind-adviser/`, method: 'POST', body: { attempt } }),
 	  }),
-	  getFacultyWorkload: builder.query<FacultyWorkload[], string | void>({
-		query: period => `/faculty/workload/${period ? panelQueryString({ period }) : ''}`,
+	  getFacultyWorkload: builder.query<FacultyWorkload[], void>({
+		query: () => '/faculty/workload/',
 		providesTags: ['Workflow', 'Accounts'],
 	  }),
 	  getReviewQueueCounts: builder.query<ReviewCounts, void>({
@@ -1903,35 +1873,7 @@ const authApiSlice = apiSlice.injectEndpoints({
         query: id => ({ url: `/schedules/${id}/confirm/`, method: 'POST', body: { authorize_reissue: true } }),
         invalidatesTags: ['Workflow'],
       }),
-      getVenues: builder.query<Venue[], { date: string; start_time: string; end_time?: string; application?: number } | void>({
-        query: params => `/staff/venues/${params ? panelQueryString(params) : ''}`,
-        providesTags: ['Workflow'],
-      }),
-      saveVenue: builder.mutation<{ id: number }, { name: string; capacity: number } | { id: number; capacity?: number; active?: boolean }>({
-        query: body => ({ url: 'id' in body ? `/staff/venues/${body.id}/` : '/staff/venues/', method: 'POST', body }),
-        invalidatesTags: ['Workflow'],
-      }),
-      getBlocks: builder.query<TimeBlock[], void>({
-        query: () => '/staff/blocks/',
-        providesTags: ['Workflow'],
-      }),
-      addBlock: builder.mutation<{ id: number }, Omit<TimeBlock, 'id' | 'venue'> & { venue?: number }>({
-        query: body => ({ url: '/staff/blocks/', method: 'POST', body }),
-        invalidatesTags: ['Workflow'],
-      }),
-      removeBlock: builder.mutation<void, number>({
-        query: id => ({ url: `/staff/blocks/${id}/`, method: 'DELETE' }),
-        invalidatesTags: ['Workflow'],
-      }),
-      getPeriods: builder.query<AcademicPeriod[], void>({
-        query: () => '/staff/periods/',
-        providesTags: ['Workflow'],
-      }),
-      savePeriod: builder.mutation<AcademicPeriod, Omit<AcademicPeriod, 'id' | 'current'> & { id?: number }>({
-        query: ({ id, ...body }) => ({ url: id ? `/staff/periods/${id}/` : '/staff/periods/', method: 'POST', body }),
-        invalidatesTags: ['Workflow'],
-      }),
-      getStaffCalendar: builder.query<DefenseSchedule[], { scope: string; from?: string; to?: string; period?: string }>({
+      getStaffCalendar: builder.query<DefenseSchedule[], { scope: string; from?: string; to?: string }>({
         query: params => `/staff/calendar/${panelQueryString(params)}`,
         providesTags: ['Workflow'],
       }),
@@ -2136,8 +2078,6 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useAuthorizeReissueMutation,
 	useGetPanelSchedulesQuery,
     useGetStaffCalendarQuery,
-    useGetPeriodsQuery, useSavePeriodMutation,
-    useGetVenuesQuery, useSaveVenueMutation, useGetBlocksQuery, useAddBlockMutation, useRemoveBlockMutation,
 	useGetMyGroupsQuery,
 	useGetNotificationsQuery,
 	useMarkNotificationReadMutation,

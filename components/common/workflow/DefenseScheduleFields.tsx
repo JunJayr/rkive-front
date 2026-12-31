@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
 import {
-  useCheckScheduleMutation, useRescheduleMutation, useAuthorizeReissueMutation, useGetVenuesQuery,
+  useCheckScheduleMutation, useRescheduleMutation, useAuthorizeReissueMutation,
   type DefenseSchedule, type ScheduleInput,
 } from '@/redux/features/authApiSlice';
 import { workflowErrorText } from './errors';
@@ -33,29 +33,13 @@ export function useScheduleCheck(id: number, values: ScheduleInput, enabled: boo
   return invalid || (result?.values === values ? result.message : 'Checking availability…');
 }
 
-export function ScheduleFields({ application, value, change, warning }: {
-  application: number;
+export function ScheduleFields({ value, change, warning }: {
   value: ScheduleInput; change: (next: ScheduleInput) => void; warning: string;
 }) {
-  const timed = value.date && value.start_time && (!value.end_time || value.end_time > value.start_time);
-  const venues = useGetVenuesQuery(timed ? { application, date: value.date, start_time: value.start_time,
-    end_time: value.end_time || undefined } : undefined, { refetchOnMountOrArgChange: true });
   return <div className="grid gap-3 sm:grid-cols-2">
-    <label><span className="rk-label">End time (optional)</span>
-      <input type="time" className="rk-input" value={value.end_time ?? ''}
-        onChange={e => change({ ...value, end_time: e.target.value })} />
-    </label>
-    <label><span className="rk-label">Registered rooms</span>
-      <select className="rk-input" value="" onChange={e => change({ ...value, venue_or_link: e.target.value })}>
-        <option value="" disabled>{venues.isFetching ? 'Checking rooms…' : 'Choose a room'}</option>
-        {venues.currentData?.map(room => <option key={room.id} value={room.name} disabled={!room.active || room.busy}>
-          {room.name} · {room.capacity} seats{!room.active ? ' · Closed' : room.busy ? ' · Busy' : timed ? ' · Available' : ''}
-        </option>)}
-      </select>
-    </label>
     {([['date', 'Defense date', 'date'], ['start_time', 'Start time', 'time'],
       ['venue_or_link', 'Venue or meeting link', 'text']] as const).map(([key, label, type]) =>
-      <label key={key} className={type === 'text' ? 'sm:col-span-2' : '-order-1'}><span className="rk-label">{label}</span>
+      <label key={key} className={type === 'text' ? 'sm:col-span-2' : undefined}><span className="rk-label">{label}</span>
         <span className="relative block">
           <input className={`rk-input ${type === 'text' ? '' : 'peer [&:not(:focus)]:!text-transparent'}`}
             type={type} required maxLength={255} value={value[key]}
@@ -69,8 +53,6 @@ export function ScheduleFields({ application, value, change, warning }: {
         </span>
       </label>)}
     <div role="status" className="space-y-1 break-words text-sm sm:col-span-2">
-      {venues.isError && <p className="text-amber-900">Room list unavailable. Enter a room or link directly.</p>}
-      {!value.end_time && <p className="text-mutedSlate">Add an end time to reserve the full interval. Otherwise only the start is reserved.</p>}
       {value.date && value.start_time && <p className="font-semibold text-brandNavy">{scheduleSummary(value)}</p>}
       {warning && <p className="text-amber-900">{warning}</p>}
     </div>
@@ -83,7 +65,7 @@ export function ScheduleActions({ schedule, confirmChange, onClose, hideEditButt
   const [editing, setEditing] = useState(Boolean(onClose));
   const close = () => onClose ? onClose() : setEditing(false);
   const [values, setValues] = useState<ScheduleInput>(() => ({
-    date: schedule.date, start_time: schedule.start_time, end_time: schedule.end_time, venue_or_link: schedule.venue_or_link,
+    date: schedule.date, start_time: schedule.start_time, venue_or_link: schedule.venue_or_link,
   }));
   const [reason, setReason] = useState('');
   const [move, moving] = useRescheduleMutation();
@@ -96,18 +78,18 @@ export function ScheduleActions({ schedule, confirmChange, onClose, hideEditButt
       Authorize revised signed PDF
     </button>}
     {schedule.can_reschedule && (editing || !hideEditButton) && (!editing ? <button type="button" className="rk-btn-secondary rk-btn-sm" onClick={() => {
-      setValues({ date: schedule.date, start_time: schedule.start_time, end_time: schedule.end_time, venue_or_link: schedule.venue_or_link });
+      setValues({ date: schedule.date, start_time: schedule.start_time, venue_or_link: schedule.venue_or_link });
       setReason('');
       moving.reset();
       setEditing(true);
     }}>Edit Schedule</button>
       : <fieldset disabled={moving.isLoading} className="space-y-3">
-        <ScheduleFields application={schedule.application_id} value={values} change={setValues} warning={warning} />
+        <ScheduleFields value={values} change={setValues} warning={warning} />
         <label className="block"><span className="rk-label">Reason for rescheduling</span>
           <textarea className="rk-textarea" required value={reason} onChange={e => setReason(e.target.value)} /></label>
         {schedule.approval_status === 'approved' && <p>The approving Dean must authorize reissuing the signed PDF.</p>}
         <div className="flex flex-wrap gap-2">
-        <button type="button" className="rk-btn-primary" disabled={!!warning || !reason.trim() || (scheduleSummary(schedule) === scheduleSummary(values) && (schedule.end_time || '') === (values.end_time || ''))}
+        <button type="button" className="rk-btn-primary" disabled={!!warning || !reason.trim() || scheduleSummary(schedule) === scheduleSummary(values)}
           onClick={async () => {
             if (confirmChange && !window.confirm(`Reschedule this defense to ${scheduleSummary(values)}?`)) return;
             const result = await move({ applicationID: schedule.application_id, schedule_id: schedule.schedule_id,

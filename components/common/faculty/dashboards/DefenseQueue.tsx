@@ -1,8 +1,6 @@
 'use client';
 
 import { ClipboardList } from 'lucide-react';
-import { useState } from 'react';
-import PeriodFilter from '../../workflow/PeriodFilter';
 import { useGetApplicationsQuery, useGetApplicationQuery, useGetPublicDepartmentsQuery, type WorkflowApplication } from '@/redux/features/authApiSlice';
 import { departmentsMatch } from '../../workflow/facultyGroups';
 import { defenseOutcome, researchFields } from '../../workflow/reviewFilters';
@@ -25,8 +23,7 @@ export default function DefenseQueue({ page, initialId, readyOnly }: {
   page: string; initialId: number | null; readyOnly: boolean;
 }) {
   const dean = page !== 'applications';
-  const [period, setPeriod] = useState('');
-  const result = useGetApplicationsQuery({ scope: dean ? 'all' : 'department', period: period || undefined }, refresh);
+  const result = useGetApplicationsQuery({ scope: dean ? 'all' : 'department' }, refresh);
   const { data: departments = [] } = useGetPublicDepartmentsQuery(undefined, { skip: !dean });
   const items = (result.currentData ?? []).map(app => {
     const fields = researchFields(app);
@@ -38,13 +35,12 @@ export default function DefenseQueue({ page, initialId, readyOnly }: {
       outcome: defenseOutcome(app, dean),
     };
   }).filter(item => !readyOnly || item.outcome === 'Needs Review');
-  return <><div className="mb-3"><PeriodFilter value={period} change={setPeriod} /></div>
-    <ReviewQueue key={period} title="Defense Applications" icon={<ClipboardList size={18} />}
+  return <ReviewQueue title="Defense Applications" icon={<ClipboardList size={18} />}
     defense={dean ? 'dean' : 'department_head'}
     initialSelection={initialId ? String(initialId) : null}
     initialTab={page === 'all-applications' || initialId ? 'All Submissions' : 'Needs Review'}
     description={dean ? 'Review department recommendations and final decisions across the college.' : 'Review applications and recommend eligible defenses to the Dean.'}
     items={items} loading={result.isLoading} failed={result.isError} onRetry={result.refetch}>
     {({ app }, close) => <ApplicationReview key={`${app.application_id}:${app.attempt}`} app={app} dean={dean} close={close} />}
-  </ReviewQueue></>;
+  </ReviewQueue>;
 }
