@@ -93,7 +93,12 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    *,
+    /* Toastify uses the progress animation's end event to dismiss each toast. */
+    .Toastify__progress-bar--animated {
+      visibility: hidden;
+    }
+
+    *:where(:not(.Toastify__progress-bar--animated)),
     *::before,
     *::after {
       animation-duration: 0.01ms !important;

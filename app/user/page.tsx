@@ -4,11 +4,9 @@ import Link from 'next/link';
 import { defenseStart } from '@/components/common/workflow/schedule';
 import {
   ArrowRight,
-  ArrowUpRight,
   CalendarDays,
   Clock,
   GraduationCap,
-  Lock,
   Route,
   Search,
   Upload,
@@ -16,7 +14,7 @@ import {
 
 import Sidebar from '@/components/common/Sidebar';
 import { useAccountDepartment } from '@/hooks/useAccountDepartment';
-import { EmptyState, StatusBadge } from '@/components/common/Feedback';
+import { EmptyState } from '@/components/common/Feedback';
 import StatCard from '@/components/common/workflow/StatCard';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
@@ -200,43 +198,11 @@ export default function UserDashboardPage() {
           className="mb-6"
         >
           {workflowLoading ? (
-            <div className="space-y-3" role="status" aria-label="Loading workflow">
-              <div className="rk-skeleton h-16 w-full" />
-              <div className="rk-skeleton h-10 w-full" />
-              <div className="rk-skeleton h-10 w-full" />
-            </div>
+            <div className="rk-skeleton h-32 w-full" role="status" aria-label="Loading workflow" />
           ) : (
-            <>
-              <div className="mb-5 rounded-xl border border-brandBorder bg-brandSurface/60 px-4 py-4 sm:px-6">
-                <StageStepper steps={stepperSteps} ariaLabel="Research workflow progress" />
-              </div>
-              <ol className="divide-y divide-brandBorder/70">
-                {stages.map((stage, index) => {
-                  const lockedByRegistration = stage.key === 'panel_nomination' && !registrationApproved;
-                  const stageAvailable = stage.available && !lockedByRegistration;
-                  return (
-                  <li key={stage.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brandNavy-50 text-xs font-bold text-brandNavy">
-                      {index + 1}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold text-ink">{stage.label}</p>
-                    </div>
-                    {stage.status && stage.status !== 'not_started' && <StatusBadge status={stage.status} label={stage.status_label || undefined} />}
-                    {stageAvailable ? (
-                      <Link href={workflowHref(stage)} className="rk-link inline-flex items-center gap-1 !text-xs">
-                        Open stage <ArrowUpRight size={13} aria-hidden />
-                      </Link>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-mutedSlate">
-                        <Lock size={12} aria-hidden /> Locked
-                      </span>
-                    )}
-                  </li>
-                  );
-                })}
-              </ol>
-            </>
+            <div className="rounded-xl border border-brandBorder bg-brandSurface/60 px-4 py-4 sm:px-6">
+              <StageStepper steps={stepperSteps} ariaLabel="Research workflow progress" />
+            </div>
           )}
         </Panel>
 
