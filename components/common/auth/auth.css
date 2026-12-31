@@ -56,8 +56,8 @@
 .rk-auth label, .auth-label { display: block; font-size: .875rem; font-weight: 600; margin-bottom: 7px; }
 .auth-control { position: relative; color: #667791; }
 .auth-control > svg { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); pointer-events: none; }
-.auth-control input, .rk-auth select, .rk-auth input[type=file] {
-  display: block;
+.auth-control input, .rk-auth select, .rk-auth input[type=file] { display: block; }
+.auth-control input, .rk-auth select, .rk-auth input[type=file], .rk-auth button.rk-input {
   width: 100%;
   min-width: 0;
   height: 48px;
@@ -73,8 +73,8 @@
 .auth-control > svg + input { padding-left: 44px; }
 .auth-control input:has(+ button) { padding-right: 46px; }
 .auth-control input::placeholder { color: #67768b; }
-.auth-control input:hover, .rk-auth select:hover { border-color: var(--brand-navy-secondary); }
-.auth-control input:focus, .rk-auth select:focus { outline: none; border-color: #214e91; box-shadow: 0 0 0 3px #204d9329; }
+.auth-control input:hover, .rk-auth select:hover, .rk-auth button.rk-input:hover { border-color: var(--brand-navy-secondary); }
+.auth-control input:focus, .rk-auth select:focus, .rk-auth button.rk-input:focus { outline: none; border-color: #214e91; box-shadow: 0 0 0 3px #204d9329; }
 .auth-reveal { position: absolute; top: 2px; right: 2px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); border-radius: 6px; }
 .auth-reveal:hover { background: var(--brand-surface); color: var(--brand-navy); }
 .rk-auth :is(a,button):focus-visible { outline: 3px solid #265ea8; outline-offset: 3px; }

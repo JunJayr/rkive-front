@@ -82,7 +82,7 @@ export default function UserDashboardPage() {
           : !s.available || (s.key === 'panel_nomination' && !registrationApproved)
             ? 'locked'
             : 'current') as StageStep['state'],
-      statusLabel: s.status ? s.status.replace(/_/g, ' ') : 'Not started',
+      statusLabel: s.status?.replace(/_/g, ' '),
     })),
   ];
 
@@ -92,7 +92,7 @@ export default function UserDashboardPage() {
       if (registrationGate.state === 'rejected') {
         return {
           title: 'Academic registration was rejected',
-          detail: registrationGate.message + (registrationGate.reason ? ` Adviser reason: ${registrationGate.reason}` : ''),
+          detail: registrationGate.reason,
           href: '/user/academic-registration',
           cta: 'Review registration',
         };
@@ -100,32 +100,21 @@ export default function UserDashboardPage() {
       if (registration?.status === 'submitted') {
         return {
           title: 'Academic registration is under review',
-          detail: registrationGate.message,
           href: '/user/academic-registration',
           cta: 'View registration',
         };
       }
       return {
         title: 'Complete your academic registration',
-        detail: 'Choose your department and proponents, then submit for adviser-level approval to unlock the research workflow.',
         href: '/user/academic-registration',
         cta: 'Start registration',
       };
     }
     if (nextStage) {
       return {
-        title: `Next step: ${nextStage.label}`,
-        detail: nextStage.reason || 'This stage is now available.',
+        title: nextStage.label,
         href: workflowHref(nextStage),
         cta: 'Open stage',
-      };
-    }
-    if (firstIncomplete && !firstIncomplete.available) {
-      return {
-        title: firstIncomplete.label,
-        detail: firstIncomplete.reason || 'Complete the previous stage to unlock this step.',
-        href: workflowHref(firstIncomplete),
-        cta: 'View stage',
       };
     }
     if (nextSchedule) {
@@ -136,9 +125,9 @@ export default function UserDashboardPage() {
         cta: 'View schedule',
       };
     }
+    if (firstIncomplete || !stages.length) return null;
     return {
       title: 'Workflow complete',
-      detail: 'All recorded stages are approved. Browse the repository or review your collection.',
       href: '/user/search',
       cta: 'Browse research',
     };
@@ -150,11 +139,7 @@ export default function UserDashboardPage() {
         <DashboardHeader
           eyebrow="Student workspace"
           title={`Welcome back${me?.first_name ? `, ${me.first_name}` : ''}`}
-          subtitle={
-            registration?.department
-              ? `${registration.department} · Track your registration, manuscript and defense workflow in one place.`
-              : 'Track your registration, manuscript and defense workflow in one place.'
-          }
+          subtitle={registration?.department || undefined}
         >
           <Link href="/user/search" className="rk-btn-secondary">
             <Search size={16} aria-hidden /> Browse Research
@@ -165,19 +150,19 @@ export default function UserDashboardPage() {
         </DashboardHeader>
 
         {/* Next actionable step */}
-        <section
+        {nextAction && !loadingRegistration && <section
           aria-label="Your next step"
           className="mb-6 flex flex-col gap-4 rounded-xl border border-brandBorder border-l-4 border-l-brandGold bg-white px-5 py-4 shadow-rk sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#8a6d1f]">Next step</p>
             <h2 className="mt-1 font-sans text-base font-bold text-ink">{nextAction.title}</h2>
-            <p className="mt-0.5 max-w-2xl text-sm leading-6 text-mutedSlate">{nextAction.detail}</p>
+            {nextAction.detail && <p className="mt-0.5 max-w-2xl text-sm leading-6 text-mutedSlate">{nextAction.detail}</p>}
           </div>
           <Link href={nextAction.href} className="rk-btn-primary shrink-0 self-start sm:self-center">
             {nextAction.cta} <ArrowRight size={16} aria-hidden />
           </Link>
-        </section>
+        </section>}
 
         <section className="mb-6 grid gap-4 sm:grid-cols-3" aria-label="Your progress at a glance">
           <StatCard
@@ -186,7 +171,7 @@ export default function UserDashboardPage() {
             value={<span className="capitalize">{registrationLabel}</span>}
             icon={GraduationCap}
             tone={registrationApproved ? 'success' : 'warning'}
-            detail={registration?.department || 'Complete registration to unlock the workflow'}
+            detail={registration?.department || undefined}
             href="/user/academic-registration"
           />
           <StatCard
@@ -195,7 +180,7 @@ export default function UserDashboardPage() {
             value={stages.length ? `${approvedStages} / ${stages.length}` : approvedStages}
             icon={Route}
             tone="primary"
-            detail={nextStage ? `Next: ${nextStage.label}` : 'All stages complete'}
+            detail={nextStage && registrationApproved ? `Next: ${nextStage.label}` : undefined}
             href="/user/defense-application"
           />
           <StatCard
@@ -212,7 +197,6 @@ export default function UserDashboardPage() {
         {/* Workflow */}
         <Panel
           title="Your defense workflow"
-          description="Stages unlock in order after the previous stage is approved."
           actions={
             <Link href="/user/defense-application" className="rk-link !text-xs">
               Open all applications
@@ -242,11 +226,8 @@ export default function UserDashboardPage() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-bold text-ink">{stage.label}</p>
-                      {!stageAvailable && (lockedByRegistration || !!stage.reason) && (
-                        <p className="mt-0.5 text-xs text-[#7c4a08]">{lockedByRegistration ? registrationGate.message : stage.reason}</p>
-                      )}
                     </div>
-                    <StatusBadge status={stage.status || 'draft'} label={stage.status_label || (stage.status ? stage.status.replace(/_/g, ' ') : 'not started')} />
+                    {stage.status && stage.status !== 'not_started' && <StatusBadge status={stage.status} label={stage.status_label || undefined} />}
                     {stageAvailable ? (
                       <Link href={workflowHref(stage)} className="rk-link inline-flex items-center gap-1 !text-xs">
                         Open stage <ArrowUpRight size={13} aria-hidden />

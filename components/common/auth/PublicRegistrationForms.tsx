@@ -4,9 +4,10 @@ import Link from 'next/link';
 import { useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import SignaturePad from '@/components/common/workflow/SignaturePad';
+import { FacultySelector } from '@/components/common/workflow/FacultySelector';
 import {
   useGetPublicAdvisersQuery, useGetPublicDepartmentsQuery,
-  type PendingProponent, type PublicAdviserOption,
+  type PendingProponent, type DepartmentRecord,
 } from '@/redux/features/authApiSlice';
 import AuthLayout, { AuthAlert, AuthHeading, BackToLogin } from './AuthLayout';
 import { Field, PasswordPair } from './AuthFields';
@@ -29,30 +30,19 @@ export interface Applicant {
   };
 }
 
-function AdviserField({ department, initial }: { department: string; initial?: Applicant }) {
+function AdviserField({ department, departments, initial }: { department: string; departments: DepartmentRecord[]; initial?: Applicant }) {
+  const [adviserId, setAdviserId] = useState('');
   const { data = [], isLoading, isError, refetch } = useGetPublicAdvisersQuery(undefined, { skip: !!initial });
   if (initial) return <Field name="adviser" label="Assigned Adviser" value={initial.authority} readOnly />;
-  const groups = new Map<string, PublicAdviserOption[]>();
-  for (const adviser of data) {
-    const name = adviser.department?.trim() || 'Other departments';
-    if (!groups.has(name)) groups.set(name, []);
-    groups.get(name)!.push(adviser);
-  }
-  const names = [...groups.keys()].sort((a, b) =>
-    Number(b.toLowerCase() === department.toLowerCase()) - Number(a.toLowerCase() === department.toLowerCase())
-    || a.localeCompare(b));
+  const selected = data.some(a => String(a.faculty_id) === adviserId) ? adviserId : '';
   return (
     <div className="auth-field">
       <label htmlFor="adviser">Assigned Adviser</label>
-      <select id="adviser" name="adviser_id" defaultValue="" required aria-describedby="adviser-hint">
-        <option disabled value="">{isLoading ? 'Loading advisers…' : 'Select your Adviser'}</option>
-        {names.map(name => <optgroup key={name} label={name}>
-          {groups.get(name)?.map(a => <option key={a.faculty_id} value={a.faculty_id}>
-            {a.name}{a.title ? ` — ${a.title}` : ''}
-          </option>)}
-        </optgroup>)}
-      </select>
-      <p className="auth-hint" id="adviser-hint">You can select an Adviser from any department.</p>
+      <FacultySelector id="adviser" value={selected} onChange={setAdviserId}
+        department={department} departments={departments}
+        faculty={data.map(a => ({ ...a, facultyID: a.faculty_id }))}
+        isLoading={isLoading} placeholder={isLoading ? 'Loading advisers…' : 'Select your adviser'} />
+      <input type="hidden" name="adviser_id" value={selected} />
       {(isError || (!isLoading && !data.length)) &&
         <button type="button" className="auth-action" onClick={() => refetch()}>No advisers available. Try again</button>}
     </div>
@@ -161,6 +151,7 @@ export default function RegistrationForm({ kind, initial, cancel }: {
       }
       return go(2);
     }
+    if (student && !initial && !text('adviser_id')) return go(2, 'Select your assigned adviser.');
     if (student && rows.some(row => !row.name.trim())) return go(2, 'Enter a name for every proponent.');
     if (!student && !signature && !initial?.form?.has_signature) return go(2, 'Draw or upload your signature.');
     if (signature && signature.size > 5 * 1024 * 1024) return go(2, 'Choose a signature image smaller than 5 MB.');
@@ -247,7 +238,7 @@ export default function RegistrationForm({ kind, initial, cancel }: {
               {(isError || (!isLoading && !departments.length)) &&
                 <button type="button" className="auth-action" onClick={() => refetch()}>No departments available. Try again</button>}
             </div>
-            {student && <AdviserField department={department} initial={initial} />}
+            {student && <AdviserField department={department} departments={departments} initial={initial} />}
           </fieldset>
           <fieldset disabled={step !== 2} className="min-w-0">
             {student ? <Proponents rows={rows} change={setRows} /> :

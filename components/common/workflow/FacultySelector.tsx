@@ -5,7 +5,7 @@ import { Check, ChevronDown, ChevronRight, Search, SearchX, X } from 'lucide-rea
 import { useGetDepartmentsQuery, useGetFacultyQuery } from '@/redux/features/authApiSlice';
 import {
   departmentsMatch, facultyDepartmentValue, groupFacultyByDepartment, prioritizeDepartmentGroup,
-  type FacultyOptionLike, type FacultyDepartmentGroup,
+  type FacultyOptionLike, type FacultyDepartmentGroup, type DepartmentLike,
 } from './facultyGroups';
 
 export { canonicalDepartmentKey, departmentsMatch, type FacultyOptionLike } from './facultyGroups';
@@ -14,6 +14,7 @@ interface FacultySelectorBaseProps {
   id?: string;
   'aria-label'?: string;
   faculty?: FacultyOptionLike[];
+  departments?: DepartmentLike[];
   isLoading?: boolean;
   department?: string;
   restrictToDepartment?: boolean;
@@ -33,11 +34,11 @@ export interface FacultyMultiSelectorProps extends FacultySelectorBaseProps {
   onChange: (facultyIds: string[]) => void;
 }
 
-function useFacultyGroups({ faculty: supplied, department, restrictToDepartment, isLoading }: FacultySelectorBaseProps) {
+function useFacultyGroups({ faculty: supplied, departments: suppliedDepartments, department, restrictToDepartment, isLoading }: FacultySelectorBaseProps) {
   const accounts = useGetFacultyQuery(undefined, { skip: supplied !== undefined });
-  const records = useGetDepartmentsQuery();
+  const records = useGetDepartmentsQuery(undefined, { skip: suppliedDepartments !== undefined });
   const faculty = useMemo<FacultyOptionLike[]>(() => supplied ?? accounts.data ?? [], [supplied, accounts.data]);
-  const departments = useMemo(() => records.data ?? [], [records.data]);
+  const departments = useMemo(() => suppliedDepartments ?? records.data ?? [], [suppliedDepartments, records.data]);
   const groups = useMemo(() => {
     const all = groupFacultyByDepartment(faculty, departments);
     if (!department) return all;

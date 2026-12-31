@@ -19,7 +19,6 @@ export default function AcademicRegistrationPage() {
         <DashboardHeader
           eyebrow="Student registration"
           title="Academic Registration"
-          subtitle="Choose your department, assigned Adviser, and proponents. This is separate from login account activation: the Adviser approval below is what authorizes the Panel Nomination and defense workflow."
         />
         <StudentRegistrationCard />
       </DashboardShell>

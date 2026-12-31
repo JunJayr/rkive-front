@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { FiClipboard, FiEye, FiPlus, FiSend, FiTrash2, FiUsers } from 'react-icons/fi';
+import { FiEye, FiPlus, FiSend, FiTrash2, FiUsers } from 'react-icons/fi';
 
 import { ActionSpinner, Notice, StatusBadge } from '@/components/common/Feedback';
 import ReviewQueue from './ReviewQueue';
@@ -85,7 +85,7 @@ interface ProponentRow { id: number; name: string; email: string; student_number
 
 export function StudentRegistrationCard() {
   const { data: registration, isLoading, refetch } = useGetStudentRegistrationQuery();
-  const { data: faculty = [] } = useGetFacultyQuery();
+  const { data: faculty = [], isLoading: loadingFaculty } = useGetFacultyQuery();
   const [submitRegistration, { isLoading: submitting }] = useSubmitStudentRegistrationMutation();
   const [department, setDepartment] = useState('');
   const [adviserId, setAdviserId] = useState('');
@@ -136,11 +136,11 @@ export function StudentRegistrationCard() {
       .filter((row) => row.name.trim())
       .map((row) => ({ name: row.name.trim(), email: row.email.trim(), student_number: row.student_number.trim() }));
     if (!department.trim()) { setNotice({ tone: 'error', text: 'Department is required.' }); return; }
-    if (!adviserId) { setNotice({ tone: 'error', text: 'Select your assigned Adviser. Only that adviser can approve this registration.' }); return; }
+    if (!adviserId) { setNotice({ tone: 'error', text: 'Select your assigned adviser.' }); return; }
     if (cleaned.length < 1) { setNotice({ tone: 'error', text: 'Add at least one proponent (yourself as lead is added automatically if omitted).' }); return; }
+    if (status === 'approved' && !window.confirm('Resubmit for adviser review? Panel Nomination will be locked until approval.')) return;
     try {
       await submitRegistration({ department: department.trim(), adviser_id: Number(adviserId), proponents: cleaned }).unwrap();
-      setNotice({ tone: 'success', text: 'Academic registration submitted. Your assigned Adviser will approve, reject, or request revision.' });
       loadedMarker.current = '';
       await refetch();
     } catch (error) {
@@ -158,29 +158,12 @@ export function StudentRegistrationCard() {
 
   return (
     <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Student academic registration">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="flex items-center gap-2 font-sans text-base font-bold text-ink">
-            <FiClipboard /> Academic registration
-          </h3>
-          <p className="mt-1 max-w-2xl text-xs leading-5 text-mutedSlate">
-            Account activation (email verification) only lets you sign in. Academic registration is a
-            separate step: your assigned Adviser must approve it before you can submit a Panel
-            Nomination or defense application.
-          </p>
-        </div>
-        <StatusBadge status={status} />
-      </div>
-
-      {registration ? (
+      {status === 'submitted' && <Notice tone="warning" title="Awaiting adviser approval" />}
+      {registration && !formVisible ? (
         <dl className="grid gap-2 rounded-xl border-brandBorder bg-brandSurface/60 p-4 text-xs sm:grid-cols-2">
           <div><dt className="font-bold text-mutedSlate">Department</dt><dd className="mt-0.5 text-ink">{registration.department || '—'}</dd></div>
           <div><dt className="font-bold text-mutedSlate">Assigned Adviser</dt><dd className="mt-0.5 text-ink">{registration.adviser_name || 'Not selected yet'}</dd></div>
           <div><dt className="font-bold text-mutedSlate">Submitted</dt><dd className="mt-0.5 text-ink">{formatDateTime(registration.submitted_at)}</dd></div>
-          <div><dt className="font-bold text-mutedSlate">Adviser decision</dt><dd className="mt-0.5 text-ink">{registration.approved_at ? formatDateTime(registration.approved_at) : status === 'submitted' ? 'Awaiting Adviser review' : '—'}</dd></div>
-          {!!registration.reason && (
-            <div className="sm:col-span-2"><dt className="font-bold text-danger">Adviser reason</dt><dd className="mt-0.5 text-[#9c2b2b]">{registration.reason}</dd></div>
-          )}
           {!!registration.proponents?.length && (
             <div className="sm:col-span-2">
               <dt className="font-bold text-mutedSlate">Proponents</dt>
@@ -196,22 +179,19 @@ export function StudentRegistrationCard() {
         </dl>
       ) : null}
 
-      {status === 'submitted' && (
-        <Notice tone="warning" title="Awaiting Adviser approval" message="Your assigned Adviser reviews this registration. You will be notified of the decision here and in your notifications." />
-      )}
       {status === 'approved' && (
-        <Notice tone="success" title="Academic registration approved" message="You may now proceed to the Panel Nomination and defense workflow. If details below need correction, resubmitting sends the registration back to your Adviser for re-review and locks Panel Nomination until it is approved again." />
+        <Notice tone="success" title="Academic registration approved" />
       )}
       {(status === 'rejected' || status === 'revision_required') && (
         <Notice
           tone="error"
           title="Registration returned — corrections needed"
-          message={`Your assigned Adviser returned this registration${registration?.reason ? `: ${registration.reason}` : ''}. Please correct the details below and resubmit for Adviser approval. Panel Nomination and defense applications remain locked until approval.`}
+          message={registration?.reason || undefined}
         />
       )}
 
       {formVisible && (
-        <div className="space-y-4 border-t border-brandBorder pt-4">
+        <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="student-reg-department" className={labelClass}>Department *</label>
@@ -227,13 +207,13 @@ export function StudentRegistrationCard() {
               <FacultySelector
                 id="student-reg-adviser"
                 faculty={adviserOptions}
+                isLoading={loadingFaculty}
                 value={adviserId}
                 onChange={setAdviserId}
                 department={department}
                 disabled={submitting}
                 placeholder="Select your adviser"
               />
-              <p className="rk-hint">Only linked Panel / Adviser accounts can approve registrations. Advisers from all departments are listed, grouped by department — your department’s advisers appear first, but any eligible adviser may be assigned.</p>
             </div>
           </div>
 
@@ -276,7 +256,7 @@ export function StudentRegistrationCard() {
           </div>
 
           <button type="button" onClick={() => void submit()} disabled={submitting} className="rk-btn-primary inline-flex items-center gap-2 disabled:opacity-50">
-            {submitting ? <Spinner sm /> : <><FiSend size={15} /> {status === 'approved' ? 'Resubmit for adviser re-review' : 'Submit academic registration'}</>}
+            {submitting ? <Spinner sm /> : <><FiSend size={15} /> {status === 'approved' ? 'Resubmit for review' : 'Submit academic registration'}</>}
           </button>
         </div>
       )}
