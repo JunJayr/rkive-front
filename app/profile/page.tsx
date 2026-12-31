@@ -291,7 +291,7 @@ export default function ProfilePage() {
                   onClick={() => void saveSignature()}
                   disabled={busy || !newSignatureFile}
                 >
-                  {savingSignature ? <Spinner sm /> : <><FiUploadCloud size={15} aria-hidden /> Save signature</>}
+                  {savingSignature ? <Spinner sm className="text-current" /> : <><FiUploadCloud size={15} aria-hidden /> Save signature</>}
                 </button>
                 {profile?.has_signature ? (
                   confirmRemove ? (
@@ -336,7 +336,7 @@ export default function ProfilePage() {
                 </label>
               </div>
               <button type="button" className="rk-btn-primary" onClick={() => void savePassword()} disabled={changingPassword || busy}>
-                {changingPassword ? <Spinner sm /> : <FiSave size={15} aria-hidden />} Update password
+                {changingPassword ? <Spinner sm className="text-current" /> : <FiSave size={15} aria-hidden />} Update password
               </button>
               {passwordNotice ? <Notice tone={passwordNotice.tone} title="Password" message={passwordNotice.text} /> : null}
             </section>

@@ -43,8 +43,8 @@ export default function UserDashboardPage() {
   const { data, isLoading } = useSearchManuscriptsQuery({ sort: 'newest' } as any);
   const { data: workflowStatus, isLoading: workflowLoading } = useGetWorkflowStatusQuery(undefined, { pollingInterval: 30000 });
   const { data: me } = useRetrieveUserQuery();
-  const { data: registration } = useGetStudentRegistrationQuery();
-  const { data: myApplications = [] } = useGetApplicationsQuery({ scope: 'mine' }, { pollingInterval: 30000, refetchOnMountOrArgChange: true });
+  const { data: registration, isLoading: loadingRegistration } = useGetStudentRegistrationQuery();
+  const { data: myApplications = [], isLoading: loadingApplications } = useGetApplicationsQuery({ scope: 'mine' }, { pollingInterval: 30000, refetchOnMountOrArgChange: true });
 
   const recent = (Array.isArray(data) ? data : (data as any)?.results ?? []).slice(0, 5);
   const stages = workflowStatus?.stages ?? [];
@@ -182,25 +182,28 @@ export default function UserDashboardPage() {
         <section className="mb-6 grid gap-4 sm:grid-cols-3" aria-label="Your progress at a glance">
           <StatCard
             label="Academic Registration"
+            loading={loadingRegistration}
             value={<span className="capitalize">{registrationLabel}</span>}
             icon={GraduationCap}
-            tone={registrationApproved ? 'success' : 'navy'}
+            tone={registrationApproved ? 'success' : 'warning'}
             detail={registration?.department || 'Complete registration to unlock the workflow'}
             href="/user/academic-registration"
           />
           <StatCard
             label="Workflow stages approved"
+            loading={workflowLoading}
             value={stages.length ? `${approvedStages} / ${stages.length}` : approvedStages}
             icon={Route}
-            tone="navy"
+            tone="primary"
             detail={nextStage ? `Next: ${nextStage.label}` : 'All stages complete'}
             href="/user/defense-application"
           />
           <StatCard
             label="Upcoming defenses"
+            loading={loadingApplications}
             value={schedules.length}
             icon={CalendarDays}
-            tone="gold"
+            tone="purple"
             detail={nextSchedule ? defenseStart(nextSchedule) : 'No schedules yet'}
             href="/user/schedule"
           />

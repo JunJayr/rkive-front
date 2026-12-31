@@ -2,12 +2,13 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { ArrowUpRight, Search } from 'lucide-react';
 import { useAppSelector } from '@/redux/hooks';
 import { useGetApplicationsQuery, useGetFacultyWorkloadQuery, useRemindAdviserMutation, type WorkflowApplication } from '@/redux/features/authApiSlice';
 import { workflowErrorText } from '../workflow/errors';
 import { groupApplications, orderedFaculty, workloadTotal } from './workspaceData';
 import Drawer from '../workflow/Drawer';
-import { StatusBadge } from '../Feedback';
+import { StatusBadge, RouteSkeleton, EmptyState } from '../Feedback';
 import { Metrics } from './Metrics';
 
 const stages = ['concept', 'proposal', 'final'];
@@ -46,7 +47,7 @@ export default function DepartmentReports({ directory, initialStage }: { directo
   const applications = useGetApplicationsQuery({ scope: 'department' }, { ...options, skip: directory });
   const source = directory ? workload : applications;
   if (source.isError) return <button className="rk-btn-secondary" onClick={() => source.refetch()}>Could not load records. Retry</button>;
-  if (source.isLoading) return <p role="status">Loading records…</p>;
+  if (source.isLoading) return <RouteSkeleton compact label="Loading records" />;
   const needle = search.trim().toLowerCase();
   const faculty = orderedFaculty(workload.currentData ?? []);
   const people = faculty.filter(row => (!department || row.department === department)
@@ -92,22 +93,19 @@ export default function DepartmentReports({ directory, initialStage }: { directo
       </div>
     </>}
     <div className="rk-card overflow-hidden" onChangeCapture={() => setPage(1)}>
-    <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-      <div>
-        <h2 className="text-lg font-semibold text-brandNavy">{directory ? dean ? 'College faculty workload' : 'Department faculty workload' : 'Department research progress'}</h2>
-        <p className="mt-1 max-w-2xl text-sm text-mutedSlate">{directory
-          ? `Counts show active research groups${dean ? ' across departments' : ' in your department'}. Select a faculty name to view active and completed groups.`
-          : 'Furthest defense stage per nomination. Unlinked applications appear separately. Completed means final defense approved.'}</p>
-      </div>
-    </div>
+    {!directory && <div className="p-5">
+      <h2 className="text-lg font-semibold text-brandNavy">Department research progress</h2>
+      <p className="mt-1 max-w-2xl text-sm text-mutedSlate">Furthest defense stage per nomination. Unlinked applications appear separately. Completed means final defense approved.</p>
+    </div>}
     {!directory && <div className="flex flex-wrap gap-2 px-5 pb-3 print:hidden">
       {['All groups','Pending 7+ days','Completed'].map(label => <button key={label} aria-pressed={label === tab}
         className={`rounded-lg px-3 py-2 text-sm font-semibold ${tab === label ? 'bg-brandNavy text-white' : 'bg-brandSurface text-brandNavy'}`}
         onClick={() => { setTab(label); setPage(1); }}>{label}</button>)}
     </div>}
-    <div className="flex flex-wrap items-end gap-3 border-y border-brandBorder bg-brandSurface/60 p-5 print:hidden">
+    <div className="flex flex-wrap items-end gap-3 border-b border-brandBorder p-5 print:hidden">
       <label className="min-w-0 flex-auto"><span className="rk-label">Search</span>
-        <input className="rk-input" type="search" placeholder={directory ? dean ? 'Name or department' : 'Faculty name' : 'Title, researcher or adviser'} value={search} onChange={e => setSearch(e.target.value)} /></label>
+        <span className="relative block"><Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mutedSlate" />
+        <input className="rk-input !pl-9" type="search" placeholder={directory ? dean ? 'Name or department' : 'Faculty name' : 'Title, researcher or adviser'} value={search} onChange={e => setSearch(e.target.value)} /></span></label>
       <label><span className="rk-label">Sort</span><select className="rk-input" value={sort} onChange={e=>setSort(e.target.value)}>
         {(directory ? ['Workload','Name'] : ['Newest','Oldest','Title']).map(item => <option key={item}>{item}</option>)}
       </select></label>
@@ -140,8 +138,10 @@ export default function DepartmentReports({ directory, initialStage }: { directo
           {(directory ? ['Faculty', ...(dean ? ['Department'] : []), 'Adviser', 'Panel chair', 'Panel member', 'Active groups'] : ['Research title','Adviser','Progress','Status','Submitted']).map(label => <th className="px-5 py-3" key={label}>{label}</th>)}
         </tr></thead>
         <tbody className="divide-y divide-brandBorder">
-          {directory ? people.slice(start, start+10).map(f => <tr key={f.id} className="hover:bg-brandSurface">
-            <td className="px-5 py-4"><Link className="font-semibold text-brandNavy underline underline-offset-4" href={`/faculty/directory/${f.id}`}>{f.name}</Link></td>
+          {directory ? people.slice(start, start+10).map(f => <tr key={f.id} className="group transition-colors hover:bg-blue-50 focus-within:bg-blue-50">
+            <td><Link className="flex items-center gap-2 px-5 py-4 font-semibold text-brandNavy group-hover:text-blue-700 focus-visible:text-blue-700" href={`/faculty/directory/${f.id}`}>{f.name}
+              <ArrowUpRight size={16} aria-hidden className="shrink-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:hover)]:opacity-0" />
+            </Link></td>
             {dean && <td className="px-5 py-4">{f.department}</td>}
             {[f.adviser, f.chair, f.member, workloadTotal(f)].map((cell,j) =>
               <td key={j} className="px-5 py-4 last:font-semibold">{cell}</td>)}
@@ -160,7 +160,7 @@ export default function DepartmentReports({ directory, initialStage }: { directo
         </tbody>
       </table>
     </div>
-    {!count && <p className="p-6 text-center text-sm text-mutedSlate">No records match these filters.</p>}
+    {!count && <div className="p-5"><EmptyState title="No matching records" description="Try another search or change your filters." /></div>}
     {count > 10 && <div className="flex flex-wrap items-center justify-end gap-3 border-t border-brandBorder p-4 text-sm print:hidden">
       {start+1}–{Math.min(start+10,count)} of {count}
       <button className="rk-btn-secondary" disabled={!start} onClick={()=>setPage(current-1)}>Previous</button>

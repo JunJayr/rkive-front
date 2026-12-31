@@ -1,57 +1,44 @@
-'use client';
-
 import Link from 'next/link';
-import type { ComponentType, ReactNode } from 'react';
+import { ArrowUpRight, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 
-type IconType = ComponentType<{ size?: number; className?: string; 'aria-hidden'?: boolean }>;
-
-const TONES: Record<string, string> = {
-  navy: 'bg-brandNavy-50 text-brandNavy',
-  gold: 'bg-brandGold/15 text-[#8a6d1f]',
-  success: 'bg-success/10 text-success',
-  warning: 'bg-warning/15 text-[#a86a0a]',
-  danger: 'bg-danger/10 text-danger',
+const tones = {
+  primary: 'bg-brandGold text-brandNavy',
+  navy: 'bg-blue-50 text-blue-700',
+  gold: 'bg-amber-50 text-amber-800',
+  success: 'bg-emerald-50 text-emerald-700',
+  warning: 'bg-orange-50 text-orange-700',
+  danger: 'bg-rose-50 text-rose-700',
+  teal: 'bg-teal-50 text-teal-700',
+  purple: 'bg-violet-50 text-violet-700',
 };
+export type CardTone = keyof typeof tones;
 
-/**
- * Compact dashboard statistic. Label sits above the value; the icon is a
- * quiet tinted tile, not a banner. Values must come from real API data.
- * Renders as a link when `href` is provided.
- */
-export default function StatCard({
-  label,
-  value,
-  icon: Icon,
-  detail,
-  href,
-  tone = 'navy',
-}: {
+export default function StatCard({ label, value, icon: Icon, detail, href, tone = 'navy', loading }: {
   label: string;
   value: ReactNode;
-  icon: IconType;
+  icon: LucideIcon;
   detail?: string;
   href?: string;
-  tone?: 'navy' | 'gold' | 'success' | 'warning' | 'danger';
+  tone?: CardTone;
+  loading?: boolean;
 }) {
-  const body = (
-    <>
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-mutedSlate">{label}</p>
-        <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${TONES[tone]}`}>
-          <Icon size={16} aria-hidden />
-        </span>
-      </div>
-      <p className="mt-2 font-sans text-[26px] font-bold leading-none tracking-tight text-ink">{value}</p>
-      {detail ? <p className="mt-2 truncate text-xs text-mutedSlate" title={detail}>{detail}</p> : null}
-    </>
-  );
-
-  if (href) {
-    return (
-      <Link href={href} className="rk-card block p-4 transition hover:border-brandNavy-200 hover:shadow-rk-md sm:p-5">
-        {body}
-      </Link>
-    );
-  }
-  return <div className="rk-card p-4 sm:p-5">{body}</div>;
+  const primary = tone === 'primary';
+  const style = `min-w-0 rounded-2xl border p-4 shadow-sm sm:p-5 ${
+    primary ? 'border-brandNavy bg-brandNavy text-white' : 'border-brandBorder bg-white text-brandNavy'}`;
+  const body = <>
+    <div className="flex items-center justify-between">
+      <span className={`grid size-9 place-items-center rounded-xl ${tones[tone]}`}><Icon size={19} aria-hidden /></span>
+      {href && <ArrowUpRight size={17} aria-hidden className="opacity-50 group-hover:opacity-100" />}
+    </div>
+    <div className={`mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 ${detail ? 'flex-col' : 'flex-col sm:flex-row'}`}>
+      {loading ? <span role="status" aria-label={`Loading ${label}`} className="rk-skeleton h-8 w-14" /> :
+        <strong className="max-w-full break-words text-2xl tabular-nums sm:text-3xl">{value}</strong>}
+      <span className={`text-sm font-medium ${primary ? 'text-blue-100' : 'text-slate-600'}`}>{label}</span>
+    </div>
+    {detail && (loading ? <div className="rk-skeleton mt-2 h-4 w-3/4" /> :
+      <p className={`mt-2 text-xs ${primary ? 'text-blue-100' : 'text-mutedSlate'}`}>{detail}</p>)}
+  </>;
+  return href ? <Link href={href} className={`${style} group block transition hover:shadow-md motion-safe:hover:-translate-y-0.5`}>{body}</Link>
+    : <div className={style}>{body}</div>;
 }

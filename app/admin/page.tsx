@@ -2,6 +2,7 @@
 
 import {
   BookOpen,
+  UsersRound,
   CheckCircle2,
   FileText,
   Shield,
@@ -24,17 +25,17 @@ export default function AdminDashboard() {
   const { data: users = [], isLoading: loadingUsers } = useListUsersQuery();
 
   const overviewConfig = [
-    { label: 'Total accounts', value: users.length, icon: Users, detail: 'Registered RKIVE users', tone: 'navy' as const },
-    { label: 'Research groups', value: documentCount?.research_groups ?? 0, icon: Users, detail: 'Distinct research titles', tone: 'navy' as const },
+    { label: 'Total accounts', value: users.length, icon: Users, detail: 'Registered RKIVE users', tone: 'primary' as const },
+    { label: 'Research groups', value: documentCount?.research_groups ?? 0, icon: UsersRound, detail: 'Distinct research titles', tone: 'teal' as const },
     { label: 'Pending reviews', value: documentCount?.pending_reviews ?? 0, icon: FileText, detail: 'Awaiting decisions', tone: 'warning' as const },
     { label: 'Completed defenses', value: documentCount?.completed_defenses ?? 0, icon: CheckCircle2, detail: 'Final defense records', tone: 'success' as const },
-    { label: 'Published manuscripts', value: documentCount?.published_manuscripts ?? 0, icon: BookOpen, detail: 'Approved in repository', tone: 'navy' as const },
+    { label: 'Published manuscripts', value: documentCount?.published_manuscripts ?? 0, icon: BookOpen, detail: 'Approved in repository', tone: 'purple' as const },
   ];
 
   if (loadingStats || loadingUsers) {
     return (
       <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
-        <RouteSkeleton label="Loading academic operations" />
+        <RouteSkeleton cards={5} label="Loading academic operations" />
       </DashboardShell>
     );
   }

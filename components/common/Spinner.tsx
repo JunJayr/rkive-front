@@ -1,5 +1,5 @@
 import cn from 'classnames';
-import { ImSpinner3 } from 'react-icons/im';
+import { LoaderCircle } from 'lucide-react';
 
 interface Props {
   sm?: boolean;
@@ -22,9 +22,9 @@ export default function Spinner({ sm, md, lg, className, label = 'Loading' }: Pr
   );
 
   return (
-    <div role="status" aria-live="polite" className="inline-flex items-center justify-center">
-      <ImSpinner3 className={iconClassName} aria-hidden="true" />
+    <span role="status" aria-live="polite" className="inline-flex items-center justify-center">
+      <LoaderCircle className={iconClassName} aria-hidden="true" />
       <span className="sr-only">{label}</span>
-    </div>
+    </span>
   );
 }

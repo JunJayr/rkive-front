@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
-import { ArrowUpRight, CalendarDays, CheckCircle2, ChevronRight, Clock3, Files, GraduationCap, ListChecks, Users, type LucideIcon } from 'lucide-react';
+import { CalendarDays, CheckCircle2, ChevronRight, Clock3, Files, GraduationCap, ListChecks, Users, type LucideIcon } from 'lucide-react';
+import StatCard from '../workflow/StatCard';
+import { RouteSkeleton } from '../Feedback';
 import { FACULTY_ROLES, ROLE_LABELS, type FacultyRole } from '@/constants/rbac';
 import { useAppSelector } from '@/redux/hooks';
 import { useGetFacultyWorkloadQuery, useGetPanelSchedulesQuery, useGetPanelStudentsQuery, useGetPublicDepartmentsQuery, type WorkflowApplication } from '@/redux/features/authApiSlice';
@@ -21,7 +23,7 @@ const titles = { dashboard: 'Dashboard', tasks: 'My tasks', calendar: 'Defense C
 const refresh = { pollingInterval: 30000, refetchOnMountOrArgChange: true };
 
 export default function WorkspaceDashboard({ page = 'dashboard' }: { page?: Page }) {
-  return <Suspense fallback={<p role="status">Loading workspace…</p>}><Workspace page={page} /></Suspense>;
+  return <Suspense fallback={<RouteSkeleton label="Loading workspace" />}><Workspace page={page} /></Suspense>;
 }
 
 function Workspace({ page }: { page: Page }) {
@@ -86,20 +88,12 @@ function Workspace({ page }: { page: Page }) {
         Some workspace data could not be loaded. <button className="font-bold underline" onClick={() => window.location.reload()}>Retry</button>
       </div>}
       {dashboard && <div className={`mb-5 grid grid-cols-2 gap-3 lg:gap-5 ${cards.length === 5 ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}>
-        {cards.map(({ label, value, icon: Icon, href }, i) => (
-          <Link key={label} href={href} className={`group rounded-2xl border p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:p-5 ${i ? 'border-brandBorder bg-white text-brandNavy' : 'border-brandNavy bg-brandNavy text-white'}`}>
-            <div className="flex items-center justify-between">
-              <span className={`grid size-9 place-items-center rounded-xl ${i ? 'bg-brandNavy-50' : 'bg-brandGold text-brandNavy'}`}><Icon size={19} aria-hidden /></span>
-              <ArrowUpRight className="opacity-50 group-hover:opacity-100" size={17} aria-hidden />
-            </div>
-            <div className="mt-3 flex flex-col flex-wrap items-baseline gap-x-3 gap-y-1 sm:flex-row">
-              <strong className="text-3xl tabular-nums">{value ?? '—'}</strong>
-              <span className={`text-sm font-medium ${i ? 'text-slate-600' : 'text-blue-100'}`}>{label}</span>
-            </div>
-          </Link>
-        ))}
+        {cards.map(({ label, value, icon, href }) => <StatCard key={label} label={label} icon={icon} href={href}
+          value={value ?? '—'} loading={value === undefined && !needsRetry}
+          tone={icon === ListChecks ? 'primary' : icon === Users ? 'teal' : icon === Clock3 ? 'warning'
+            : icon === CalendarDays ? 'purple' : icon === Files ? 'gold' : 'navy'} />)}
       </div>}
-      {page === 'calendar' ? calendarPending && !needsRetry ? <p role="status">Loading calendar…</p> :
+      {page === 'calendar' ? calendarPending && !needsRetry ? <RouteSkeleton compact cards={0} label="Loading calendar" /> :
         <ScheduleCalendar key={view} schedules={schedules} initialWeek={params.get('range') === 'week'} initialEvent={Number(params.get('event')) || undefined}
           applicationHref={id => apps.some(a => a.application_id === id) ? `/faculty/approvals?id=${id}`
             : college.some(a => a.application_id === id) ? `/faculty/all-applications?id=${id}` : `/faculty/students/${id}`} /> :
@@ -152,7 +146,7 @@ function Workspace({ page }: { page: Page }) {
               actions={<Link className="rk-link !text-xs" href="/faculty/directory">Directory →</Link>}>
               {!faculty.length && <p className="text-sm text-mutedSlate">{workload.isLoading ? 'Loading faculty…' : 'No workload data available.'}</p>}
               <ul className="space-y-3">{faculty.slice(0, 4).map(row => <li key={row.id} className="flex items-center gap-3 text-sm">
-                <Link href={`/faculty/directory/${row.id}`} className="min-w-0 flex-1 truncate font-medium text-brandNavy hover:underline">{row.name}</Link>
+                <Link href={`/faculty/directory/${row.id}`} className="min-w-0 flex-1 truncate rounded-md font-medium text-brandNavy hover:bg-blue-50 hover:text-blue-700">{row.name}</Link>
                 <span className="h-2 w-1/3 rounded-full bg-brandSurface"><span className="block h-full rounded-full bg-brandNavy-400"
                   style={{ width: `${100 * workloadTotal(row) / (workloadTotal(faculty[0]) || 1)}%` }} /></span>
                 <strong className="w-7 text-right">{workloadTotal(row)}</strong>

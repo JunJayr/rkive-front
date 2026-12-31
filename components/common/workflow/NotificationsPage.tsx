@@ -6,7 +6,8 @@ import { Bell, CheckCheck, Trash2, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 
 import PaginationBar from '@/components/common/panel/PaginationBar';
-import { ActionSpinner, EmptyState, Notice } from '@/components/common/Feedback';
+import { RouteSkeleton, EmptyState, Notice } from '@/components/common/Feedback';
+import Spinner from '../Spinner';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
 import Panel from '@/components/common/workflow/Panel';
@@ -143,7 +144,7 @@ export default function NotificationsPage({
             disabled={markingAll || unreadCount === 0}
             className="rk-btn-secondary rk-btn-sm inline-flex items-center gap-1.5 disabled:opacity-50"
           >
-            <CheckCheck size={14} aria-hidden /> Mark all as read
+            {markingAll ? <Spinner sm /> : <CheckCheck size={14} aria-hidden />} Mark all as read
           </button>
           <button
             type="button"
@@ -151,7 +152,7 @@ export default function NotificationsPage({
             disabled={clearing || !hasItems}
             className="rk-btn-secondary rk-btn-sm inline-flex items-center gap-1.5 text-danger disabled:opacity-50"
           >
-            <Trash2 size={14} aria-hidden /> Clear all
+            {clearing ? <Spinner sm /> : <Trash2 size={14} aria-hidden />} Clear all
           </button>
         </div>
       </DashboardHeader>
@@ -183,7 +184,7 @@ export default function NotificationsPage({
       {isError ? (
         <Notice tone="error" title="Notifications could not be loaded." message={workflowErrorText(error)} onRetry={() => void refetch()} />
       ) : isLoading ? (
-        <ActionSpinner label="Loading notifications" />
+        <RouteSkeleton compact cards={0} label="Loading notifications" />
       ) : !data?.results.length ? (
         <EmptyState
           title={status === 'unread' ? 'No unread notifications' : 'No notifications yet'}

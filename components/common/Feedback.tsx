@@ -42,21 +42,24 @@ export function ActionSpinner({ label = 'Working' }: { label?: string }) {
 
 export function RouteSkeleton({
   cards = 4,
+  compact = false,
   label = 'Loading page',
 }: {
   cards?: number;
+  compact?: boolean;
   label?: string;
 }) {
   return (
-    <div role="status" aria-label={label} className="mx-auto w-full max-w-7xl px-5 py-10 sm:px-8">
-      <div className="rk-skeleton h-4 w-40" />
-      <div className="rk-skeleton mt-4 h-10 w-2/3 max-w-xl" />
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div role="status" aria-label={label} className="mx-auto w-full max-w-[1440px]">
+      {!compact && <div className="mb-6 space-y-3">
+        <div className="rk-skeleton h-9 w-2/3 max-w-sm" />
+        <div className="rk-skeleton h-4 w-40" />
+      </div>}
+      <div className={`grid grid-cols-2 gap-4 ${cards === 5 ? 'xl:grid-cols-5' : cards === 3 ? 'sm:grid-cols-3' : 'lg:grid-cols-4'}`}>
         {Array.from({ length: cards }).map((_, index) => (
-          <div key={index} className="rk-card space-y-4 p-5">
+          <div key={index} className="rk-card space-y-3 p-5">
             <div className="rk-skeleton h-9 w-9 rounded-lg" />
-            <div className="rk-skeleton h-8 w-24" />
-            <div className="rk-skeleton h-4 w-full" />
+            <div className="rk-skeleton h-9 w-3/4" />
           </div>
         ))}
       </div>

@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { StatusBadge } from '../Feedback';
+import { RouteSkeleton, StatusBadge } from '../Feedback';
+import { CircleCheck, Clock3, GraduationCap } from 'lucide-react';
 import { GroupRoster } from '../workflow/ManagePanelRoster';
 import { useGetDepartmentStudentMonitorQuery } from '@/redux/features/authApiSlice';
 
@@ -12,14 +13,17 @@ export default function StudentMonitor() {
     refetchOnMountOrArgChange: true, pollingInterval: 30000,
   });
   const search = query.trim().toLowerCase();
+  if (isLoading) return <RouteSkeleton compact cards={3} label="Loading registrations" />;
   const rows = data.filter(row => (!status || row.status === status)
     && `${row.name} ${row.adviser}`.toLowerCase().includes(search));
   return (
     <section className="space-y-4 rounded-xl border border-brandBorder bg-white p-5">
       {!isLoading && !isError && <div className="grid grid-cols-3 gap-2">
-        {[['Total', ''], ['Approved', 'approved'], ['Pending', 'submitted']].map(([label, value]) =>
+        {([['Total', '', GraduationCap, 'bg-blue-50 text-blue-700'], ['Approved', 'approved', CircleCheck, 'bg-emerald-50 text-emerald-700'],
+          ['Pending', 'submitted', Clock3, 'bg-orange-50 text-orange-700']] as const).map(([label, value, Icon, color]) =>
           <button key={label} aria-pressed={status === value} onClick={() => setStatus(value)}
             className={`rounded-xl border p-3 text-left text-xs sm:p-5 sm:text-sm ${status === value ? 'border-brandNavy bg-brandNavy text-white' : 'border-brandBorder text-brandNavy'}`}>
+            <span className={`mb-2 grid size-8 place-items-center rounded-lg ${status === value ? 'bg-brandGold text-brandNavy' : color}`}><Icon size={17} aria-hidden /></span>
             {label}<strong className="mt-1 block text-2xl">{data.filter(row => !value || row.status === value).length}</strong>
           </button>)}
       </div>}
@@ -36,7 +40,6 @@ export default function StudentMonitor() {
         </select>
       </div>
       {isError ? <button className="rk-link" onClick={() => refetch()}>Could not load registrations. Retry</button>
-        : isLoading ? <p role="status">Loading registrations…</p>
         : !rows.length ? <p role="status">No matching registrations.</p>
         : <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">

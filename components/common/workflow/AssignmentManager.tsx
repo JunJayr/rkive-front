@@ -1,4 +1,5 @@
 'use client';
+import Spinner from '../Spinner';
 
 import { useMemo, useState } from 'react';
 import { FiRefreshCw, FiTrash2, FiUsers, FiX } from 'react-icons/fi';
@@ -330,7 +331,7 @@ export default function AssignmentManager({
               >
                 <FiRefreshCw size={15} aria-hidden />
                 {busy
-                  ? 'Saving…'
+                  ? <><Spinner sm className="text-current" /> Saving…</>
                   : dialog.kind === 'remove'
                     ? 'Confirm removal'
                     : canDirectFor(dialog.assignment)

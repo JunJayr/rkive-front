@@ -6,6 +6,7 @@ import Drawer from './Drawer';
 import { toast } from 'react-toastify';
 import { useGetRosterGroupsQuery, useUpdateRosterMutation, type RosterGroup } from '@/redux/features/authApiSlice';
 import { FacultySelector } from './FacultySelector';
+import Spinner from '../Spinner';
 
 const keyOf = (g: RosterGroup) => `${g.student_id}:${g.nomination_id ?? 'new'}`;
 const label = (i: number) => i === 0 ? 'Adviser' : i === 1 ? 'Panel Chair' : 'Member';
@@ -71,7 +72,7 @@ export function RosterEditor({ group, saved, cancel }: {
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     <div className="flex flex-wrap gap-2">
       <button className="rk-btn-primary disabled:opacity-50" disabled={isLoading || !changed || !valid || ((restart || transfer) && !reason.trim())}>
-        {isLoading ? 'Saving…' : restart ? 'Save and restart approval' : 'Save roster'}
+        {isLoading ? <><Spinner sm className="text-white" /> Saving…</> : restart ? 'Save and restart approval' : 'Save roster'}
       </button>
       {cancel && <button type="button" className="rk-btn-secondary" disabled={isLoading} onClick={cancel}>Cancel</button>}
     </div>

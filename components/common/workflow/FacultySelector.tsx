@@ -1,35 +1,23 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { FiCheck, FiChevronDown, FiSearch, FiX } from 'react-icons/fi';
-
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronDown, ChevronRight, Search, SearchX, X } from 'lucide-react';
+import { useGetDepartmentsQuery, useGetFacultyQuery } from '@/redux/features/authApiSlice';
 import {
-  useGetDepartmentsQuery,
-  useGetFacultyQuery,
-  type DepartmentRecord,
-} from '@/redux/features/authApiSlice';
-import {
-  canonicalDepartmentKey,
-  departmentsMatch,
-  facultyDepartmentValue,
-  groupFacultyByDepartment,
-  prioritizeDepartmentGroup,
-  type FacultyOptionLike,
+  departmentsMatch, facultyDepartmentValue, groupFacultyByDepartment, prioritizeDepartmentGroup,
+  type FacultyOptionLike, type FacultyDepartmentGroup,
 } from './facultyGroups';
 
-export type { FacultyOptionLike } from './facultyGroups';
+export { canonicalDepartmentKey, departmentsMatch, type FacultyOptionLike } from './facultyGroups';
 
 interface FacultySelectorBaseProps {
   id?: string;
   'aria-label'?: string;
-  /** Faculty options; fetched from the existing endpoint when omitted. */
   faculty?: FacultyOptionLike[];
   isLoading?: boolean;
-  /** Current form department: prioritised, or enforced when restricted. */
   department?: string;
   restrictToDepartment?: boolean;
   disabled?: boolean;
-  /** Faculty IDs that cannot be selected (for example already on a roster). */
   disabledIds?: Array<number | string>;
   placeholder?: string;
   searchPlaceholder?: string;
@@ -45,366 +33,213 @@ export interface FacultyMultiSelectorProps extends FacultySelectorBaseProps {
   onChange: (facultyIds: string[]) => void;
 }
 
-function useFacultyGroups(
-  facultyProp?: FacultyOptionLike[],
-  facultyLoading?: boolean,
-) {
-  const { data: fetchedFaculty = [], isLoading: facultyFetching } = useGetFacultyQuery();
-  const { data: departments = [], isLoading: departmentsFetching } = useGetDepartmentsQuery();
-  const faculty = useMemo<FacultyOptionLike[]>(
-    () => (facultyProp ?? fetchedFaculty) as FacultyOptionLike[],
-    [facultyProp, fetchedFaculty],
-  );
-  const departmentRecords = useMemo<DepartmentRecord[]>(
-    () => departments as DepartmentRecord[],
-    [departments],
-  );
-  const groups = useMemo(
-    () => groupFacultyByDepartment(faculty, departmentRecords),
-    [faculty, departmentRecords],
-  );
-  return {
-    faculty,
-    departments: departmentRecords,
-    groups,
-    isLoading: facultyLoading ?? (facultyFetching || departmentsFetching),
+function useFacultyGroups({ faculty: supplied, department, restrictToDepartment, isLoading }: FacultySelectorBaseProps) {
+  const accounts = useGetFacultyQuery(undefined, { skip: supplied !== undefined });
+  const records = useGetDepartmentsQuery();
+  const faculty = useMemo<FacultyOptionLike[]>(() => supplied ?? accounts.data ?? [], [supplied, accounts.data]);
+  const departments = useMemo(() => records.data ?? [], [records.data]);
+  const groups = useMemo(() => {
+    const all = groupFacultyByDepartment(faculty, departments);
+    if (!department) return all;
+    return restrictToDepartment
+      ? all.filter(group => departmentsMatch(group.label, department, departments))
+      : prioritizeDepartmentGroup(all, department, departments);
+  }, [department, restrictToDepartment, departments, faculty]);
+  return { faculty, departments, groups,
+    loading: !!isLoading || accounts.isLoading || records.isLoading,
+    failed: accounts.isError || records.isError,
+    retry: () => {
+      if (accounts.isError) void accounts.refetch();
+      if (records.isError) void records.refetch();
+    },
   };
 }
 
-function visibleGroups(
-  groups: ReturnType<typeof groupFacultyByDepartment>,
-  query: string,
-  department: string | undefined,
-  restrictToDepartment: boolean | undefined,
-  departments: DepartmentRecord[],
-) {
+type Options = {
+  selected: Set<string>;
+  blocked: Set<string>;
+  disabled?: boolean;
+  choose: (id: string) => void;
+};
+
+function DepartmentOptions({ group, searching, selected, blocked, disabled, choose }: Options & {
+  group: FacultyDepartmentGroup; searching: boolean;
+}) {
+  const [expanded, setExpanded] = useState(searching);
+  const [limit, setLimit] = useState(10);
+  const listId = useId();
+  const available = group.faculty.filter(member => !blocked.has(String(member.facultyID))).length;
+  return <div className="border-b border-brandBorder/60 last:border-0">
+    <button type="button" disabled={disabled} aria-expanded={expanded} aria-controls={listId}
+      className="flex w-full items-center gap-2 rounded-lg px-2 py-3 text-left text-[13px] font-semibold text-brandNavy hover:bg-brandSurface aria-expanded:bg-blue-50"
+      onClick={() => setExpanded(!expanded)}>
+      <ChevronRight size={16} aria-hidden className={`shrink-0 transition-transform ${expanded ? 'rotate-90' : ''}`} />
+      <span className="min-w-0 flex-1 break-words">{group.label}</span>
+      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs tabular-nums">{available}<span className="sr-only"> available</span></span>
+    </button>
+    <div id={listId} hidden={!expanded}>
+      {expanded && <>
+        {!group.faculty.length && <p className="p-3 text-xs text-mutedSlate">No faculty listed.</p>}
+        {group.faculty.slice(0, limit).map(member => {
+          const id = String(member.facultyID);
+          const active = selected.has(id);
+          return <button type="button" key={id} aria-pressed={active} disabled={disabled || blocked.has(id)}
+            className="flex w-full items-center justify-between gap-2 rounded-lg py-2.5 pl-8 pr-3 text-left text-sm text-ink enabled:hover:bg-blue-50 disabled:cursor-not-allowed disabled:text-mutedSlate aria-pressed:bg-teal-50 aria-pressed:font-semibold aria-pressed:text-teal-800"
+            onClick={() => choose(id)}>
+            <span className="min-w-0 break-words">{member.name}{member.title && ` (${member.title})`}</span>
+            {active ? <Check size={16} className="shrink-0" aria-hidden /> : blocked.has(id) && <span className="text-xs">Unavailable</span>}
+          </button>;
+        })}
+        {group.faculty.length > limit && <button type="button" disabled={disabled} onClick={() => setLimit(limit + 10)}
+          className="w-full rounded-lg py-2.5 text-xs font-semibold text-blue-700 hover:bg-blue-50">
+          Show more ({group.faculty.length - limit} remaining)
+        </button>}
+      </>}
+    </div>
+  </div>;
+}
+
+function FacultyOptions({ data, props, selected, choose }: {
+  data: ReturnType<typeof useFacultyGroups>; props: FacultySelectorBaseProps;
+  selected: string[]; choose: (id: string) => void;
+}) {
+  const [query, setQuery] = useState('');
   const term = query.trim().toLowerCase();
-  let result = groups;
-  if (restrictToDepartment && department) {
-    result = result.filter((group) => departmentsMatch(group.label, department, departments));
-  } else if (department) {
-    result = prioritizeDepartmentGroup(result, department, departments);
-  }
-  if (!term) return result;
-  return result
-    .map((group) => {
-      if (group.label.toLowerCase().includes(term)) return group;
-      return {
-        ...group,
-        faculty: group.faculty.filter(
-          (member) =>
-            member.name.toLowerCase().includes(term)
-            || (member.title || '').toLowerCase().includes(term),
-        ),
-      };
-    })
-    .filter((group) => group.faculty.length > 0);
+  const blocked = new Set(props.disabledIds?.map(String));
+  const chosen = new Set(selected);
+  const visible = !term ? data.groups : data.groups.map(group => group.label.toLowerCase().includes(term)
+    ? group : { ...group, faculty: group.faculty.filter(member =>
+      `${member.name} ${member.title || ''}`.toLowerCase().includes(term)) }
+  ).filter(group => group.faculty.length);
+  return <>
+    <div className="relative shrink-0 border-b border-brandBorder p-2">
+      <Search size={16} aria-hidden className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-mutedSlate" />
+      <input type="search" disabled={props.disabled} value={query}
+        onChange={event => setQuery(event.target.value)}
+        onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }}
+        placeholder={props.searchPlaceholder || 'Search faculty by name…'} aria-label="Search faculty by name"
+        className="rk-input !pl-9" />
+    </div>
+    <div key={term} className="rk-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5">
+      {data.loading ? <div role="status" aria-label="Loading faculty" className="space-y-2 p-2">
+        {[1, 2, 3].map(i => <div key={i} className="rk-skeleton h-10" />)}
+      </div> : data.failed ? <button type="button" className="rk-link p-3" onClick={data.retry}>Could not load faculty. Retry</button>
+        : !visible.length || !data.faculty.length ? <div role="status" className="p-5 text-center text-sm text-mutedSlate">
+          <SearchX aria-hidden size={22} className="mx-auto mb-2" />
+          {term ? 'No matching faculty. Try another name.' : 'No faculty available.'}
+        </div> : visible.map(group => <DepartmentOptions key={group.key} group={group} searching={!!term}
+          blocked={blocked} selected={chosen} disabled={props.disabled} choose={choose} />)}
+    </div>
+  </>;
 }
 
-function FacultyRowLabel({ member }: { member: FacultyOptionLike }) {
-  const department = facultyDepartmentValue(member);
-  return (
-    <span className="min-w-0">
-      <span className="block truncate font-semibold text-ink">
-        {member.name}
-        {member.title ? <span className="ml-1 font-normal text-mutedSlate">({member.title})</span> : null}
-      </span>
-      {department ? <span className="block truncate text-xs text-mutedSlate">{department}</span> : null}
-    </span>
-  );
-}
-
-/**
- * Searchable, department-grouped single faculty selector.
- *
- * Submits the selected faculty database ID (never a name/department label).
- * Fetches faculty/departments from the existing endpoints unless the caller
- * supplies already-filtered options via ``faculty``.
- */
-export function FacultySelector({
-  id,
-  'aria-label': ariaLabel,
-  faculty: facultyProp,
-  isLoading: facultyLoading,
-  department,
-  restrictToDepartment,
-  disabled,
-  disabledIds,
-  placeholder = 'Select faculty member',
-  searchPlaceholder = 'Search faculty by name…',
-  value,
-  onChange,
-}: FacultySelectorProps) {
-  const { faculty, departments, groups, isLoading } = useFacultyGroups(facultyProp, facultyLoading);
+export function FacultySelector(props: FacultySelectorProps) {
+  const { value, onChange, disabled, department, restrictToDepartment } = props;
+  const data = useFacultyGroups(props);
+  const selected = data.faculty.find(member => String(member.facultyID) === value);
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const disabledSet = useMemo(
-    () => new Set((disabledIds || []).map(String)),
-    [disabledIds],
-  );
-  const selected = faculty.find((member) => String(member.facultyID) === value);
-  const shown = useMemo(
-    () => visibleGroups(groups, query, department, restrictToDepartment, departments),
-    [groups, query, department, restrictToDepartment, departments],
-  );
-
-  // A department change must not leave a stale adviser from another
-  // department selected when selection is restricted to that department.
-  useEffect(() => {
-    if (!restrictToDepartment || !department || !value) return;
-    const current = faculty.find((member) => String(member.facultyID) === value);
-    if (current && !departmentsMatch(facultyDepartmentValue(current), department, departments)) {
-      onChange('');
-    }
-  }, [restrictToDepartment, department, value, faculty, departments, onChange]);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  const popupId = useId();
 
   useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
+    if (!data.loading && !data.failed && restrictToDepartment && department && selected
+        && !departmentsMatch(facultyDepartmentValue(selected), department, data.departments)) onChange('');
+  }, [data.loading, data.failed, data.departments, restrictToDepartment, department, selected, onChange]);
+
+  // A top-layer popover remains inside the owning dialog's focus scope and
+  // escapes the scroll container around the roster form.
+  useLayoutEffect(() => {
+    const button = trigger.current;
+    const menu = popup.current;
+    if (!open || !button || !menu) return;
+    if (disabled) { setOpen(false); return; }
+    const position = () => {
+      const rect = button.getBoundingClientRect();
+      const viewport = window.visualViewport;
+      const top = viewport?.offsetTop ?? 0;
+      const bottom = top + (viewport?.height ?? window.innerHeight);
+      const below = bottom - rect.bottom - 14;
+      const above = rect.top - top - 14;
+      const up = below < 320 && above > below;
+      const width = Math.min(Math.max(rect.width, 340), window.innerWidth - 16);
+      Object.assign(menu.style, {
+        width: `${width}px`, left: `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`,
+        maxHeight: `${Math.min(384, Math.max(0, up ? above : below))}px`,
+        top: up ? 'auto' : `${rect.bottom + 6}px`,
+        bottom: up ? `${window.innerHeight - rect.top + 6}px` : 'auto',
+      });
     };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+    position();
+    menu.showPopover?.();
+    menu.querySelector('input')?.focus({ preventScroll: true });
+    const outside = (event: Event) => {
+      if (!menu.contains(event.target as Node) && !button.contains(event.target as Node)) setOpen(false);
     };
-    document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      button.focus();
+    };
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('focusin', outside);
+    document.addEventListener('keydown', escape, true);
+    window.addEventListener('resize', position);
+    window.addEventListener('scroll', position, true);
+    window.visualViewport?.addEventListener('resize', position);
     return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('focusin', outside);
+      document.removeEventListener('keydown', escape, true);
+      window.removeEventListener('resize', position);
+      window.removeEventListener('scroll', position, true);
+      window.visualViewport?.removeEventListener('resize', position);
+      if (menu.hidePopover && menu.matches(':popover-open')) menu.hidePopover();
     };
-  }, [open]);
+  }, [open, disabled]);
 
-  const choose = (facultyId: string) => {
-    onChange(facultyId);
-    setOpen(false);
-    setQuery('');
-  };
-
-  return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        id={id}
-        aria-label={ariaLabel}
-        disabled={disabled}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
-        className="rk-input flex w-full items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        <span className="min-w-0 flex-1 truncate">
-          {selected ? (
-            <>
-              <span className="font-semibold text-ink">{selected.name}</span>
-              {facultyDepartmentValue(selected) ? (
-                <span className="text-mutedSlate"> — {facultyDepartmentValue(selected)}</span>
-              ) : null}
-            </>
-          ) : (
-            <span className="text-mutedSlate">{placeholder}</span>
-          )}
-        </span>
-        <FiChevronDown size={16} aria-hidden className="shrink-0 text-mutedSlate" />
-      </button>
-
-      {open && !disabled ? (
-        <div className="absolute left-0 top-full z-50 mt-1 max-h-80 w-full min-w-[16rem] overflow-y-auto rounded-xl border border-brandBorder bg-white p-2 shadow-rk-lg">
-          <div className="relative mb-1">
-            <FiSearch size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mutedSlate" />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={searchPlaceholder}
-              aria-label="Search faculty by name"
-              autoFocus
-              className="rk-input !pl-9"
-            />
-          </div>
-
-          {isLoading ? (
-            <p className="px-2 py-6 text-center text-sm text-mutedSlate">Loading faculty…</p>
-          ) : faculty.length === 0 ? (
-            <p className="px-2 py-6 text-center text-sm text-mutedSlate">No faculty members are available yet.</p>
-          ) : shown.length === 0 ? (
-            <p className="px-2 py-6 text-center text-sm text-mutedSlate">
-              No faculty members match “{query.trim()}”.
-            </p>
-          ) : (
-            shown.map((group) => (
-              <div key={group.key} className="py-1">
-                <p className="flex flex-wrap items-center gap-1.5 px-2 pb-1 pt-2 text-[11px] font-bold uppercase tracking-[0.14em] text-mutedSlate">
-                  {group.label}
-                  {department && departmentsMatch(group.label, department, departments) ? (
-                    <span className="rounded-full bg-brandNavy-50 px-1.5 py-px text-[9px] font-bold normal-case tracking-normal text-brandNavy">
-                      Your department
-                    </span>
-                  ) : null}
-                </p>
-                {group.faculty.length === 0 ? (
-                  <p className="px-2 py-1 text-xs text-mutedSlate">No faculty members assigned to this department yet.</p>
-                ) : (
-                  group.faculty.map((member) => {
-                    const memberId = String(member.facultyID);
-                    const isDisabled = disabledSet.has(memberId);
-                    const isSelected = memberId === value;
-                    return (
-                      <button
-                        key={member.facultyID}
-                        type="button"
-                        role="option"
-                        aria-selected={isSelected}
-                        disabled={isDisabled}
-                        onClick={() => choose(memberId)}
-                        className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm transition hover:bg-brandSurface disabled:cursor-not-allowed disabled:opacity-45 ${
-                          isSelected ? 'bg-brandNavy-50 font-semibold text-brandNavy' : 'text-ink'
-                        }`}
-                      >
-                        <FacultyRowLabel member={member} />
-                        {isSelected ? <FiCheck size={15} aria-hidden className="shrink-0" /> : null}
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            ))
-          )}
-        </div>
-      ) : null}
-    </div>
-  );
+  return <div>
+    <button ref={trigger} type="button" id={props.id} aria-label={props['aria-label']} disabled={disabled}
+      aria-expanded={open} aria-controls={open ? popupId : undefined} aria-haspopup="dialog"
+      onClick={() => setOpen(!open)}
+      className="rk-input flex w-full items-center justify-between gap-2 text-left aria-expanded:border-brandNavy aria-expanded:ring-2 aria-expanded:ring-brandNavy/15 disabled:cursor-not-allowed">
+      <span className="min-w-0 flex-1 truncate text-mutedSlate">{selected ?
+        <><strong className="font-semibold text-ink">{selected.name}</strong>
+          {facultyDepartmentValue(selected) && ` — ${facultyDepartmentValue(selected)}`}</>
+        : props.placeholder || 'Select faculty member'}</span>
+      <ChevronDown size={16} aria-hidden className={`shrink-0 text-mutedSlate transition-transform ${open ? 'rotate-180' : ''}`} />
+    </button>
+    {open && <div id={popupId} ref={popup} role="dialog" aria-label="Choose faculty" popover="manual"
+      className="fixed inset-auto z-[100] m-0 flex flex-col overflow-hidden rounded-xl border border-brandBorder bg-white p-0 shadow-xl">
+      <FacultyOptions data={data} props={props} selected={[value]} choose={id => {
+        onChange(id);
+        setOpen(false);
+        trigger.current?.focus({ preventScroll: true });
+      }} />
+    </div>}
+  </div>;
 }
 
-/**
- * Department-grouped multi-select variant for picking several panelists in
- * one field. Submits faculty database IDs; the grouped, searchable list and
- * department handling are shared with {@link FacultySelector}.
- */
-export function FacultyMultiSelector({
-  faculty: facultyProp,
-  isLoading: facultyLoading,
-  department,
-  restrictToDepartment,
-  disabled,
-  disabledIds,
-  searchPlaceholder = 'Search faculty by name…',
-  value,
-  onChange,
-}: FacultyMultiSelectorProps) {
-  const { faculty, departments, groups, isLoading } = useFacultyGroups(facultyProp, facultyLoading);
-  const [query, setQuery] = useState('');
-
-  const disabledSet = useMemo(
-    () => new Set((disabledIds || []).map(String)),
-    [disabledIds],
-  );
-  const selectedIds = useMemo(() => new Set(value.map(String)), [value]);
-  const shown = useMemo(
-    () => visibleGroups(groups, query, department, restrictToDepartment, departments),
-    [groups, query, department, restrictToDepartment, departments],
-  );
-
-  const toggle = (facultyId: string) => {
-    onChange(
-      selectedIds.has(facultyId)
-        ? value.filter((id) => String(id) !== facultyId)
-        : [...value, facultyId],
-    );
-  };
-
-  return (
-    <div className="space-y-2">
-      {value.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5">
-          {value.map((facultyId) => {
-            const member = faculty.find((item) => String(item.facultyID) === facultyId);
-            return (
-              <span
-                key={facultyId}
-                className="inline-flex items-center gap-1 rounded-full bg-brandNavy-50 py-1 pl-2.5 pr-1.5 text-xs font-semibold text-brandNavy ring-1 ring-brandBorder"
-              >
-                {member?.name || `Faculty #${facultyId}`}
-                {!disabled ? (
-                  <button
-                    type="button"
-                    aria-label={`Remove ${member?.name || 'faculty member'}`}
-                    onClick={() => toggle(facultyId)}
-                    className="rounded-full p-0.5 hover:bg-white"
-                  >
-                    <FiX size={12} aria-hidden />
-                  </button>
-                ) : null}
-              </span>
-            );
-          })}
-        </div>
-      ) : null}
-      <div className="relative">
-        <FiSearch size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mutedSlate" />
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={searchPlaceholder}
-          aria-label="Search faculty by name"
-          disabled={disabled}
-          className="rk-input !pl-9 disabled:opacity-60"
-        />
-      </div>
-      <div className="max-h-64 overflow-y-auto rounded-xl border border-brandBorder bg-white p-1.5">
-        {isLoading ? (
-          <p className="px-2 py-6 text-center text-sm text-mutedSlate">Loading faculty…</p>
-        ) : faculty.length === 0 ? (
-          <p className="px-2 py-6 text-center text-sm text-mutedSlate">No faculty members are available yet.</p>
-        ) : shown.length === 0 ? (
-          <p className="px-2 py-6 text-center text-sm text-mutedSlate">
-            No faculty members match “{query.trim()}”.
-          </p>
-        ) : (
-          shown.map((group) => (
-            <div key={group.key} className="py-1">
-              <p className="px-2 pb-1 pt-2 text-[11px] font-bold uppercase tracking-[0.14em] text-mutedSlate">
-                {group.label}
-              </p>
-              {group.faculty.length === 0 ? (
-                <p className="px-2 py-1 text-xs text-mutedSlate">No faculty members assigned to this department yet.</p>
-              ) : (
-                group.faculty.map((member) => {
-                  const memberId = String(member.facultyID);
-                  const isDisabled = disabledSet.has(memberId);
-                  const isSelected = selectedIds.has(memberId);
-                  return (
-                    <label
-                      key={member.facultyID}
-                      className={`flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-brandSurface ${
-                        isDisabled ? 'cursor-not-allowed opacity-45' : ''
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        disabled={disabled || isDisabled}
-                        onChange={() => toggle(memberId)}
-                        className="h-4 w-4 shrink-0 accent-brandNavy"
-                      />
-                      <FacultyRowLabel member={member} />
-                    </label>
-                  );
-                })
-              )}
-            </div>
-          ))
-        )}
-      </div>
+export function FacultyMultiSelector(props: FacultyMultiSelectorProps) {
+  const { value, onChange, disabled } = props;
+  const data = useFacultyGroups(props);
+  const toggle = (id: string) => onChange(value.includes(id) ? value.filter(item => item !== id) : [...value, id]);
+  return <div className="space-y-2">
+    {!!value.length && <div className="flex flex-wrap gap-1.5">
+      {value.map(id => {
+        const name = data.faculty.find(member => String(member.facultyID) === id)?.name || `Faculty #${id}`;
+        return <span key={id} className="inline-flex items-center gap-1 rounded-full bg-brandNavy-50 px-2 py-1 text-xs font-semibold text-brandNavy">
+          {name}
+          {!disabled && <button type="button" aria-label={`Remove ${name}`} onClick={() => toggle(id)}><X size={14} aria-hidden /></button>}
+        </span>;
+      })}
+    </div>}
+    <div className="flex max-h-80 flex-col overflow-hidden rounded-xl border border-brandBorder bg-white">
+      <FacultyOptions data={data} props={props} selected={value} choose={toggle} />
     </div>
-  );
+  </div>;
 }
 
 export default FacultySelector;
-
-// Re-exported for callers that need canonical comparisons with the same rules.
-export { canonicalDepartmentKey, departmentsMatch };
