@@ -2,6 +2,7 @@
 
 import { useState, type InputHTMLAttributes } from 'react';
 import { Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react';
+import './auth.css';
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; name: string };
 
@@ -11,7 +12,7 @@ export function Field({ label, name, id = name, type = 'text', ...input }: Field
   const Icon = secret ? LockKeyhole : type === 'email' ? Mail : null;
   return (
     <div className="auth-field">
-      <label htmlFor={id}>{label}</label>
+      <label className="auth-label" htmlFor={id}>{label}</label>
       <div className="auth-control">
         {Icon && <Icon size={18} aria-hidden />}
         <input id={id} name={name} type={secret && visible ? 'text' : type} {...input} />

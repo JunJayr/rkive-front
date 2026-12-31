@@ -18,11 +18,13 @@ import AppSidebar, { type SidebarItem, type SidebarSection } from '@/components/
 import { getRegistrationGate } from '@/components/common/workflow/registrationGate';
 import { useGetStudentRegistrationQuery, useGetWorkflowStatusQuery } from '@/redux/features/authApiSlice';
 import { useAppSelector } from '@/redux/hooks';
+import { useAccountDepartment } from '@/hooks/useAccountDepartment';
 
 /** Student workspace sidebar — thin configuration over the shared AppSidebar. */
 export default function Sidebar() {
   const auth = useAppSelector((state) => state.auth);
   const { data: registration } = useGetStudentRegistrationQuery();
+  const department = useAccountDepartment(registration?.department);
   const { data: workflowStatus } = useGetWorkflowStatusQuery();
   const gate = getRegistrationGate(registration);
   // Panel Nomination (and the downstream defense stages) stay locked until
@@ -89,6 +91,7 @@ export default function Sidebar() {
       homeHref="/user"
       sections={sections}
       navLabel="Student navigation"
+      footerNote={department && <span className="font-medium text-blue-100">{department}</span>}
     />
   );
 }

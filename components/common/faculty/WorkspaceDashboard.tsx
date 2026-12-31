@@ -10,6 +10,7 @@ import { FACULTY_ROLES, ROLE_LABELS, type FacultyRole } from '@/constants/rbac';
 import { useAppSelector } from '@/redux/hooks';
 import { useGetFacultyWorkloadQuery, useGetPanelSchedulesQuery, useGetPanelStudentsQuery, useGetPublicDepartmentsQuery, type WorkflowApplication } from '@/redux/features/authApiSlice';
 import { departmentsMatch } from '../workflow/facultyGroups';
+import { useAccountDepartment } from '@/hooks/useAccountDepartment';
 import DashboardShell from '../workflow/DashboardShell';
 import ScheduleCalendar from '../workflow/ScheduleCalendar';
 import Panel from '../workflow/Panel';
@@ -27,7 +28,8 @@ export default function WorkspaceDashboard({ page = 'dashboard' }: { page?: Page
 }
 
 function Workspace({ page }: { page: Page }) {
-  const { roles, department } = useAppSelector(state => state.auth);
+  const { roles } = useAppSelector(state => state.auth);
+  const department = useAccountDepartment();
   const params = useSearchParams();
   const scopes = { panel: 'personal', department_head: 'department', dean: 'college' };
   const calendar = page === 'calendar';
@@ -74,7 +76,9 @@ function Workspace({ page }: { page: Page }) {
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="rk-page-title">{titles[page]}</h1>
-          <p className="mt-1 text-sm text-mutedSlate">{head ? department || 'Department administration' : dean ? 'College-wide review' : 'My assigned groups'}</p>
+          {(!dashboard || department) && <p className="mt-1 text-sm text-mutedSlate">
+            {dashboard ? department : head ? department || 'Department administration' : dean ? 'College-wide review' : 'My assigned groups'}
+          </p>}
         </div>
         {assigned.length > 1 && <nav className="flex max-w-full flex-wrap gap-1 rounded-xl border border-brandBorder bg-white p-1 shadow-sm" aria-label="Workspace view">
           {(['all', ...assigned] as const).map(role => <Link key={role} scroll={false}

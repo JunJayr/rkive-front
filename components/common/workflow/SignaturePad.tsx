@@ -115,12 +115,12 @@ export default function SignaturePad({ disabled, onChange, hint }: SignaturePadP
         ) : null}
       </div>
       <div className="mt-2 flex items-center justify-between gap-3">
-        <p className="text-xs text-mutedSlate">{hint ?? 'Sign with mouse, finger, or stylus. Saving replaces your profile signature for future approvals only.'}</p>
+        {hint && <p className="text-xs text-mutedSlate">{hint}</p>}
         <button
           type="button"
           onClick={clear}
           disabled={disabled || !hasInk}
-          className="rk-btn-danger-outline rk-btn-sm shrink-0 disabled:opacity-50"
+          className="rk-btn-danger-outline rk-btn-sm ml-auto shrink-0 disabled:opacity-50"
         >
           <FiTrash2 size={13} aria-hidden /> Clear
         </button>

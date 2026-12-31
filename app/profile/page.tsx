@@ -6,6 +6,7 @@ import { FiEye, FiSave, FiTrash2, FiUploadCloud, FiUser } from 'react-icons/fi';
 import { ActionSpinner, Notice } from '@/components/common/Feedback';
 import Spinner from '@/components/common/Spinner';
 import AdminSidebar from '@/components/common/admin/Sidebar';
+import { Field } from '@/components/common/auth/AuthFields';
 import FacultySidebar from '@/components/common/faculty/FacultySidebar';
 import Sidebar from '@/components/common/Sidebar';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
@@ -124,7 +125,7 @@ export default function ProfilePage() {
     body.append('signature', newSignatureFile);
     try {
       await uploadSignature(body).unwrap();
-      setSignatureNotice({ tone: 'success', text: 'Signature saved. Future approvals will snapshot this signature; past approvals are unchanged.' });
+      setSignatureNotice({ tone: 'success', text: 'Signature saved.' });
       setNewSignatureFile(null);
       setConfirmRemove(false);
       if (previewUrl) {
@@ -141,7 +142,7 @@ export default function ProfilePage() {
     setSignatureNotice(null);
     try {
       await deleteSignature().unwrap();
-      setSignatureNotice({ tone: 'success', text: 'Signature removed. Past approvals keep their signed snapshots.' });
+      setSignatureNotice({ tone: 'success', text: 'Signature removed.' });
       setConfirmRemove(false);
       setNewSignatureFile(null);
       if (previewUrl) {
@@ -173,7 +174,7 @@ export default function ProfilePage() {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setPasswordNotice({ tone: 'success', text: 'Password updated. Use your new password the next time you sign in.' });
+      setPasswordNotice({ tone: 'success', text: 'Password updated.' });
     } catch (error) {
       setPasswordNotice({ tone: 'error', text: workflowErrorText(error) });
     }
@@ -187,7 +188,6 @@ export default function ProfilePage() {
         <DashboardHeader
           eyebrow="Your account"
           title="Profile"
-          subtitle="Your name, department, and the one digital signature reused across every approval workflow. Updating your signature never changes documents you have already signed."
         />
 
         {isLoading ? (
@@ -226,7 +226,6 @@ export default function ProfilePage() {
               </div>
               <p className="text-xs text-mutedSlate">
                 Roles: <span className="font-semibold text-ink">{activeRoles.map(r => ACCOUNT_TYPE_LABELS[r]).join(' · ')}</span>
-                {' '}· Email and role are managed by an administrator and cannot be changed here.
               </p>
               <div className="flex items-center gap-3">
                 {savingProfile ? <ActionSpinner label="Saving profile" /> : null}
@@ -238,18 +237,8 @@ export default function ProfilePage() {
             </section>
 
             <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Digital signature">
-              <div>
-                <h2 className="font-sans text-base font-bold text-ink">Digital signature</h2>
-                <p className="mt-1 max-w-2xl text-xs leading-5 text-mutedSlate">
-                  Create your signature once here. Every approval you confirm (panel review, adviser endorsement,
-                  Department Head recommendation, Dean final approval) snapshots the signature at that moment,
-                  so later updates never alter already-signed documents.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
-                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-mutedSlate">Current signature</p>
-                {profile?.has_signature ? (
+              <h2 className="font-sans text-base font-bold text-ink">Digital signature</h2>
+              {profile?.has_signature ? (
                   previewUrl ? (
                     <div className="space-y-2">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -264,17 +253,13 @@ export default function ProfilePage() {
                     </button>
                   )
                 ) : (
-                  <p className="text-sm font-semibold text-[#9c2b2b]">No signature saved yet — draw or upload one below before approving.</p>
+                  <p className="text-sm text-mutedSlate">No signature saved.</p>
                 )}
-              </div>
 
-              <div>
-                <p className="rk-label">Draw your signature</p>
-                <SignaturePad disabled={busy} onChange={setNewSignatureFile} />
-              </div>
+              <SignaturePad disabled={busy} onChange={setNewSignatureFile} />
 
               <label className="block">
-                <span className="rk-label">…or upload a signature image</span>
+                <span className="rk-label">Upload signature</span>
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/gif,image/webp"
@@ -296,7 +281,7 @@ export default function ProfilePage() {
                 {profile?.has_signature ? (
                   confirmRemove ? (
                     <span className="inline-flex flex-wrap items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
-                      Remove your saved signature? Future approvals will ask you to add one again; past approvals keep their snapshots.
+                      Remove your signature? Past approvals stay unchanged.
                       <button type="button" className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-60" onClick={() => void removeSignature()} disabled={busy}>
                         Confirm removal
                       </button>
@@ -314,32 +299,22 @@ export default function ProfilePage() {
               {signatureNotice ? <Notice tone={signatureNotice.tone} title="Signature" message={signatureNotice.text} /> : null}
             </section>
 
-            <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Password and security">
-              <div>
-                <h2 className="font-sans text-base font-bold text-ink">Password and security</h2>
-                <p className="mt-1 max-w-2xl text-xs leading-5 text-mutedSlate">
-                  Change the password for this account. You will use the new password the next time you sign in.
-                </p>
+            <form className="rk-card space-y-4 p-5 sm:p-6" aria-label="Change password"
+              onSubmit={event => { event.preventDefault(); if (!changingPassword && !busy) void savePassword(); }}>
+              <h2 className="font-sans text-base font-bold text-ink">Change password</h2>
+              <div className="grid gap-4 text-[15px] lg:grid-cols-3">
+                <Field label="Current password" name="current_password" type="password" autoComplete="current-password" placeholder="Enter current password"
+                  value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} disabled={changingPassword} required />
+                <Field label="New password" name="new_password" type="password" autoComplete="new-password" placeholder="Enter new password"
+                  value={newPassword} onChange={e => setNewPassword(e.target.value)} disabled={changingPassword} required />
+                <Field label="Confirm new password" name="re_new_password" type="password" autoComplete="new-password" placeholder="Repeat new password"
+                  value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} disabled={changingPassword} required />
               </div>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <label className="block">
-                  <span className="rk-label">Current password</span>
-                  <input type="password" autoComplete="current-password" className={workflowInputClass} value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} disabled={changingPassword} />
-                </label>
-                <label className="block">
-                  <span className="rk-label">New password</span>
-                  <input type="password" autoComplete="new-password" className={workflowInputClass} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} disabled={changingPassword} />
-                </label>
-                <label className="block">
-                  <span className="rk-label">Confirm new password</span>
-                  <input type="password" autoComplete="new-password" className={workflowInputClass} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} disabled={changingPassword} />
-                </label>
-              </div>
-              <button type="button" className="rk-btn-primary" onClick={() => void savePassword()} disabled={changingPassword || busy}>
+              <button type="submit" className="rk-btn-primary" disabled={changingPassword || busy}>
                 {changingPassword ? <Spinner sm className="text-current" /> : <FiSave size={15} aria-hidden />} Update password
               </button>
               {passwordNotice ? <Notice tone={passwordNotice.tone} title="Password" message={passwordNotice.text} /> : null}
-            </section>
+            </form>
           </div>
         )}
       </DashboardShell>

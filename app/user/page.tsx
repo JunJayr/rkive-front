@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 
 import Sidebar from '@/components/common/Sidebar';
+import { useAccountDepartment } from '@/hooks/useAccountDepartment';
 import { EmptyState, StatusBadge } from '@/components/common/Feedback';
 import StatCard from '@/components/common/workflow/StatCard';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
@@ -27,7 +28,6 @@ import {
   useGetApplicationsQuery,
   useGetStudentRegistrationQuery,
   useGetWorkflowStatusQuery,
-  useRetrieveUserQuery,
   useSearchManuscriptsQuery,
 } from '@/redux/features/authApiSlice';
 
@@ -42,8 +42,8 @@ function workflowHref(stage: { key: string; nomination_id?: number | null }): st
 export default function UserDashboardPage() {
   const { data, isLoading } = useSearchManuscriptsQuery({ sort: 'newest' } as any);
   const { data: workflowStatus, isLoading: workflowLoading } = useGetWorkflowStatusQuery(undefined, { pollingInterval: 30000 });
-  const { data: me } = useRetrieveUserQuery();
   const { data: registration, isLoading: loadingRegistration } = useGetStudentRegistrationQuery();
+  const department = useAccountDepartment(registration?.department);
   const { data: myApplications = [], isLoading: loadingApplications } = useGetApplicationsQuery({ scope: 'mine' }, { pollingInterval: 30000, refetchOnMountOrArgChange: true });
 
   const recent = (Array.isArray(data) ? data : (data as any)?.results ?? []).slice(0, 5);
@@ -138,8 +138,8 @@ export default function UserDashboardPage() {
       <DashboardShell sidebar={<Sidebar />} notificationsHref="/user/notifications" dashboardHref="/user">
         <DashboardHeader
           eyebrow="Student workspace"
-          title={`Welcome back${me?.first_name ? `, ${me.first_name}` : ''}`}
-          subtitle={registration?.department || undefined}
+          title="Dashboard"
+          subtitle={department}
         >
           <Link href="/user/search" className="rk-btn-secondary">
             <Search size={16} aria-hidden /> Browse Research

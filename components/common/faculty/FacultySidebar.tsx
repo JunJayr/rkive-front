@@ -1,5 +1,7 @@
 'use client';
 
+import { useAccountDepartment } from '@/hooks/useAccountDepartment';
+
 import {
   BarChart3, CalendarDays, ClipboardCheck, ClipboardList, ContactRound, GraduationCap,
   Inbox, Layers, LayoutDashboard, ShieldCheck, Users,
@@ -9,7 +11,8 @@ import { OutstandingBadge, useWorkspaceTasks } from '@/components/common/panel/R
 import { useAppSelector } from '@/redux/hooks';
 
 export default function FacultySidebar() {
-  const { roles, department } = useAppSelector(state => state.auth);
+  const { roles } = useAppSelector(state => state.auth);
+  const department = useAccountDepartment();
   const panel = roles.includes('panel');
   const head = roles.includes('department_head');
   const dean = roles.includes('dean');
@@ -52,6 +55,6 @@ export default function FacultySidebar() {
     ],
   });
   return <AppSidebar workspaceLabel="Faculty workspace" homeHref={home} navLabel="Faculty navigation"
-    footerNote={head && department ? <span className="font-medium text-blue-100">{department}</span> : undefined}
+    footerNote={department && <span className="font-medium text-blue-100">{department}</span>}
     sections={sections} />;
 }

@@ -75,7 +75,7 @@
 .auth-control input::placeholder { color: #67768b; }
 .auth-control input:hover, .rk-auth select:hover, .rk-auth button.rk-input:hover { border-color: var(--brand-navy-secondary); }
 .auth-control input:focus, .rk-auth select:focus, .rk-auth button.rk-input:focus { outline: none; border-color: #214e91; box-shadow: 0 0 0 3px #204d9329; }
-.auth-reveal { position: absolute; top: 2px; right: 2px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); border-radius: 6px; }
+.auth-reveal { position: absolute; top: 2px; right: 2px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted, #52627a); border-radius: 6px; }
 .auth-reveal:hover { background: var(--brand-surface); color: var(--brand-navy); }
 .rk-auth :is(a,button):focus-visible { outline: 3px solid #265ea8; outline-offset: 3px; }
 .auth-button {
