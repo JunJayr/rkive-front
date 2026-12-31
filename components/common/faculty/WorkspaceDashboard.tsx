@@ -13,6 +13,7 @@ import { departmentsMatch } from '../workflow/facultyGroups';
 import { useAccountDepartment } from '@/hooks/useAccountDepartment';
 import DashboardShell from '../workflow/DashboardShell';
 import ScheduleCalendar from '../workflow/ScheduleCalendar';
+import PeriodFilter from '../workflow/PeriodFilter';
 import Panel from '../workflow/Panel';
 import { defenseTime, defenseWeek, upcomingDefenses } from '../workflow/schedule';
 import { useWorkspaceTasks } from '../panel/ReviewCounts';
@@ -33,6 +34,7 @@ function Workspace({ page }: { page: Page }) {
   const params = useSearchParams();
   const scopes = { panel: 'personal', department_head: 'department', dean: 'college' };
   const calendar = page === 'calendar';
+  const [period, setPeriod] = useState('');
   const requested = calendar && params.has('scope')
     ? FACULTY_ROLES.find(role => scopes[role] === params.get('scope')) : params.get('view');
   const assigned = FACULTY_ROLES.filter(role => roles.includes(role));
@@ -47,7 +49,7 @@ function Workspace({ page }: { page: Page }) {
   const { counts, total, tasks, loading, failed } = useWorkspaceTasks(panel, head, dean);
   const students = useGetPanelStudentsQuery({ page_size: 1 }, { ...refresh, skip: !panel || !dashboard });
   const feed = useGetStaffCalendarQuery({
-    scope: view === 'all' ? 'all' : scopes[view], ...(dashboard ? defenseWeek() : {}),
+    scope: view === 'all' ? 'all' : scopes[view], ...(dashboard ? defenseWeek() : { period }),
   }, { ...refresh, skip: page === 'tasks', pollingInterval: 60000 });
   const workload = useGetFacultyWorkloadQuery(undefined, { ...refresh, skip: !head || !dashboard });
   const apps = counts.department ?? [];
@@ -99,8 +101,9 @@ function Workspace({ page }: { page: Page }) {
           tone={icon === ListChecks ? 'primary' : icon === Users ? 'teal' : icon === Clock3 ? 'warning'
             : icon === CalendarDays ? 'purple' : icon === Files ? 'gold' : 'navy'} />)}
       </div>}
+      {calendar && <div className="mb-3 print:hidden"><PeriodFilter value={period} change={setPeriod} /></div>}
       {page === 'calendar' ? feed.isError ? null : calendarPending ? <RouteSkeleton compact cards={0} label="Loading calendar" /> :
-        <ScheduleCalendar staff key={view} schedules={schedules} initialWeek={params.get('range') === 'week'} initialEvent={Number(params.get('event')) || undefined}
+        <ScheduleCalendar staff key={`${view}-${period}`} periodSelected={!!period} schedules={schedules} initialWeek={!period && params.get('range') === 'week'} initialEvent={!period && Number(params.get('event')) || undefined}
           applicationHref={id => apps.some(a => a.application_id === id) ? `/faculty/approvals?id=${id}`
             : college.some(a => a.application_id === id) ? `/faculty/all-applications?id=${id}` : `/faculty/students/${id}`} /> :
         <div className={dashboard ? 'grid gap-5 xl:grid-cols-[1.1fr_1fr]' : ''}>

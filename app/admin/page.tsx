@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
+import PeriodFilter from '@/components/common/workflow/PeriodFilter';
 import {
   ArrowRight, BookOpen, ChartNoAxesColumn, CheckCircle2, FileClock,
   History, RefreshCw, Users, UsersRound,
@@ -16,11 +18,12 @@ import {
 const panel = 'min-w-0 rounded-2xl border border-slate-200 bg-white shadow-sm';
 
 export default function AdminDashboard() {
-  const counts = useGetDocumentCountQuery();
+  const [period, setPeriod] = useState('');
+  const counts = useGetDocumentCountQuery(period || undefined);
   const users = useListUsersQuery();
   const activity = useGetAuditLogsQuery({ limit: 4 });
   const busy = counts.isFetching || users.isFetching || activity.isFetching;
-  const totals = counts.data;
+  const totals = counts.currentData;
   const metrics = [
     { label: 'Total accounts', value: users.data?.length, icon: Users, color: 'bg-blue-50 text-blue-700' },
     { label: 'Research groups', value: totals?.research_groups, icon: UsersRound, color: 'bg-teal-50 text-teal-700' },
@@ -53,7 +56,8 @@ export default function AdminDashboard() {
           </h1>
           <p className="mt-1 text-sm text-slate-600">Research activity and account overview</p>
         </div>
-        <div className="flex gap-2.5">
+        <div className="flex max-w-full flex-wrap gap-2.5">
+          <PeriodFilter value={period} change={setPeriod} />
           <button type="button" onClick={refresh} disabled={busy}
             className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium shadow-sm hover:bg-slate-50 disabled:opacity-60">
             <RefreshCw size={15} className={busy ? 'animate-spin' : ''} aria-hidden /> Refresh
@@ -64,6 +68,7 @@ export default function AdminDashboard() {
         </div>
       </header>
 
+      {period && <p className="mb-4 text-xs text-mutedSlate">Research totals reflect submissions in the selected period. Accounts and recent activity cover all dates.</p>}
       {(counts.isError || users.isError) && (
         <div className="mb-4">
           <Notice tone="error" title="Some totals couldn’t be updated."

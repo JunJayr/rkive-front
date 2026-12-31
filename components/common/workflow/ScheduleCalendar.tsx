@@ -88,15 +88,16 @@ const staffModes = ['Month', 'Week', 'Day', 'Agenda'] as const;
 type Mode = typeof staffModes[number];
 const shift = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 
-export default function ScheduleCalendar({ staff = false, schedules, initialWeek, initialEvent, applicationHref, emptyText = 'No defenses match this view.' }: {
+export default function ScheduleCalendar({ staff = false, periodSelected = false, schedules, initialWeek, initialEvent, applicationHref, emptyText = 'No defenses match this view.' }: {
+  periodSelected?: boolean;
   staff?: boolean;
   schedules: DefenseSchedule[]; initialWeek?: boolean; applicationHref?: (id: number) => string;
   emptyText?: string; initialEvent?: number;
 }) {
   const modes = staffModes.filter(m => staff || m !== 'Day');
   const storageKey = staff ? 'rkive-staff-calendar' : 'rkive-calendar';
-  const [mode, setMode] = useState<Mode>(initialWeek ? 'Week' : 'Month');
-  const [cursor, setCursor] = useState(() => new Date());
+  const [mode, setMode] = useState<Mode>(periodSelected ? 'Agenda' : initialWeek ? 'Week' : 'Month');
+  const [cursor, setCursor] = useState(() => periodSelected && schedules.length ? new Date(`${schedules[0].date}T12:00`) : new Date());
   const [selected, setSelected] = useState('');
   const [eventId, setEventId] = useState(initialEvent);
   const [search, setSearch] = useState('');
@@ -104,13 +105,13 @@ export default function ScheduleCalendar({ staff = false, schedules, initialWeek
   const [department, setDepartment] = useState('');
   const [status, setStatus] = useState('');
   const [showRooms, setShowRooms] = useState(false);
-  const [past, setPast] = useState(false);
+  const [past, setPast] = useState(periodSelected);
   useEffect(() => {
-    if (initialWeek) return;
+    if (initialWeek || periodSelected) return;
     let preferred: Mode | null = null;
     try { preferred = localStorage.getItem(storageKey) as Mode | null; } catch {}
     setMode(preferred && staffModes.includes(preferred) && (staff || preferred !== 'Day') ? preferred : window.innerWidth < 768 ? 'Agenda' : 'Month');
-  }, [initialWeek, staff, storageKey]);
+  }, [initialWeek, periodSelected, staff, storageKey]);
   function choose(value: Mode) {
     setSelected('');
     setMode(value);
