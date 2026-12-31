@@ -1434,7 +1434,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  getProfile: builder.query<ProfileRecord, void>({
 		query: () => '/profile/',
 	}),
-	  updateProfile: builder.mutation<ProfileRecord, Partial<Pick<ProfileRecord, 'first_name' | 'last_name'>>>({
+	  updateProfile: builder.mutation<ProfileRecord, Partial<Pick<ProfileRecord, 'first_name' | 'last_name' | 'email' | 'department'>>>({
 		query: (body) => ({ url: '/profile/', method: 'PATCH', body }),
 	}),
 	  uploadProfileSignature: builder.mutation<ProfileRecord, FormData>({
@@ -1647,9 +1647,6 @@ const authApiSlice = apiSlice.injectEndpoints({
 	  markAllNotificationsRead: builder.mutation<{ message: string; updated: number }, void>({
 		query: () => ({ url: '/notifications/read-all/', method: 'POST', body: {} }),
 		invalidatesTags: ['Notifications'],
-	  }),
-	  changeEmail: builder.mutation<void, { current_password: string; new_email: string }>({
-		query: (body) => ({ url: '/users/set_email/', method: 'POST', body }),
 	  }),
 	  changePassword: builder.mutation<unknown, { current_password: string; new_password: string; re_new_password: string }>({
 		query: (body) => ({ url: '/users/set_password/', method: 'POST', body }),
@@ -2039,7 +2036,6 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useMarkAllNotificationsReadMutation,
 	useDismissNotificationMutation,
 	useClearNotificationsMutation,
-	useChangeEmailMutation,
 	useChangePasswordMutation,
 	useGetApplicationsQuery,
 	useGetApplicationQuery,

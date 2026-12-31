@@ -50,7 +50,7 @@ export function RouteSkeleton({
   label?: string;
 }) {
   return (
-    <div role="status" aria-label={label} className="mx-auto w-full max-w-[1440px]">
+    <div role="status" aria-label={label} className="mx-auto w-full max-w-5xl">
       {!compact && <div className="mb-6 space-y-3">
         <div className="rk-skeleton h-9 w-2/3 max-w-sm" />
         <div className="rk-skeleton h-4 w-40" />

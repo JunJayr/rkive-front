@@ -14,10 +14,10 @@ import DashboardShell from '@/components/common/workflow/DashboardShell';
 import SignaturePad from '@/components/common/workflow/SignaturePad';
 import { workflowErrorText, workflowInputClass } from '@/components/common/workflow/errors';
 import Layout from '@/components/utils/Layout';
+import { useDepartmentOptions } from '@/hooks';
 import { useAppSelector } from '@/redux/hooks';
 import {
   ACCOUNT_TYPE_LABELS,
-  useChangeEmailMutation,
   useChangePasswordMutation,
   useDeleteProfileSignatureMutation,
   useGetProfileQuery,
@@ -58,9 +58,10 @@ export default function ProfilePage() {
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [changeEmail, { isLoading: changingEmail }] = useChangeEmailMutation();
-  const [editingEmail, setEditingEmail] = useState(false);
-  const [emailNotice, setEmailNotice] = useState<NoticeState>(null);
+  const [email, setEmail] = useState('');
+  const [department, setDepartment] = useState('');
+  const canEditDepartment = activeRoles.includes('admin') || activeRoles.includes('dean');
+  const departmentOptions = useDepartmentOptions(profile?.department);
   const seeded = useRef(false);
   const [notice, setNotice] = useState<NoticeState>(null);
   const [signatureNotice, setSignatureNotice] = useState<NoticeState>(null);
@@ -79,6 +80,8 @@ export default function ProfilePage() {
     seeded.current = true;
     setFirstName(profile.first_name || '');
     setLastName(profile.last_name || '');
+    setEmail(profile.email || '');
+    setDepartment(profile.department || '');
   }, [profile]);
 
   useEffect(() => () => {
@@ -105,10 +108,14 @@ export default function ProfilePage() {
       return;
     }
     try {
-      await updateProfile({
+      const saved = await updateProfile({
         first_name: firstName.trim(),
         last_name: lastName.trim(),
+        ...(email.trim() !== profile?.email && { email: email.trim() }),
+        ...(canEditDepartment && department !== profile?.department && { department }),
       }).unwrap();
+      setEmail(saved.email);
+      setDepartment(saved.department || '');
       setNotice({ tone: 'success', text: 'Profile updated.' });
       void refetch();
     } catch (error) {
@@ -153,24 +160,6 @@ export default function ProfilePage() {
     }
   };
 
-  const saveEmail = async (form: HTMLFormElement) => {
-    const data = new FormData(form);
-    const newEmail = String(data.get('new_email')).trim().toLowerCase();
-    if (newEmail === profile?.email.toLowerCase()) {
-      setEmailNotice({ tone: 'error', text: 'Enter a different email address.' });
-      return;
-    }
-    setEmailNotice(null);
-    try {
-      await changeEmail({ new_email: newEmail, current_password: String(data.get('current_password')) }).unwrap();
-      setEditingEmail(false);
-      setEmailNotice({ tone: 'success', text: 'Use your new email to sign in.' });
-      void refetch();
-    } catch (error) {
-      setEmailNotice({ tone: 'error', text: workflowErrorText(error) });
-    }
-  };
-
   const savePassword = async () => {
     setPasswordNotice(null);
     if (!currentPassword || !newPassword) {
@@ -196,7 +185,7 @@ export default function ProfilePage() {
     }
   };
 
-  const busy = savingProfile || savingSignature || removingSignature || changingEmail;
+  const busy = savingProfile || savingSignature || removingSignature;
 
   return (
     <Layout>
@@ -212,7 +201,8 @@ export default function ProfilePage() {
           </section>
         ) : (
           <div className="space-y-6">
-            <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Profile information">
+            <form className="rk-card space-y-4 p-5 sm:p-6" aria-label="Profile information"
+              onSubmit={event => { event.preventDefault(); if (!busy) void saveProfile(); }}>
               <h2 className="flex items-center gap-2 font-sans text-base font-bold text-ink">
                 <FiUser aria-hidden /> Profile information
               </h2>
@@ -225,46 +215,33 @@ export default function ProfilePage() {
                   <span className="rk-label">Last name *</span>
                   <input className={workflowInputClass} value={lastName} onChange={(e) => setLastName(e.target.value)} disabled={busy} />
                 </label>
-                <div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <label className="rk-label" htmlFor="profile-email">Email</label>
-                    {!editingEmail && <button type="button" className="rk-link !text-xs" disabled={busy || changingPassword}
-                      onClick={() => { setEditingEmail(true); setEmailNotice(null); }}>Change email</button>}
-                  </div>
-                  <input id="profile-email" className={workflowInputClass} value={profile?.email || ''} readOnly />
-                </div>
+                <label className="block">
+                  <span className="rk-label">Email *</span>
+                  <input className={workflowInputClass} type="email" name="email" autoComplete="email" required
+                    value={email} onChange={event => setEmail(event.target.value)} disabled={busy} />
+                </label>
                 <label className="block">
                   <span className="rk-label">Department</span>
-                  <input className={workflowInputClass} value={profile?.department || 'Unassigned'} disabled readOnly />
+                  {canEditDepartment ? (
+                    <select className={workflowInputClass} value={department} disabled={busy}
+                      onChange={event => setDepartment(event.target.value)}>
+                      <option value="" disabled>Select department</option>
+                      {departmentOptions.map(option => <option value={option.value} key={option.value}>{option.label}</option>)}
+                    </select>
+                  ) : <input className={workflowInputClass} value={profile?.department || 'Unassigned'} disabled readOnly />}
                 </label>
               </div>
-              {editingEmail && <form aria-label="Change email" className="space-y-3 rounded-lg bg-brandSurface p-4"
-                onSubmit={event => { event.preventDefault(); if (!busy && !changingPassword) void saveEmail(event.currentTarget); }}>
-                <div className="grid gap-4 text-[15px] sm:grid-cols-2">
-                  <Field name="new_email" label="New email" type="email" required autoComplete="email" disabled={changingEmail} />
-                  <Field id="email-current-password" name="current_password" label="Current password" type="password"
-                    required autoComplete="current-password" disabled={changingEmail} />
-                </div>
-                <div className="flex gap-2">
-                  <button type="submit" className="rk-btn-primary rk-btn-sm" disabled={busy || changingPassword}>
-                    {changingEmail ? 'Updating…' : 'Update email'}
-                  </button>
-                  <button type="button" className="rk-btn-secondary rk-btn-sm" disabled={changingEmail}
-                    onClick={() => { setEditingEmail(false); setEmailNotice(null); }}>Cancel</button>
-                </div>
-              </form>}
-              {emailNotice && <Notice tone={emailNotice.tone} title="Email" message={emailNotice.text} />}
               <p className="text-xs text-mutedSlate">
                 Roles: <span className="font-semibold text-ink">{activeRoles.map(r => ACCOUNT_TYPE_LABELS[r]).join(' · ')}</span>
               </p>
               <div className="flex items-center gap-3">
                 {savingProfile ? <ActionSpinner label="Saving profile" /> : null}
-                <button type="button" className="rk-btn-primary" onClick={() => void saveProfile()} disabled={busy}>
+                <button type="submit" className="rk-btn-primary" disabled={busy}>
                   <FiSave size={15} aria-hidden /> Save profile
                 </button>
               </div>
               {notice ? <Notice tone={notice.tone} title="Profile" message={notice.text} /> : null}
-            </section>
+            </form>
 
             <section className="rk-card space-y-4 p-5 sm:p-6" aria-label="Digital signature">
               <h2 className="font-sans text-base font-bold text-ink">Digital signature</h2>

@@ -110,12 +110,6 @@
 }
 
 @layer components {
-  /* Keep student page headings and their actions aligned with the wide topbar. */
-  [data-student-page] > header ~ :not(.fixed, dialog),
-  [data-student-page] > article > header ~ :not(.fixed, dialog) {
-    @apply mx-auto w-full max-w-5xl;
-  }
-
   /* ---------- Surfaces ---------- */
   .rk-card {
     @apply rounded-lg border border-brandBorder bg-white;
