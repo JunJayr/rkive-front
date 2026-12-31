@@ -266,7 +266,7 @@ export default function PanelNominationPage() {
             <FiArrowLeft aria-hidden /> All applications
           </Link>
         </DashboardHeader>
-        <div className="space-y-4">
+        <div className="mx-auto w-full max-w-5xl space-y-4">
           {registrationLoading ? (
             <Notice tone="info" title="Checking academic registration" message="Verifying your registration status…" />
           ) : !registrationApproved && (
