@@ -12,7 +12,7 @@ export async function authRequest<T = void>(
   method = body ? 'POST' : 'GET',
 ): Promise<T> {
   const multipart = body instanceof FormData;
-  const response = await fetch(`${process.env.NEXT_PUBLIC_HOST}/api/${path}`, {
+  const response = await fetch(`${process.env.NEXT_PUBLIC_HOST || ''}/api/${path}`, {
     method, credentials: 'include', cache: 'no-store', referrerPolicy: 'no-referrer',
     headers: {
       'X-Requested-With': 'XMLHttpRequest',

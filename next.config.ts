@@ -1,6 +1,25 @@
 import type { NextConfig } from "next";
 
+const apiOrigin = process.env.RKIVE_API_ORIGIN?.trim();
+if (apiOrigin) {
+  const url = new URL(apiOrigin);
+  if (url.protocol !== 'https:' || url.origin !== apiOrigin) {
+    throw new Error('RKIVE_API_ORIGIN must be an HTTPS origin without a trailing slash.');
+  }
+} else if (process.env.VERCEL) {
+  throw new Error('Set RKIVE_API_ORIGIN to the PythonAnywhere HTTPS origin before deploying.');
+}
+
 const nextConfig: NextConfig = {
+  // Keep cookie authentication first-party and preserve Django's trailing slashes.
+  skipTrailingSlashRedirect: !!apiOrigin,
+  ...(apiOrigin ? { env: { NEXT_PUBLIC_HOST: '' } } : {}),
+  async rewrites() {
+    return apiOrigin ? [
+      { source: '/api/:path*/', destination: `${apiOrigin}/api/:path*/` },
+      { source: '/api/:path*', destination: `${apiOrigin}/api/:path*` },
+    ] : [];
+  },
   /* Keep the dev server's build output separate from `next build` so that a
    * production build cannot overwrite the chunks the dev server is serving. */
   distDir: process.env.NODE_ENV === "development" ? ".next-dev" : ".next",
