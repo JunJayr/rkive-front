@@ -1029,8 +1029,25 @@ export type PanelNotificationsEnvelope = PagedEnvelope<NotificationItem> & { unr
 export interface ScheduleInput {
   date: string;
   start_time: string;
+  end_time?: string | null;
   venue_or_link: string;
   schedule_id?: number;
+}
+
+export interface Venue {
+  id: number;
+  name: string;
+  capacity: number;
+  active: boolean;
+  busy: boolean;
+}
+
+export interface TimeBlock {
+  id: number;
+  venue: number | null;
+  date: string;
+  start_time: string;
+  end_time: string;
 }
 
 const authApiSlice = apiSlice.injectEndpoints({
@@ -1873,6 +1890,26 @@ const authApiSlice = apiSlice.injectEndpoints({
         query: id => ({ url: `/schedules/${id}/confirm/`, method: 'POST', body: { authorize_reissue: true } }),
         invalidatesTags: ['Workflow'],
       }),
+      getVenues: builder.query<Venue[], { date: string; start_time: string; end_time?: string; application?: number } | void>({
+        query: params => `/staff/venues/${params ? panelQueryString(params) : ''}`,
+        providesTags: ['Workflow'],
+      }),
+      saveVenue: builder.mutation<{ id: number }, { name: string; capacity: number } | { id: number; capacity?: number; active?: boolean }>({
+        query: body => ({ url: 'id' in body ? `/staff/venues/${body.id}/` : '/staff/venues/', method: 'POST', body }),
+        invalidatesTags: ['Workflow'],
+      }),
+      getBlocks: builder.query<TimeBlock[], void>({
+        query: () => '/staff/blocks/',
+        providesTags: ['Workflow'],
+      }),
+      addBlock: builder.mutation<{ id: number }, Omit<TimeBlock, 'id' | 'venue'> & { venue?: number }>({
+        query: body => ({ url: '/staff/blocks/', method: 'POST', body }),
+        invalidatesTags: ['Workflow'],
+      }),
+      removeBlock: builder.mutation<void, number>({
+        query: id => ({ url: `/staff/blocks/${id}/`, method: 'DELETE' }),
+        invalidatesTags: ['Workflow'],
+      }),
       getStaffCalendar: builder.query<DefenseSchedule[], { scope: string; from?: string; to?: string }>({
         query: params => `/staff/calendar/${panelQueryString(params)}`,
         providesTags: ['Workflow'],
@@ -2078,6 +2115,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useAuthorizeReissueMutation,
 	useGetPanelSchedulesQuery,
     useGetStaffCalendarQuery,
+    useGetVenuesQuery, useSaveVenueMutation, useGetBlocksQuery, useAddBlockMutation, useRemoveBlockMutation,
 	useGetMyGroupsQuery,
 	useGetNotificationsQuery,
 	useMarkNotificationReadMutation,

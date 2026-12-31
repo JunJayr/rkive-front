@@ -4,7 +4,7 @@ import { useAccountDepartment } from '@/hooks/useAccountDepartment';
 
 import {
   BarChart3, CalendarDays, ClipboardCheck, ClipboardList, ContactRound, GraduationCap,
-  Inbox, Layers, LayoutDashboard, ShieldCheck, Users,
+  Inbox, Layers, LayoutDashboard, ShieldCheck, Users, CalendarClock,
 } from 'lucide-react';
 import AppSidebar, { type SidebarSection } from '@/components/common/workflow/AppSidebar';
 import { OutstandingBadge, useWorkspaceTasks } from '@/components/common/panel/ReviewCounts';
@@ -23,6 +23,7 @@ export default function FacultySidebar() {
     items: [
       { name: 'Dashboard', href: home, icon: LayoutDashboard, exact: true },
       { name: 'Defense Calendar', href: '/faculty/calendar', icon: CalendarDays },
+      ...(panel ? [{ name: 'My Availability', href: '/faculty/availability', icon: CalendarClock }] : []),
     ],
   }];
   if (panel) sections.push({

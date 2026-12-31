@@ -8,6 +8,7 @@ import { StatusBadge } from '@/components/common/Feedback';
 import type { DefenseSchedule } from '@/redux/features/authApiSlice';
 import { ScheduleActions } from './DefenseScheduleFields';
 import { calendarExport } from './calendarExport';
+import RoomLookup from './RoomLookup';
 import { defenseStart, defenseTime, isUpcoming, localDay } from './schedule';
 
 
@@ -33,7 +34,7 @@ function DefenseCard({ schedule: s, href, staff }: { schedule: DefenseSchedule; 
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brandBorder bg-brandNavy-50/50 px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <time dateTime={`${s.date}T${s.start_time}`} className="flex items-center gap-2 text-lg font-bold text-brandNavy">
-            <Clock size={17} aria-hidden />{defenseTime(s.start_time)}
+            <Clock size={17} aria-hidden />{defenseTime(s.start_time)}{staff && s.end_time && ` – ${defenseTime(s.end_time)}`}
           </time>
           <span className="font-semibold">{s.stage_label}</span>
         </div>
@@ -102,6 +103,7 @@ export default function ScheduleCalendar({ staff = false, schedules, initialWeek
   const [stage, setStage] = useState('');
   const [department, setDepartment] = useState('');
   const [status, setStatus] = useState('');
+  const [showRooms, setShowRooms] = useState(false);
   const [past, setPast] = useState(false);
   useEffect(() => {
     if (initialWeek) return;
@@ -163,8 +165,12 @@ export default function ScheduleCalendar({ staff = false, schedules, initialWeek
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       }}>Export .ics ({agenda.length})</button>}
+      {staff && <button className="rk-btn-secondary" aria-expanded={showRooms} onClick={() => setShowRooms(!showRooms)}>
+        <MapPin size={16} />{showRooms ? 'Hide rooms' : 'Check rooms'}
+      </button>}
       <button className="rk-btn-secondary" onClick={() => window.print()}>Print</button>
     </div>
+    {staff && showRooms && <RoomLookup initialDate={selected || localDay(cursor)} />}
     <div className="rk-card overflow-hidden print:hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
         {mode === 'Agenda' ? <label className="flex items-center gap-2 text-sm print:hidden">

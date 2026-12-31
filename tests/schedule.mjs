@@ -18,6 +18,13 @@ test('endorsement requires only date, start and venue', () => {
   assert.ok(scheduleWarning({ ...slot, venue_or_link: '   ' }));
   assert.equal(scheduleWarning(slot), '');
 });
+test('optional end time protects the whole interval and must follow the start', () => {
+  assert.equal(scheduleWarning({ ...slot, end_time: '10:00' }), '');
+  assert.equal(scheduleWarning({ ...slot, end_time: '' }), '');
+  for (const end_time of ['08:59', '09:00']) {
+    assert.match(scheduleWarning({ ...slot, end_time }), /after start/);
+  }
+});
 test('confirmation shows only the start even for older schedules', () => {
   assert.equal(scheduleSummary(slot), 'JANUARY 12, 2030 @ 9AM · Hall A');
   assert.equal(scheduleSummary({ ...slot, date: '2024-11-20', start_time: '12:00:00', end_time: '14:05' }),

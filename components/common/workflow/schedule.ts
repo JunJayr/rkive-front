@@ -23,6 +23,7 @@ export function upcomingDefenses(schedules: DefenseSchedule[], now = new Date())
 export function scheduleWarning(s: ScheduleInput) {
   if (!s.date || !s.start_time || !s.venue_or_link.trim())
     return 'Enter a date, start time and venue to continue.';
+  if (s.end_time && s.end_time <= s.start_time) return 'End time must be after start time.';
   return '';
 }
 

@@ -4,6 +4,7 @@ import {
   BookOpen,
   Building2,
   CalendarDays,
+  MapPin,
   FileCheck2,
   FileText,
   LayoutDashboard,
@@ -37,6 +38,7 @@ export default function Sidebar() {
           items: [
             { name: 'Accounts & Roles', href: '/admin/users', icon: Users },
             { name: 'Departments', href: '/admin/departments', icon: Building2 },
+            { name: 'Defense Venues', href: '/admin/venues', icon: MapPin },
             { name: 'Audit logs', href: '/admin/audit-logs', icon: ScrollText },
           ],
         },
