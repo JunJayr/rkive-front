@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useAppSelector } from '@/redux/hooks';
-import { Eye, RefreshCw, Search } from 'lucide-react';
+import { RefreshCw, Search } from 'lucide-react';
+import { openRecord, RecordDetails } from '@/components/common/workflow/RecordDetails';
 
 import PanelSidebar from '@/components/common/panel/Sidebar';
 import PaginationBar from '@/components/common/panel/PaginationBar';
@@ -235,13 +236,13 @@ function AssignedStudentsInner() {
                   </thead>
                   <tbody>
                     {rows.map((row) => (
-                      <tr key={row.id}>
+                      <tr key={row.id} className="rk-record" onClick={openRecord}>
                         <td>
                           <span className="block text-sm font-semibold text-ink">{row.student.name || row.lead_researcher || '—'}</span>
                           {row.student.email ? <span className="block text-xs text-mutedSlate">{row.student.email}</span> : null}
                         </td>
                         <td>
-                          <Link href={detailHref(row.id)} className="text-sm font-semibold text-brandNavy hover:underline">
+                          <Link href={detailHref(row.id)} className="text-sm font-semibold text-brandNavy hover:text-blue-700">
                             {row.research_title || 'Untitled research'}
                           </Link>
                           <span className="block text-xs text-mutedSlate">{row.stage_label} · {row.department || '—'}</span>
@@ -249,9 +250,7 @@ function AssignedStudentsInner() {
                         <td><StatusBadge status={row.status} label={row.status === 'awaiting_submission' ? 'Awaiting Nomination' : undefined} /></td>
                         <td className="text-xs font-semibold text-ink">{row.my_role_label || 'Panel'}</td>
                         <td>
-                          <Link href={detailHref(row.id)} className="rk-btn-secondary rk-btn-sm inline-flex items-center gap-1.5 whitespace-nowrap">
-                            <Eye size={13} aria-hidden /> View details
-                          </Link>
+                          <RecordDetails title={row.research_title || row.student.name} href={detailHref(row.id)} />
                         </td>
                       </tr>
                     ))}
@@ -262,7 +261,7 @@ function AssignedStudentsInner() {
               {/* Mobile cards */}
               <ul className="space-y-3 md:hidden">
                 {rows.map((row) => (
-                  <li key={row.id} className="rounded-xl border border-brandBorder bg-white p-4">
+                  <li key={row.id} onClick={openRecord} className="rk-record rounded-xl border border-brandBorder bg-white p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-sm font-bold text-ink">{row.student.name || row.lead_researcher || 'Student'}</p>
@@ -276,9 +275,7 @@ function AssignedStudentsInner() {
                     <p className="mt-0.5 text-xs text-mutedSlate">
                       {row.stage_label} · {row.department || '—'}
                     </p>
-                    <Link href={detailHref(row.id)} className="rk-btn-secondary rk-btn-sm mt-3 inline-flex items-center gap-1.5">
-                      <Eye size={13} aria-hidden /> View details
-                    </Link>
+                    <div className="mt-3"><RecordDetails title={row.research_title || row.student.name} href={detailHref(row.id)} /></div>
                   </li>
                 ))}
               </ul>

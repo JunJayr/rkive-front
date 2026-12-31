@@ -1,7 +1,8 @@
 'use client';
 
 import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
-import { Archive, ArchiveRestore, ArrowDownUp, Building2, Ellipsis, Eye, FilePenLine, Search, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowDownUp, Building2, Ellipsis, Search, Trash2 } from 'lucide-react';
+import { openRecord, RecordDetails } from './RecordDetails';
 import { toast } from 'react-toastify';
 import { ActionSpinner, EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import { useGetReviewVisibilityQuery, useSetReviewVisibilityMutation } from '@/redux/features/authApiSlice';
@@ -24,7 +25,7 @@ function ReviewMenu({ token, archived, title }: { token: string; archived: boole
       toast.success(action === 'delete' ? 'Removed from your queue.' : action === 'archive' ? 'Review archived.' : 'Review restored.');
     } catch (err) { toast.error(workflowErrorText(err)); }
   };
-  return <div className="relative" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
+  return <div data-row-control className="relative" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
     onKeyDown={e => { if (e.key === 'Escape') { setOpen(false); button.current?.focus(); } }}>
     <button ref={button} type="button" disabled={isLoading} aria-expanded={open} aria-label={`More actions for ${title}`}
       className="grid size-9 place-items-center rounded-lg hover:bg-brandNavy-50" onClick={() => setOpen(!open)}><Ellipsis size={19} /></button>
@@ -143,12 +144,12 @@ export default function ReviewQueue<T extends ReviewItem>({
               : 'Submissions and your decisions will appear here as they are recorded.'} />
         </div> : <>
           <div className={`${columns} hidden border-b border-brandBorder bg-brandSurface px-6 py-3 text-[11px] font-bold uppercase tracking-wider text-mutedSlate`}>
-            <span>{faculty ? 'Faculty applicant' : items[0]?.kind === 'registration' ? 'Student' : 'Research title & lead'}</span><span>Department</span><span>Date</span><span>{defense || faculty ? 'Status' : 'Your status'}</span><span className="pl-8">Actions</span>
+            <span>{faculty ? 'Faculty applicant' : items[0]?.kind === 'registration' ? 'Student' : 'Research title & lead'}</span><span>Department</span><span>Date</span><span>{defense || faculty ? 'Status' : 'Your status'}</span>
           </div>
           <ul className="divide-y divide-brandBorder">{rows.map(item => {
             const actionable = item.outcome === 'Needs Review';
             const key = `${item.id}:${item.outcome}`;
-            return <li key={key} className={`${columns} flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 text-xs text-mutedSlate transition-colors hover:bg-brandSurface/70 sm:px-6`}>
+            return <li key={key} onClick={openRecord} className={`${columns} rk-record flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 text-xs text-mutedSlate sm:px-6`}>
               <div className="w-full min-w-0 [overflow-wrap:anywhere]">
                 <h3 className="font-sans text-sm font-bold leading-5 text-brandNavy">{item.title}</h3>
                 <p className="mt-1">{[item.subtitle, item.role].filter(Boolean).join(' · ')}</p>
@@ -159,12 +160,8 @@ export default function ReviewQueue<T extends ReviewItem>({
               </div>
               <div>{defense || faculty ? <StatusBadge status={item.status} /> :
                 <PersonalBadge outcome={item.outcome} invitation={item.kind === 'invitation'} positive={item.kind === 'adviser' ? 'Endorsed' : item.kind === 'invitation' ? 'Accepted' : 'Approved'} />}</div>
-              <div className="ml-auto grid grid-cols-[7.5rem_2.25rem] items-center gap-1 font-semibold text-brandNavy">
-                <button type="button" aria-haspopup="dialog" className={`${actionable ? 'rk-btn-primary' : 'rk-btn-secondary'} rk-btn-sm min-h-9`}
-                  onClick={() => setSelection(key)}>
-                  {actionable ? <><FilePenLine size={15} /> Review</> : <><Eye size={15} /> View Details</>}
-                  <span className="sr-only"> for {item.title}</span>
-                </button>
+              <div className="ml-auto flex items-center gap-1 font-semibold text-brandNavy xl:ml-0">
+                <RecordDetails title={item.title} review={actionable} onOpen={() => setSelection(key)} />
                 {item.token && (item.outcome === 'Approved' || item.outcome === 'Declined') &&
                   <ReviewMenu title={item.title} token={item.token} archived={archived} />}
               </div>

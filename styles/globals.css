@@ -286,6 +286,15 @@
     @apply bg-brandSurface/70;
   }
 
+  .rk-record {
+    @apply cursor-pointer transition-colors;
+  }
+
+  .rk-workspace-shell .rk-record:hover,
+  .rk-workspace-shell .rk-record:focus-within {
+    @apply bg-blue-50;
+  }
+
   /* ---------- Misc ---------- */
   .rk-id {
     @apply font-mono text-xs tracking-tight text-mutedSlate;

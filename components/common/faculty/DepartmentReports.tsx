@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Eye, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
+import { openRecord, RecordDetails } from '../workflow/RecordDetails';
 import { useAppSelector } from '@/redux/hooks';
 import { useGetApplicationsQuery, useGetFacultyWorkloadQuery, useRemindAdviserMutation, type WorkflowApplication } from '@/redux/features/authApiSlice';
 import { workflowErrorText } from '../workflow/errors';
@@ -135,20 +136,18 @@ export default function DepartmentReports({ directory, initialStage }: { directo
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead className="bg-brandNavy-50 text-xs text-brandNavy"><tr>
-          {(directory ? ['Faculty', ...(dean ? ['Department'] : []), 'Adviser', 'Panel Chair', 'Panel Member', 'Active Groups', 'Action'] : ['Research title','Adviser','Progress','Status','Submitted']).map(label => <th className="px-5 py-3" key={label}>{label}</th>)}
+          {(directory ? ['Faculty', ...(dean ? ['Department'] : []), 'Adviser', 'Panel Chair', 'Panel Member', 'Active Groups'] : ['Research title','Adviser','Progress','Status','Submitted']).map(label => <th className="px-5 py-3" key={label}>{label}</th>)}
+          {directory && <th scope="col"><span className="sr-only">Details</span></th>}
         </tr></thead>
         <tbody className="divide-y divide-brandBorder">
-          {directory ? people.slice(start, start+10).map(f => <tr key={f.id} className="group transition-colors hover:bg-blue-50 focus-within:bg-blue-50">
+          {directory ? people.slice(start, start+10).map(f => <tr key={f.id} className="group rk-record" onClick={openRecord}>
             <td><Link className="block px-5 py-4 font-semibold text-brandNavy group-hover:text-blue-700 focus-visible:text-blue-700" href={`/faculty/directory/${f.id}`}>{f.name}</Link></td>
             {dean && <td className="px-5 py-4">{f.department}</td>}
             {[f.adviser, f.chair, f.member].map((cell,j) =>
               <td key={j} className="px-5 py-4">{cell}</td>)}
             <td className="px-5 py-4 font-semibold">{workloadTotal(f)}</td>
             <td className="px-5 py-3">
-              <Link href={`/faculty/directory/${f.id}`} aria-label={`View groups for ${f.name}`}
-                className="rk-btn-secondary rk-btn-sm whitespace-nowrap">
-                <Eye size={13} aria-hidden /> View groups
-              </Link>
+              <RecordDetails title={f.name} href={`/faculty/directory/${f.id}`} />
             </td>
           </tr>) : filtered.slice(start, start+10).map(group => {
             const [a] = group;

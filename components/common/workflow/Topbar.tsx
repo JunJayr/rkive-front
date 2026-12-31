@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import { Bell, CheckCheck, ChevronDown, LayoutDashboard, LogOut, Trash2, User, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 
-import { useAppDispatch } from '@/redux/hooks';
+import { useAppDispatch, useAppSelector } from '@/redux/hooks';
+import { FACULTY_ROLES, ROLE_LABELS, normalizeRoles } from '@/constants/rbac';
 import {
   useClearNotificationsMutation,
   useDismissNotificationMutation,
@@ -34,6 +35,11 @@ export default function Topbar({
   const router = useRouter();
   const dispatch = useAppDispatch();
   const { data: user } = useGetProfileQuery();
+  const roles = useAppSelector(state => state.auth.roles);
+  const active = normalizeRoles(roles);
+  const roleLabels = ([...FACULTY_ROLES, 'admin', 'student'] as const)
+    .filter(role => active.includes(role))
+    .map(role => role === 'admin' ? 'Administrator' : ROLE_LABELS[role]);
   const { data: storedNotifications = [], isLoading: notificationsLoading } = useGetNotificationsQuery();
   const [markNotificationRead] = useMarkNotificationReadMutation();
   const [markAllNotificationsRead, { isLoading: markingAll }] = useMarkAllNotificationsReadMutation();
@@ -252,10 +258,14 @@ export default function Topbar({
           </button>
 
           {menuOpen && (
-            <div role="menu" aria-label="Account" className="absolute right-0 z-40 mt-2 w-64 overflow-hidden rounded-xl border border-brandBorder bg-white shadow-rk-lg">
+            <div role="menu" aria-label="Account" className="absolute right-0 z-40 mt-2 w-[min(20rem,90vw)] overflow-hidden rounded-xl border border-brandBorder bg-white shadow-rk-lg">
               <div className="border-b border-brandBorder px-4 py-3">
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-mutedSlate">Account Information</p>
-                <p className="mt-1.5 truncate text-sm font-bold text-ink">{fullName}</p>
+                <p className="mt-1.5 break-words text-sm font-bold text-ink">{fullName}</p>
+                {roleLabels.length > 0 && <p className="mt-1 text-xs font-medium leading-5 text-mutedSlate">
+                  <span className="sr-only">Account roles: </span>
+                  {roleLabels.map(label => label.replaceAll(' ', '\u00a0')).join(' · ')}
+                </p>}
               </div>
               <div className="border-b border-brandBorder py-1.5">
                 <p className="px-4 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-mutedSlate">Navigation</p>
