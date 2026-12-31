@@ -55,7 +55,7 @@ export function RouteSkeleton({
         <div className="rk-skeleton h-9 w-2/3 max-w-sm" />
         <div className="rk-skeleton h-4 w-40" />
       </div>}
-      <div className={`grid grid-cols-2 gap-4 ${cards === 5 ? 'xl:grid-cols-5' : cards === 3 ? 'sm:grid-cols-3' : 'lg:grid-cols-4'}`}>
+      <div className={`grid ${cards === 5 ? 'grid-cols-2 gap-4 xl:grid-cols-5' : cards === 3 ? 'gap-3 sm:grid-cols-3 lg:gap-5' : 'grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5'}`}>
         {Array.from({ length: cards }).map((_, index) => (
           <div key={index} className="rk-card space-y-3 p-5">
             <div className="rk-skeleton h-9 w-9 rounded-lg" />

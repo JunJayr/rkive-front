@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, Search } from 'lucide-react';
+import { Eye, Search } from 'lucide-react';
 import { useAppSelector } from '@/redux/hooks';
 import { useGetApplicationsQuery, useGetFacultyWorkloadQuery, useRemindAdviserMutation, type WorkflowApplication } from '@/redux/features/authApiSlice';
 import { workflowErrorText } from '../workflow/errors';
@@ -73,8 +73,8 @@ export default function DepartmentReports({ directory, initialStage }: { directo
   for (const [app] of filtered) statuses.set(app.status, (statuses.get(app.status) ?? 0) + 1);
   return <section className="space-y-4">
     {directory ? <Metrics items={[
-      ['Faculty', count], ['Advising', people.reduce((sum,f) => sum + f.adviser, 0)],
-      ['Chairing', people.reduce((sum,f) => sum + f.chair, 0)], ['Memberships', people.reduce((sum,f) => sum + f.member, 0)],
+      ['Total Faculty', count], ['Advisers', people.filter(f => f.adviser > 0).length],
+      ['Panel Chairs', people.filter(f => f.chair > 0).length], ['Panel Members', people.filter(f => f.member > 0).length],
     ]} /> : <>
       <Metrics items={ [['Groups', count], ['Concept', stageCounts[0]], ['Proposal', stageCounts[1]], ['Final', stageCounts[2]]] } />
       <div className="grid gap-4 lg:grid-cols-2">
@@ -135,16 +135,21 @@ export default function DepartmentReports({ directory, initialStage }: { directo
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead className="bg-brandNavy-50 text-xs text-brandNavy"><tr>
-          {(directory ? ['Faculty', ...(dean ? ['Department'] : []), 'Adviser', 'Panel chair', 'Panel member', 'Active groups'] : ['Research title','Adviser','Progress','Status','Submitted']).map(label => <th className="px-5 py-3" key={label}>{label}</th>)}
+          {(directory ? ['Faculty', ...(dean ? ['Department'] : []), 'Adviser', 'Panel Chair', 'Panel Member', 'Active Groups', 'Action'] : ['Research title','Adviser','Progress','Status','Submitted']).map(label => <th className="px-5 py-3" key={label}>{label}</th>)}
         </tr></thead>
         <tbody className="divide-y divide-brandBorder">
           {directory ? people.slice(start, start+10).map(f => <tr key={f.id} className="group transition-colors hover:bg-blue-50 focus-within:bg-blue-50">
-            <td><Link className="flex items-center gap-2 px-5 py-4 font-semibold text-brandNavy group-hover:text-blue-700 focus-visible:text-blue-700" href={`/faculty/directory/${f.id}`}>{f.name}
-              <ArrowUpRight size={16} aria-hidden className="shrink-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:hover)]:opacity-0" />
-            </Link></td>
+            <td><Link className="block px-5 py-4 font-semibold text-brandNavy group-hover:text-blue-700 focus-visible:text-blue-700" href={`/faculty/directory/${f.id}`}>{f.name}</Link></td>
             {dean && <td className="px-5 py-4">{f.department}</td>}
-            {[f.adviser, f.chair, f.member, workloadTotal(f)].map((cell,j) =>
-              <td key={j} className="px-5 py-4 last:font-semibold">{cell}</td>)}
+            {[f.adviser, f.chair, f.member].map((cell,j) =>
+              <td key={j} className="px-5 py-4">{cell}</td>)}
+            <td className="px-5 py-4 font-semibold">{workloadTotal(f)}</td>
+            <td className="px-5 py-3">
+              <Link href={`/faculty/directory/${f.id}`} aria-label={`View groups for ${f.name}`}
+                className="rk-btn-secondary rk-btn-sm whitespace-nowrap">
+                <Eye size={13} aria-hidden /> View groups
+              </Link>
+            </td>
           </tr>) : filtered.slice(start, start+10).map(group => {
             const [a] = group;
             return <tr key={a.application_id} className="cursor-pointer hover:bg-brandSurface" onClick={() => setSelected(a.application_id)}>

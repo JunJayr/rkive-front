@@ -2,10 +2,10 @@ import { Award, BookOpen, FileText, GraduationCap, Lightbulb, Presentation, User
 import StatCard, { type CardTone } from '../workflow/StatCard';
 
 const metrics = {
-  Faculty: [Users, 'primary'],
-  Advising: [GraduationCap, 'navy'],
-  Chairing: [Award, 'gold'],
-  Memberships: [UsersRound, 'purple'],
+  'Total Faculty': [Users, 'primary'],
+  Advisers: [GraduationCap, 'navy'],
+  'Panel Chairs': [Award, 'gold'],
+  'Panel Members': [UsersRound, 'purple'],
   Groups: [BookOpen, 'primary'],
   Concept: [Lightbulb, 'gold'],
   Proposal: [FileText, 'navy'],

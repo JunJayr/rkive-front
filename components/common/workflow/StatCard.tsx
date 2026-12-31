@@ -14,7 +14,7 @@ const tones = {
 };
 export type CardTone = keyof typeof tones;
 
-export default function StatCard({ label, value, icon: Icon, detail, href, tone = 'navy', loading }: {
+export default function StatCard({ label, value, icon: Icon, detail, href, tone = 'navy', loading, onClick, pressed }: {
   label: string;
   value: ReactNode;
   icon: LucideIcon;
@@ -22,23 +22,27 @@ export default function StatCard({ label, value, icon: Icon, detail, href, tone 
   href?: string;
   tone?: CardTone;
   loading?: boolean;
+  onClick?: () => void;
+  pressed?: boolean;
 }) {
   const primary = tone === 'primary';
   const style = `min-w-0 rounded-2xl border p-4 shadow-sm sm:p-5 ${
     primary ? 'border-brandNavy bg-brandNavy text-white' : 'border-brandBorder bg-white text-brandNavy'}`;
   const body = <>
-    <div className="flex items-center justify-between">
+    <span className="flex items-center justify-between">
       <span className={`grid size-9 place-items-center rounded-xl ${tones[tone]}`}><Icon size={19} aria-hidden /></span>
       {href && <ArrowUpRight size={17} aria-hidden className="opacity-50 group-hover:opacity-100" />}
-    </div>
-    <div className={`mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 ${detail ? 'flex-col' : 'flex-col sm:flex-row'}`}>
+    </span>
+    <span className={`mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 ${detail ? 'flex-col' : 'flex-col sm:flex-row'}`}>
       {loading ? <span role="status" aria-label={`Loading ${label}`} className="rk-skeleton h-8 w-14" /> :
         <strong className="max-w-full break-words text-2xl tabular-nums sm:text-3xl">{value}</strong>}
       <span className={`text-sm font-medium ${primary ? 'text-blue-100' : 'text-slate-600'}`}>{label}</span>
-    </div>
-    {detail && (loading ? <div className="rk-skeleton mt-2 h-4 w-3/4" /> :
-      <p className={`mt-2 text-xs ${primary ? 'text-blue-100' : 'text-mutedSlate'}`}>{detail}</p>)}
+    </span>
+    {detail && (loading ? <span className="rk-skeleton mt-2 block h-4 w-3/4" /> :
+      <span className={`mt-2 block text-xs ${primary ? 'text-blue-100' : 'text-mutedSlate'}`}>{detail}</span>)}
   </>;
-  return href ? <Link href={href} className={`${style} group block transition hover:shadow-md motion-safe:hover:-translate-y-0.5`}>{body}</Link>
+  const interactive = `${style} group block transition hover:shadow-md motion-safe:hover:-translate-y-0.5`;
+  if (onClick) return <button type="button" aria-pressed={pressed} onClick={onClick} className={`${interactive} text-left`}>{body}</button>;
+  return href ? <Link href={href} className={interactive}>{body}</Link>
     : <div className={style}>{body}</div>;
 }
