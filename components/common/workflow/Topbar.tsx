@@ -110,6 +110,7 @@ export default function Topbar({
 
   const unread = notifications.filter((n) => !n.is_read).length;
   const admin = dashboardHref === '/admin';
+  const staff = admin || dashboardHref === '/faculty/dashboard';
   const fullName = `${user?.first_name ?? ''} ${user?.last_name ?? ''}`.trim() || (admin ? 'Administrator' : 'RKIVE user');
   // Panel members manage profile/signature in their workspace settings;
   // other roles use the shared profile page.
@@ -141,8 +142,8 @@ export default function Topbar({
   };
 
   return (
-    <div className={`z-30 mb-6 flex items-center gap-2 sm:gap-3 md:sticky md:top-0 md:-mx-2 md:bg-brandSurface/90 md:px-2 md:py-3 md:backdrop-blur ${admin ? 'admin-topbar' : ''}`}>
-      {admin && (
+    <div className={`z-30 mb-6 flex items-center gap-2 sm:gap-3 md:sticky md:top-0 md:-mx-2 md:bg-brandSurface/90 md:px-2 md:py-3 md:backdrop-blur ${staff ? 'staff-topbar' : ''}`}>
+      {staff && (
         <div className="flex items-center gap-2 text-xs font-medium text-slate-600 sm:text-sm">
           <CalendarDays size={16} aria-hidden />
           {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}

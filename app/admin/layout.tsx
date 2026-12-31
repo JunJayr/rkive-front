@@ -1,5 +1,4 @@
 import { RequireAuth } from '@/components/utils';
-import './admin.css';
 
 interface Props {
 	children: React.ReactNode;

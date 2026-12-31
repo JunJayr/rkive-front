@@ -1,6 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { groupApplications, mergedSchedules, orderedFaculty } from '../components/common/faculty/workspaceData.ts';
+import { groupApplications, mergedSchedules, orderedFaculty, deanQueue, departmentTotals } from '../components/common/faculty/workspaceData.ts';
+
+test('Dean dashboard ranks actionable recommendations and merges known department aliases', () => {
+  const pending = { permissions: { can_final_approve: true }, department: 'IT' };
+  const apps = [
+    { ...pending, application_id: 1 },
+    { ...pending, application_id: 2, dh_recommended_at: '2027-01-05' },
+    { ...pending, application_id: 3, dh_recommended_at: '2026-12-31' },
+    { application_id: 4, department: 'Information Technology', status: 'approved', dean_approved_at: '2027-01-01' },
+    { application_id: 5, department: 'CS', status: 'recommended' },
+  ];
+  assert.deepEqual(deanQueue(apps).map(row => row.application_id), [3, 2, 1]);
+  assert.deepEqual(departmentTotals(apps, label => label === 'IT' ? 'Information Technology' : label), [
+    { name: 'Information Technology', applications: 4, pending: 3, approved: 1 },
+    { name: 'CS', applications: 1, pending: 0, approved: 0 },
+  ]);
+  assert.equal(apps[0].application_id, 1);
+});
 
 test('shared defense appears once and cancelled or unpublished records stay out', () => {
   const common = { schedule_id: 8, published: true, date: '2027-01-01', start_time: '09:00' };

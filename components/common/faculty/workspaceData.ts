@@ -2,6 +2,29 @@ import type { DefenseSchedule, FacultyWorkload, WorkflowApplication } from '@/re
 
 export const workloadTotal = (row: FacultyWorkload) => row.adviser + row.chair + row.member;
 
+export function deanQueue(rows: WorkflowApplication[]) {
+  const timestamp = (row: WorkflowApplication) => {
+    const date = Date.parse(row.dh_recommended_at || '');
+    return Number.isFinite(date) ? date : Infinity;
+  };
+  return rows.filter(row => row.permissions?.can_final_approve)
+    .sort((a, b) => timestamp(a) - timestamp(b) || a.application_id - b.application_id);
+}
+
+export function departmentTotals(rows: WorkflowApplication[], name: (label: string) => string) {
+  const totals = new Map<string, { name: string; applications: number; pending: number; approved: number }>();
+  for (const row of rows) {
+    const label = name(row.department || '') || 'Unassigned';
+    const key = label.trim().toLowerCase();
+    const item = totals.get(key) ?? { name: label, applications: 0, pending: 0, approved: 0 };
+    item.applications++;
+    if (row.permissions?.can_final_approve) item.pending++;
+    if (row.status === 'approved' && row.dean_approved_at) item.approved++;
+    totals.set(key, item);
+  }
+  return [...totals.values()].sort((a, b) => b.applications - a.applications || a.name.localeCompare(b.name));
+}
+
 export function orderedFaculty(rows: FacultyWorkload[]) {
   return [...rows].sort((a, b) => workloadTotal(b) - workloadTotal(a) || a.name.localeCompare(b.name));
 }

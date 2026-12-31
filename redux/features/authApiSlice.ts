@@ -1029,8 +1029,16 @@ export type PanelNotificationsEnvelope = PagedEnvelope<NotificationItem> & { unr
 export interface ScheduleInput {
   date: string;
   start_time: string;
+  end_time?: string | null;
   venue_or_link: string;
   schedule_id?: number;
+}
+
+export interface TimeBlock {
+  id: number;
+  date: string;
+  start_time: string;
+  end_time: string;
 }
 
 const authApiSlice = apiSlice.injectEndpoints({
@@ -1873,6 +1881,18 @@ const authApiSlice = apiSlice.injectEndpoints({
         query: id => ({ url: `/schedules/${id}/confirm/`, method: 'POST', body: { authorize_reissue: true } }),
         invalidatesTags: ['Workflow'],
       }),
+      getBlocks: builder.query<TimeBlock[], void>({
+        query: () => '/staff/blocks/',
+        providesTags: ['Workflow'],
+      }),
+      addBlock: builder.mutation<TimeBlock, Omit<TimeBlock, 'id'>>({
+        query: body => ({ url: '/staff/blocks/', method: 'POST', body }),
+        invalidatesTags: ['Workflow'],
+      }),
+      removeBlock: builder.mutation<void, number>({
+        query: id => ({ url: `/staff/blocks/${id}/`, method: 'DELETE' }),
+        invalidatesTags: ['Workflow'],
+      }),
       getStaffCalendar: builder.query<DefenseSchedule[], { scope: string; from?: string; to?: string }>({
         query: params => `/staff/calendar/${panelQueryString(params)}`,
         providesTags: ['Workflow'],
@@ -2078,6 +2098,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useAuthorizeReissueMutation,
 	useGetPanelSchedulesQuery,
     useGetStaffCalendarQuery,
+    useGetBlocksQuery, useAddBlockMutation, useRemoveBlockMutation,
 	useGetMyGroupsQuery,
 	useGetNotificationsQuery,
 	useMarkNotificationReadMutation,

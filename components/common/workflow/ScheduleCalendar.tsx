@@ -33,7 +33,7 @@ function DefenseCard({ schedule: s, href, staff }: { schedule: DefenseSchedule; 
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brandBorder bg-brandNavy-50/50 px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <time dateTime={`${s.date}T${s.start_time}`} className="flex items-center gap-2 text-lg font-bold text-brandNavy">
-            <Clock size={17} aria-hidden />{defenseTime(s.start_time)}
+            <Clock size={17} aria-hidden />{defenseTime(s.start_time)}{staff && s.end_time && ` – ${defenseTime(s.end_time)}`}
           </time>
           <span className="font-semibold">{s.stage_label}</span>
         </div>
