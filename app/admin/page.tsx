@@ -132,9 +132,9 @@ export default function AdminDashboard() {
             </div>
           ) : activity.data?.length ? (
             <ol className="mt-5">
-              {activity.data.map(log => (
+              {activity.data.map((log, index) => (
                 <li key={log.logID} className="relative pb-5 pl-6 last:pb-0 before:absolute before:bottom-0 before:left-[4px] before:top-2 before:w-px before:bg-slate-200 last:before:hidden">
-                  <span aria-hidden className="absolute left-0 top-1.5 h-[9px] w-[9px] rounded-full bg-slate-300 ring-4 ring-white group-[]:bg-slate-300" />
+                  <span aria-hidden className={`absolute left-0 top-1.5 h-[9px] w-[9px] rounded-full ring-4 ring-white ${index === 0 ? 'bg-brandGold' : 'bg-slate-300'}`} />
                   <p className="line-clamp-2 break-words text-sm font-medium leading-5">
                     {log.summary || log.action.replace(/[._]/g, ' ')}
                   </p>
