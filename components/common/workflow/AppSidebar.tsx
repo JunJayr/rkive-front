@@ -49,6 +49,7 @@ export default function AppSidebar({
   navLabel?: string;
 }) {
   const pathname = usePathname();
+  const admin = homeHref === '/admin';
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [folded, setFolded] = useState<string[]>([]);
@@ -259,6 +260,7 @@ export default function AppSidebar({
           {brand(!collapsed)}
         </div>
         {renderNav(!collapsed)}
+        {admin && !collapsed && <div className="admin-campus" aria-hidden="true" />}
         <div className="relative shrink-0 border-t border-white/10 p-3">
           <button
             type="button"
@@ -266,9 +268,12 @@ export default function AppSidebar({
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-expanded={!collapsed}
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="absolute -right-3 top-1/2 z-20 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-brandBorder bg-white text-brandNavy shadow-rk transition hover:bg-brandNavy-50"
+            className={admin
+              ? 'flex w-full items-center justify-center gap-2 rounded-lg p-2 text-sm text-blue-100 hover:bg-white/10'
+              : 'absolute -right-3 top-1/2 z-20 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-brandBorder bg-white text-brandNavy shadow-rk transition hover:bg-brandNavy-50'}
           >
             {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
+            {admin && !collapsed && 'Collapse sidebar'}
           </button>
         </div>
       </aside>

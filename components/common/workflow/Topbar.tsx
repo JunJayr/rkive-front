@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, CheckCheck, ChevronDown, LayoutDashboard, LogOut, Trash2, User, X } from 'lucide-react';
+import { Bell, CalendarDays, CheckCheck, ChevronDown, LayoutDashboard, LogOut, Trash2, User, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
@@ -109,7 +109,8 @@ export default function Topbar({
   };
 
   const unread = notifications.filter((n) => !n.is_read).length;
-  const fullName = `${user?.first_name ?? ''} ${user?.last_name ?? ''}`.trim() || 'RKIVE user';
+  const admin = dashboardHref === '/admin';
+  const fullName = `${user?.first_name ?? ''} ${user?.last_name ?? ''}`.trim() || (admin ? 'Administrator' : 'RKIVE user');
   // Panel members manage profile/signature in their workspace settings;
   // other roles use the shared profile page.
   const profileHref = dashboardHref.startsWith('/faculty')
@@ -140,7 +141,13 @@ export default function Topbar({
   };
 
   return (
-    <div className="z-30 mb-6 flex items-center gap-2 sm:gap-3 md:sticky md:top-0 md:-mx-2 md:bg-brandSurface/90 md:px-2 md:py-3 md:backdrop-blur">
+    <div className={`z-30 mb-6 flex items-center gap-2 sm:gap-3 md:sticky md:top-0 md:-mx-2 md:bg-brandSurface/90 md:px-2 md:py-3 md:backdrop-blur ${admin ? 'admin-topbar' : ''}`}>
+      {admin && (
+        <div className="flex items-center gap-2 text-xs font-medium text-slate-600 sm:text-sm">
+          <CalendarDays size={16} aria-hidden />
+          {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+        </div>
+      )}
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
         <div className="relative" ref={bellRef}>
           <button

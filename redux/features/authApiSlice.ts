@@ -277,7 +277,7 @@ interface DocumentCount {
   pending_reviews?: number;
   completed_defenses?: number;
   published_manuscripts?: number;
-  stages?: { concept?: number; proposal?: number; final_defense?: number; manuscript?: number };
+  stages?: { panel_nomination?: number; concept?: number; proposal?: number; final_defense?: number; manuscript?: number };
 }
 
 interface AddUserResponse {

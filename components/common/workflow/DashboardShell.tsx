@@ -22,12 +22,13 @@ export default function DashboardShell({
   dashboardHref: string;
   children: ReactNode;
 }) {
+  const admin = dashboardHref === '/admin';
   return (
-    <div className="rk-workspace-shell flex min-h-screen bg-brandSurface text-ink">
+    <div className={`rk-workspace-shell flex min-h-screen bg-brandSurface text-ink ${admin ? 'rk-admin' : ''}`}>
       {sidebar}
       <div className="flex min-w-0 flex-1 flex-col">
         <main className="flex-1 px-4 pb-14 pt-20 sm:px-6 md:pt-2 lg:px-8">
-          <div className="mx-auto w-full max-w-5xl">
+          <div className={`mx-auto w-full ${admin ? 'max-w-[1280px]' : 'max-w-5xl'}`}>
             <Topbar notificationsHref={notificationsHref} dashboardHref={dashboardHref} />
             {children}
           </div>

@@ -6,6 +6,7 @@ import {
   FileCheck2,
   FileText,
   LayoutDashboard,
+  Network,
   ScrollText,
   Settings,
   Users,
@@ -22,21 +23,26 @@ export default function Sidebar() {
       navLabel="Admin navigation"
       sections={[
         {
-          label: 'Academic operations',
+          label: 'Workspace',
           items: [
             { name: 'Dashboard', href: '/admin', icon: LayoutDashboard, exact: true },
-            { name: 'Manuscript', href: '/admin/manuscript', icon: BookOpen },
-            { name: 'Panel / Adviser Links', href: '/admin/faculty', icon: Users },
-            { name: 'Accounts & Roles', href: '/admin/users', icon: Users },
-            { name: 'Departments', href: '/admin/departments', icon: Building2 },
+            { name: 'Manuscripts', href: '/admin/manuscript', icon: BookOpen },
+            { name: 'Panel & adviser links', href: '/admin/faculty', icon: Network },
           ],
         },
         {
-          label: 'Forms & governance',
+          label: 'Administration',
+          items: [
+            { name: 'Accounts & Roles', href: '/admin/users', icon: Users },
+            { name: 'Departments', href: '/admin/departments', icon: Building2 },
+            { name: 'Audit logs', href: '/admin/audit-logs', icon: ScrollText },
+          ],
+        },
+        {
+          label: 'Forms & settings',
           items: [
             { name: 'ISO Application Form', href: '/admin/forms/application', icon: FileText },
             { name: 'ISO Panel Nomination', href: '/admin/forms/nomination', icon: FileCheck2 },
-            { name: 'Audit Logs', href: '/admin/audit-logs', icon: ScrollText },
             { name: 'Settings & Templates', href: '/admin/settings', icon: Settings },
           ],
         },
