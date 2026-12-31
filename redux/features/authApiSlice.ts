@@ -1873,6 +1873,10 @@ const authApiSlice = apiSlice.injectEndpoints({
         query: id => ({ url: `/schedules/${id}/confirm/`, method: 'POST', body: { authorize_reissue: true } }),
         invalidatesTags: ['Workflow'],
       }),
+      getStaffCalendar: builder.query<DefenseSchedule[], { scope: string; from?: string; to?: string }>({
+        query: params => `/staff/calendar/${panelQueryString(params)}`,
+        providesTags: ['Workflow'],
+      }),
       getPanelSchedules: builder.query<DefenseSchedule[], PanelListParams | void>({
 		query: (params) => `/panel/schedule/${panelQueryString(params as Record<string, string | number | undefined> | undefined)}`,
 		providesTags: ['Workflow'],
@@ -2073,6 +2077,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useRescheduleMutation,
 	useAuthorizeReissueMutation,
 	useGetPanelSchedulesQuery,
+    useGetStaffCalendarQuery,
 	useGetMyGroupsQuery,
 	useGetNotificationsQuery,
 	useMarkNotificationReadMutation,

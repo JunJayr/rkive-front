@@ -1,8 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { calendarExport } from '../components/common/workflow/calendarExport.ts';
 import { defenseWeek, upcomingDefenses, scheduleWarning, scheduleSummary } from '../components/common/workflow/schedule.ts';
 
 const slot = { date: '2030-01-12', start_time: '09:00', venue_or_link: ' Hall A ' };
+test('staff export preserves local time, tentative status and escaped text', () => {
+  const row = { ...slot, application_id: 1, attempt: 2, revision_number: 1, published: false,
+    stage_label: 'Proposal', research_title: 'A, B\r\nEND:VEVENT' + 'ñ'.repeat(60) };
+  const file = calendarExport([row, { ...row, status: 'cancelled' }, { ...row, superseded: true }]);
+  assert.equal(file.match(/BEGIN:VEVENT/g).length, 1);
+  assert.ok(file.includes('DTSTART:20300112T090000\r\nSTATUS:TENTATIVE'));
+  assert.ok(file.includes('A\\, B\\nEND:VEVENT'));
+  assert.ok(file.split('\r\n').every(line => Buffer.byteLength(line) <= 75));
+});
 test('endorsement requires only date, start and venue', () => {
   for (const key of Object.keys(slot)) assert.ok(scheduleWarning({ ...slot, [key]: '' }));
   assert.ok(scheduleWarning({ ...slot, venue_or_link: '   ' }));

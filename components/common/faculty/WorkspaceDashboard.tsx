@@ -8,7 +8,7 @@ import StatCard from '../workflow/StatCard';
 import { RouteSkeleton } from '../Feedback';
 import { FACULTY_ROLES, ROLE_LABELS, type FacultyRole } from '@/constants/rbac';
 import { useAppSelector } from '@/redux/hooks';
-import { useGetFacultyWorkloadQuery, useGetPanelSchedulesQuery, useGetPanelStudentsQuery, useGetPublicDepartmentsQuery, type WorkflowApplication } from '@/redux/features/authApiSlice';
+import { useGetFacultyWorkloadQuery, useGetStaffCalendarQuery, useGetPanelStudentsQuery, useGetPublicDepartmentsQuery, type WorkflowApplication } from '@/redux/features/authApiSlice';
 import { departmentsMatch } from '../workflow/facultyGroups';
 import { useAccountDepartment } from '@/hooks/useAccountDepartment';
 import DashboardShell from '../workflow/DashboardShell';
@@ -17,7 +17,7 @@ import Panel from '../workflow/Panel';
 import { defenseTime, defenseWeek, upcomingDefenses } from '../workflow/schedule';
 import { useWorkspaceTasks } from '../panel/ReviewCounts';
 import FacultySidebar from './FacultySidebar';
-import { groupApplications, mergedSchedules, orderedFaculty, workloadTotal } from './workspaceData';
+import { groupApplications, orderedFaculty, workloadTotal } from './workspaceData';
 
 type Page = 'dashboard' | 'tasks' | 'calendar';
 const titles = { dashboard: 'Dashboard', tasks: 'My tasks', calendar: 'Defense Calendar' };
@@ -46,11 +46,13 @@ function Workspace({ page }: { page: Page }) {
   const dashboard = page === 'dashboard';
   const { counts, total, tasks, loading, failed } = useWorkspaceTasks(panel, head, dean);
   const students = useGetPanelStudentsQuery({ page_size: 1 }, { ...refresh, skip: !panel || !dashboard });
-  const personal = useGetPanelSchedulesQuery(dashboard ? defenseWeek() : undefined, { ...refresh, skip: !panel || page === 'tasks' });
+  const feed = useGetStaffCalendarQuery({
+    scope: view === 'all' ? 'all' : scopes[view], ...(dashboard ? defenseWeek() : {}),
+  }, { ...refresh, skip: page === 'tasks', pollingInterval: 60000 });
   const workload = useGetFacultyWorkloadQuery(undefined, { ...refresh, skip: !head || !dashboard });
   const apps = counts.department ?? [];
   const college = counts.college ?? [];
-  const schedules = mergedSchedules(panel ? personal.currentData ?? [] : [], [...apps, ...college]);
+  const schedules = feed.currentData ?? [];
   const upcoming = upcomingDefenses(schedules);
   const groups = groupApplications(apps);
   const faculty = orderedFaculty(workload.currentData ?? []);
@@ -66,9 +68,9 @@ function Workspace({ page }: { page: Page }) {
     if (head) cards.push({ label: 'Applications', value: counts.department?.length, icon: Files, href: '/faculty/approvals' });
     if (dean) cards.push({ label: 'Awaiting Dean', value: counts.college?.filter(a => a.status === 'recommended').length, icon: Clock3, href: '/faculty/awaiting-dean' });
   }
-  const calendarPending = personal.isLoading || (head && !counts.department) || (dean && !counts.college);
-  cards.push({ label: 'Upcoming defenses', value: calendarPending || personal.isError ? undefined : upcoming.length, icon: CalendarDays, href: `${calendarUrl}${query ? '&' : '?'}range=week` });
-  const needsRetry = failed || students.isError || personal.isError || workload.isError;
+  const calendarPending = !feed.currentData || feed.isError;
+  cards.push({ label: 'Upcoming defenses', value: calendarPending ? undefined : upcoming.length, icon: CalendarDays, href: `${calendarUrl}${query ? '&' : '?'}range=week` });
+  const needsRetry = failed || students.isError || feed.isError || workload.isError;
   const base = dashboard ? home : `/faculty/${page}`;
   return (
     <DashboardShell sidebar={<FacultySidebar />} dashboardHref={home}
@@ -77,7 +79,7 @@ function Workspace({ page }: { page: Page }) {
         <div>
           <h1 className="rk-page-title">{titles[page]}</h1>
           {(!dashboard || department) && <p className="mt-1 text-sm text-mutedSlate">
-            {dashboard ? department : head ? department || 'Department administration' : dean ? 'College-wide review' : 'My assigned groups'}
+            {dashboard ? department : view === 'all' && assigned.length > 1 ? 'All my roles' : head ? department || 'Department administration' : dean ? 'College-wide review' : 'My assigned groups'}
           </p>}
         </div>
         {assigned.length > 1 && <nav className="flex max-w-full flex-wrap gap-1 rounded-xl border border-brandBorder bg-white p-1 shadow-sm" aria-label="Workspace view">
@@ -97,8 +99,8 @@ function Workspace({ page }: { page: Page }) {
           tone={icon === ListChecks ? 'primary' : icon === Users ? 'teal' : icon === Clock3 ? 'warning'
             : icon === CalendarDays ? 'purple' : icon === Files ? 'gold' : 'navy'} />)}
       </div>}
-      {page === 'calendar' ? calendarPending && !needsRetry ? <RouteSkeleton compact cards={0} label="Loading calendar" /> :
-        <ScheduleCalendar key={view} schedules={schedules} initialWeek={params.get('range') === 'week'} initialEvent={Number(params.get('event')) || undefined}
+      {page === 'calendar' ? feed.isError ? null : calendarPending ? <RouteSkeleton compact cards={0} label="Loading calendar" /> :
+        <ScheduleCalendar staff key={view} schedules={schedules} initialWeek={params.get('range') === 'week'} initialEvent={Number(params.get('event')) || undefined}
           applicationHref={id => apps.some(a => a.application_id === id) ? `/faculty/approvals?id=${id}`
             : college.some(a => a.application_id === id) ? `/faculty/all-applications?id=${id}` : `/faculty/students/${id}`} /> :
         <div className={dashboard ? 'grid gap-5 xl:grid-cols-[1.1fr_1fr]' : ''}>
@@ -120,14 +122,14 @@ function Workspace({ page }: { page: Page }) {
           </Panel>
           {dashboard && <Panel title="Upcoming Defenses" description="Next 7 days" padded={false} className="!rounded-2xl"
             actions={<Link href={calendarUrl} className="rk-link !text-xs">Defense Calendar →</Link>}>
-            {!upcoming.length && <p className="p-6 text-sm text-mutedSlate">{calendarPending || personal.isError ? needsRetry ? 'Schedule unavailable.' : 'Loading schedule…' : 'No defenses scheduled in the next 7 days.'}</p>}
+            {!upcoming.length && <p className="p-6 text-sm text-mutedSlate">{calendarPending ? needsRetry ? 'Schedule unavailable.' : 'Loading schedule…' : 'No defenses scheduled in the next 7 days.'}</p>}
             {upcoming.slice(0, 4).map(s => <Link key={s.schedule_id} href={`${calendarUrl}${query ? '&' : '?'}event=${s.schedule_id}`}
               className="flex items-center gap-4 border-b border-brandBorder px-5 py-4 last:border-0 hover:bg-brandSurface sm:px-6">
               <time dateTime={s.date} className="w-12 shrink-0 rounded-xl bg-brandNavy-50 py-1.5 text-center text-brandNavy">
                 <span className="block text-[10px] font-bold uppercase tracking-widest">{new Date(`${s.date}T12:00`).toLocaleString('en', { month: 'short' })}</span>
                 <strong className="text-xl">{s.date.slice(-2)}</strong>
               </time>
-              <span className="min-w-0 grow"><span className="block truncate text-sm font-semibold text-brandNavy">{s.research_title || s.group}</span>
+              <span className="min-w-0 grow"><span className="block truncate text-sm font-semibold text-brandNavy">{!s.published && 'Tentative · '}{s.research_title || s.group}</span>
                 <span className="mt-1 block text-xs text-mutedSlate">{s.stage_label} · {defenseTime(s.start_time)} · {s.venue_or_link || 'Venue pending'}</span>
               </span><ChevronRight size={16} aria-hidden />
             </Link>)}

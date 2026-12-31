@@ -3,6 +3,7 @@
 import {
   BookOpen,
   Building2,
+  CalendarDays,
   FileCheck2,
   FileText,
   LayoutDashboard,
@@ -26,6 +27,7 @@ export default function Sidebar() {
           label: 'Workspace',
           items: [
             { name: 'Dashboard', href: '/admin', icon: LayoutDashboard, exact: true },
+            { name: 'Defense Calendar', href: '/admin/calendar', icon: CalendarDays },
             { name: 'Manuscripts', href: '/admin/manuscript', icon: BookOpen },
             { name: 'Panel & adviser links', href: '/admin/faculty', icon: Network },
           ],
