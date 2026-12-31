@@ -57,6 +57,17 @@ npm run build
 npm start
 ```
 
+## GitHub deployment
+
+Vercel builds production from `main` in `JunJayr/rkive-front`. Check the
+deployment status on the pushed commit before testing `/auth/login`. No
+manual CLI deployment is needed for normal updates.
+
+Set `RKIVE_API_ORIGIN` in the Vercel production environment to the backend
+HTTPS origin without a trailing slash. The `/api/` rewrite keeps session
+cookies on the frontend domain. Keep `NEXT_PUBLIC_HOST` for local development.
+Preview deployments require a separately configured API origin.
+
 ## Checks
 
 ```bash
