@@ -73,7 +73,7 @@ export default function AdminDocumentsPage() {
             <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-brandNavy-100 bg-brandNavy-50/60 px-4 py-3 text-xs leading-5 text-brandNavy">
               <Info size={15} className="mt-0.5 shrink-0" aria-hidden />
               <span>
-                For manuscript review and repository publication decisions, use <strong>Manuscript Review</strong>.
+                For manuscript review and repository publication decisions, use <strong>Manuscripts</strong>.
                 Direct file access should remain protected by server-side permission checks.
               </span>
             </div>

@@ -5,7 +5,7 @@ import { BookOpen, Building2, CalendarClock, Check, GraduationCap, Landmark, Shi
 import {
   FiCheckCircle,
   FiDownload,
-  FiFileText,
+  FiEdit2,
   FiMail,
   FiPlus,
   FiRefreshCw,
@@ -19,6 +19,7 @@ import {
 
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
+import Drawer from '@/components/common/workflow/Drawer';
 import {
   ActionSpinner,
   EmptyState,
@@ -30,14 +31,13 @@ import {
   accountDisplayName,
   accountReviewInfo,
   resolveAccountRole,
-  ROLE_BADGE_CLASSES,
 } from '@/components/common/admin/accountDirectory';
 import { useDepartmentOptions } from '@/hooks';
 import {
   ACCOUNT_TYPE_LABELS,
   useAddUserMutation,
   useBulkDeleteAccountsMutation,
-  useGetUserProfileQuery,
+  useGetProfileQuery,
   useImportAccountsMutation,
   useLazyGetAccountTemplateQuery,
   useListUsersQuery,
@@ -153,22 +153,9 @@ function FacultyAccessPreview({ roles, department }: { roles: AccountType[]; dep
   );
 }
 
-function RoleBadge({ user }: { user: AccountUser }) {
+function RoleText({ user }: { user: AccountUser }) {
   const roles = accountRoleList(user);
-  if (!roles.length) {
-    return <span className="rk-badge rk-badge--neutral">No active role</span>;
-  }
-  return (
-    <span className="flex flex-wrap items-center gap-1.5">
-      {roles.map((role) => (
-        <span key={role} className={`rk-badge ${ROLE_BADGE_CLASSES[role]}`}>
-          {role === resolveRole(user) && user.role_label && roles.length === 1
-            ? user.role_label
-            : ACCOUNT_TYPE_LABELS[role]}
-        </span>
-      ))}
-    </span>
-  );
+  return <span className="text-sm font-medium text-ink">{roles.map(role => ACCOUNT_TYPE_LABELS[role]).join(', ') || 'No active role'}</span>;
 }
 
 function ReviewBadge({ user }: { user: AccountUser }) {
@@ -178,7 +165,8 @@ function ReviewBadge({ user }: { user: AccountUser }) {
 }
 
 export default function AdminUsersPage() {
-  const { data: profile } = useGetUserProfileQuery();
+  const { data: profile } = useGetProfileQuery();
+  const [drawer, setDrawer] = useState<'create' | 'import' | null>(null);
 
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
@@ -239,17 +227,16 @@ export default function AdminUsersPage() {
   const [editExpiries, setEditExpiries] = useState<Record<string, string>>({});
   const [confirmDeactivate, setConfirmDeactivate] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [deleteTargets, setDeleteTargets] = useState<AccountUser[]>([]);
   const [accessNotice, setAccessNotice] = useState<NoticeState | null>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
   const manageDialog = useRef<HTMLDialogElement>(null);
+  const deleteDialog = useRef<HTMLDialogElement>(null);
   const managedId = selectedUser?.userID;
   const busy = savingAccess || revoking || sendingActivation;
   const accountKind = editRoles.includes('student') ? 'student' : editRoles.includes('admin') ? 'admin' : 'faculty';
 
-  const currentUserId = profile?.userID !== undefined && profile?.userID !== null
-    ? String(profile.userID)
-    : '';
+  const currentUserId = String(users.find(user => user.email?.toLowerCase() === profile?.email?.toLowerCase())?.userID ?? '');
   const isSelfAccount = (userID: string | number) => currentUserId !== '' && String(userID) === currentUserId;
   const locked = !!selectedUser && isSelfAccount(selectedUser.userID);
 
@@ -260,8 +247,8 @@ export default function AdminUsersPage() {
   // Select-all never includes the signed-in administrator's own account:
   // it cannot be bulk-deleted (the backend also refuses it).
   const selectableIds = useMemo(
-    () => visibleIds.filter((id) => id !== currentUserId),
-    [visibleIds, currentUserId],
+    () => profile?.email ? visibleIds.filter((id) => id !== currentUserId) : [],
+    [visibleIds, currentUserId, profile?.email],
   );
 
   const userDepartments = useMemo(
@@ -288,15 +275,19 @@ export default function AdminUsersPage() {
     selectAllRef.current.indeterminate = selectedVisible > 0 && selectedVisible < selectableIds.length;
   }, [selectedIds, selectableIds]);
 
-  const roleCounts = useMemo(() => {
-    const counts: Record<AccountType, number> = {
-      student: 0, panel: 0, department_head: 0, dean: 0, admin: 0,
-    };
-    users.forEach((user) => {
-      accountRoleList(user).forEach((item) => { counts[item] += 1; });
-    });
-    return counts;
-  }, [users]);
+  const rowActions = (user: AccountUser) => (
+    <div className="inline-flex items-center gap-2 whitespace-nowrap">
+      <button type="button" className="rk-btn-secondary rk-btn-sm" onClick={() => openManage(user)}
+        aria-label={`Edit ${accountDisplayName(user)}`}>
+        <FiEdit2 aria-hidden /> Edit
+      </button>
+      <button type="button" className="rk-btn-secondary rk-btn-sm !border-rose-200 !text-rose-700 hover:!bg-rose-50 disabled:opacity-40"
+        aria-label={`Delete ${accountDisplayName(user)}`} title={isSelfAccount(user.userID) ? 'You cannot delete your own account' : undefined}
+        disabled={!profile?.email || isSelfAccount(user.userID) || bulkDeleting} onClick={() => setDeleteTargets([user])}>
+        <FiTrash2 aria-hidden /> Delete
+      </button>
+    </div>
+  );
 
   const openManage = (user: AccountUser) => {
     setSelectedUser({ ...user });
@@ -361,6 +352,13 @@ export default function AdminUsersPage() {
     };
   }, [managedId]);
 
+  useEffect(() => {
+    const dialog = deleteDialog.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [deleteTargets]);
+
   const toggleSelectAll = (checked: boolean) => {
     setSelectedIds(checked ? selectableIds : []);
   };
@@ -386,9 +384,10 @@ export default function AdminUsersPage() {
 
   const confirmBulkDelete = async () => {
     setPageNotice(null);
-    const accountsById = new Map(users.map((user) => [String(user.userID), user]));
+    if (!deleteTargets.length || bulkDeleting) return;
+    const accountsById = new Map(deleteTargets.map((user) => [String(user.userID), user]));
     try {
-      const result = await bulkDelete(selectedIds).unwrap();
+      const result = await bulkDelete(Array.from(accountsById.keys())).unwrap();
       const skippedDetails = (result.skipped || []).map((entry) => {
         const account = accountsById.get(String(entry.userID));
         const label = account ? account.email : 'An account';
@@ -399,15 +398,15 @@ export default function AdminUsersPage() {
         text: `${result.counts.deleted} account(s) deleted.`
           + (skippedDetails.length ? ` Skipped — ${skippedDetails.join('; ')}` : ''),
       });
-      // Keep only the accounts the backend skipped still selected.
+      // Deleting a single row must not affect any other checked accounts.
       const skippedIds = new Set((result.skipped || []).map((entry) => String(entry.userID)));
-      setSelectedIds((previous) => previous.filter((id) => skippedIds.has(id)));
-      setBulkConfirmOpen(false);
+      setSelectedIds((previous) => previous.filter((id) => !accountsById.has(id) || skippedIds.has(id)));
+      setDeleteTargets([]);
       setSelectedUser(null);
       void refetchUsers();
     } catch (error) {
       setPageNotice({ tone: 'error', text: errorMessage(error) });
-      setBulkConfirmOpen(false);
+      setDeleteTargets([]);
     }
   };
 
@@ -560,10 +559,11 @@ export default function AdminUsersPage() {
       const createdLabel = exclusive
         ? ACCOUNT_TYPE_LABELS[createForm.roles[0]]
         : facultyRoles.map((r) => ACCOUNT_TYPE_LABELS[r]).join(' + ');
-      setCreateNotice({
+      setPageNotice({
         tone: 'success',
         text: `${createdLabel} account created for ${result.email}.`,
       });
+      setDrawer(null);
       setCreateForm({
         first_name: '',
         last_name: '',
@@ -606,7 +606,7 @@ export default function AdminUsersPage() {
   const submitPreview = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setImportNotice(null);
-    if (!importFile) {
+    if (!importFile || !/\.csv$/i.test(importFile.name)) {
       setImportNotice({ tone: 'error', text: 'Choose a CSV file first.' });
       return;
     }
@@ -651,26 +651,35 @@ export default function AdminUsersPage() {
   const hasActiveFilters = Boolean(searchInput || search || role || department || status);
 
   const validPreview = importResult?.rows.filter((row) => row.status === 'valid') || [];
-  const failedRows = importResult?.rows.filter((row) => row.status !== 'success') || [];
+  const failedRows = importResult?.rows.filter((row) => row.status === 'failed') || [];
+
+  function closeDrawer() {
+    if (creating || importing || previewing) return;
+    setDrawer(null);
+    setImportFile(null);
+    setImportResult(null);
+    setImportNotice(null);
+    setCreateNotice(null);
+    setCreateForm({
+      first_name: '', last_name: '', email: '', roles: ['student'], expiries: {},
+      department: profile?.department || '', password: '', repassword: '', activation_required: true,
+    });
+  }
 
   return (
     <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
-      <DashboardHeader eyebrow="Administration" title="Accounts & Privileged Access"
-        subtitle="Manage accounts, roles, activation and CSV imports.">
+      <DashboardHeader title="User Management" subtitle="Manage accounts, roles, and sign-in access.">
+              <button type="button" className="rk-btn-secondary" onClick={() => setDrawer('import')}>
+                <FiUploadCloud size={16} aria-hidden /> Import CSV
+              </button>
               <button type="button" className="rk-btn-secondary shrink-0" onClick={exportCsv} disabled={usersLoading || !users.length}>
                 <FiDownload size={16} aria-hidden="true" />
                 Export CSV
               </button>
+              <button type="button" className="rk-btn-primary" onClick={() => setDrawer('create')}>
+                <FiPlus size={16} aria-hidden /> Add user
+              </button>
       </DashboardHeader>
-
-            <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              {ALL_ROLES.map((item) => (
-                <div key={item} className="rk-card px-4 py-3">
-                  <p className="text-2xl font-bold text-brandNavy">{roleCounts[item]}</p>
-                  <p className="mt-1 text-[11px] font-semibold text-mutedSlate">{ACCOUNT_TYPE_LABELS[item]}</p>
-                </div>
-              ))}
-            </div>
 
             {pageNotice ? (
               <div className="mb-8">
@@ -692,13 +701,12 @@ export default function AdminUsersPage() {
               </div>
             ) : null}
 
-            <section className="rk-card mb-8 p-6">
+            <section className="rk-card mb-8 p-4 sm:p-6">
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
-                  <h2 className="rk-section-title">Account directory</h2>
+                  <h2 className="rk-section-title">User directory</h2>
                   <p className="mt-1 text-xs text-mutedSlate">
-                    Search accounts, review roles, and manage privileged access from the same table.
-                    Status shows sign-in activation; Review shows role/registration review state.
+                    Status shows sign-in access. Review shows registration or role approval.
                   </p>
                 </div>
                 {usersFetching && !usersLoading ? <ActionSpinner label="Refreshing accounts" /> : null}
@@ -766,7 +774,7 @@ export default function AdminUsersPage() {
                     <button
                       type="button"
                       className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
-                      onClick={() => setBulkConfirmOpen(true)}
+                      onClick={() => setDeleteTargets(users.filter(user => selectedIds.includes(String(user.userID)) && !isSelfAccount(user.userID)))}
                     >
                       <FiTrash2 size={15} aria-hidden="true" />
                       Delete selected
@@ -807,7 +815,7 @@ export default function AdminUsersPage() {
                     title={hasActiveFilters ? 'No accounts match these filters.' : 'No accounts yet.'}
                     description={hasActiveFilters
                       ? 'No accounts match the current search and filters. Reset the filters to see every account.'
-                      : 'Create the first account below, or import accounts from a CSV file.'}
+                      : 'Use Add user or Import CSV to create accounts.'}
                     action={hasActiveFilters
                       ? <button type="button" className="rk-btn-secondary" onClick={resetFilters}>Reset filters</button>
                       : undefined}
@@ -825,7 +833,7 @@ export default function AdminUsersPage() {
                           className="mt-1 h-4 w-4 shrink-0 accent-brandNavy"
                           checked={selectedIds.includes(String(user.userID))}
                           onChange={(event) => toggleSelect(String(user.userID), event.target.checked)}
-                          disabled={isSelfAccount(user.userID)}
+                          disabled={!profile?.email || isSelfAccount(user.userID)}
                           aria-label={`Select ${accountDisplayName(user)}`}
                           title={isSelfAccount(user.userID) ? 'You cannot delete your own account' : undefined}
                         />
@@ -833,23 +841,16 @@ export default function AdminUsersPage() {
                           <p className="truncate font-semibold text-ink">{accountDisplayName(user)}</p>
                           <p className="break-all text-xs text-mutedSlate">{user.email}</p>
                         </div>
-                        <button
-                          type="button"
-                          className="rk-btn-secondary shrink-0"
-                          onClick={() => openManage(user)}
-                          aria-label={`Manage ${accountDisplayName(user)}`}
-                        >
-                          Manage
-                        </button>
                       </div>
                       <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                        <RoleBadge user={user} />
+                        <RoleText user={user} />
                         <StatusBadge status={user.is_active ? 'active' : 'inactive'} label={user.is_active ? 'Active' : 'Inactive'} />
                         <ReviewBadge user={user} />
                       </div>
                       <p className="mt-2 text-xs text-mutedSlate">
                         <span className="font-semibold text-ink">Department:</span> {user.department || '—'}
                       </p>
+                      <div className="mt-4">{rowActions(user)}</div>
                     </div>
                   ))}
                 </div>
@@ -874,7 +875,7 @@ export default function AdminUsersPage() {
                         <th>Department</th>
                         <th>Status</th>
                         <th>Review</th>
-                        <th className="text-right">Action</th>
+                        <th className="text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -886,7 +887,7 @@ export default function AdminUsersPage() {
                               className="h-4 w-4 accent-brandNavy"
                               checked={selectedIds.includes(String(user.userID))}
                               onChange={(event) => toggleSelect(String(user.userID), event.target.checked)}
-                              disabled={isSelfAccount(user.userID)}
+                              disabled={!profile?.email || isSelfAccount(user.userID)}
                               aria-label={`Select ${accountDisplayName(user)}`}
                               title={isSelfAccount(user.userID) ? 'You cannot delete your own account' : undefined}
                             />
@@ -895,20 +896,11 @@ export default function AdminUsersPage() {
                             <p className="font-semibold text-ink">{accountDisplayName(user)}</p>
                             <p className="max-w-[240px] break-all text-xs text-mutedSlate" title={user.email}>{user.email}</p>
                           </td>
-                          <td><RoleBadge user={user} /></td>
+                          <td><RoleText user={user} /></td>
                           <td className="text-sm">{user.department || '—'}</td>
                           <td><StatusBadge status={user.is_active ? 'active' : 'inactive'} label={user.is_active ? 'Active' : 'Inactive'} /></td>
                           <td><ReviewBadge user={user} /></td>
-                          <td className="text-right">
-                            <button
-                              type="button"
-                              className="rk-btn-secondary"
-                              onClick={() => openManage(user)}
-                              aria-label={`Manage ${accountDisplayName(user)}`}
-                            >
-                              Manage
-                            </button>
-                          </td>
+                          <td className="text-right">{rowActions(user)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -918,17 +910,9 @@ export default function AdminUsersPage() {
               )}
             </section>
 
-            <div className="grid gap-8 xl:grid-cols-2">
-              <section className="rk-card p-6">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <h2 className="rk-section-title">Create one account</h2>
-                    <p className="mt-1 text-xs text-mutedSlate">
-                      Assign Student, Panel / Adviser, Department Head, Dean or Admin. Panel / Adviser accounts are added to the nomination roster automatically.
-                    </p>
-                  </div>
-                  <FiPlus className="shrink-0 text-brandGold" size={24} aria-hidden="true" />
-                </div>
+            {drawer === 'create' && <Drawer title="Add user" close={closeDrawer}>
+              <section className="rk-card p-4 sm:p-6">
+                <p className="text-sm text-mutedSlate">Panel / Adviser accounts are added to the nomination roster automatically.</p>
 
                 {createNotice ? (
                   <div className="mt-5">
@@ -1086,22 +1070,16 @@ export default function AdminUsersPage() {
                   <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-5">
                     {creating ? <ActionSpinner label="Creating account" /> : null}
                     <button type="submit" disabled={creating} className="rk-button-primary">
-                      Create account
+                      Add user
                     </button>
                   </div>
                 </form>
               </section>
+            </Drawer>}
 
-              <section className="rk-card p-6">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <h2 className="rk-section-title">Bulk account import</h2>
-                    <p className="mt-1 text-xs text-mutedSlate">
-                      Preview every row before committing. Failed rows can be retried without duplicating successful accounts.
-                    </p>
-                  </div>
-                  <FiFileText className="shrink-0 text-brandGold" size={24} aria-hidden="true" />
-                </div>
+            {drawer === 'import' && <Drawer title="Import CSV" close={closeDrawer}>
+              <section className="rk-card p-4 sm:p-6">
+                <p className="text-sm text-mutedSlate">Upload a CSV using the template, then preview the rows before creating accounts.</p>
 
                 {importNotice ? (
                   <div className="mt-5">
@@ -1126,22 +1104,24 @@ export default function AdminUsersPage() {
                     <input
                       type="file"
                       accept=".csv,text/csv"
+                      disabled={previewing || importing}
                       className="rk-input"
                       onChange={(event) => {
                         setImportFile(event.target.files?.[0] || null);
                         setImportResult(null);
+                        setImportNotice(null);
                       }}
                     />
                   </label>
                   <div className="flex flex-wrap items-center gap-3">
-                    <button type="submit" className="rk-button-primary" disabled={previewing || !importFile}>
+                    <button type="submit" className="rk-button-primary" disabled={previewing || importing || !importFile}>
                       {previewing ? <ActionSpinner label="Validating rows" /> : <FiUploadCloud size={16} aria-hidden="true" />}
                       Preview import
                     </button>
-                    {importResult ? (
-                      <button type="button" className="rk-btn-secondary" onClick={() => void submitCommit()} disabled={importing || !validPreview.length}>
+                    {validPreview.length > 0 ? (
+                      <button type="button" className="rk-btn-secondary" onClick={() => void submitCommit()} disabled={importing || previewing}>
                         {importing ? <ActionSpinner label="Importing" /> : <FiCheckCircle size={16} aria-hidden="true" />}
-                        Commit {validPreview.length} valid row(s)
+                        Import {validPreview.length} valid row(s)
                       </button>
                     ) : null}
                   </div>
@@ -1151,10 +1131,12 @@ export default function AdminUsersPage() {
                   <div className="mt-6">
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brandSurface p-4">
                       <p className="text-xs font-semibold text-brandNavy">
-                        {importResult.summary.total} row(s): {importResult.summary.valid ?? 0} valid, {importResult.summary.invalid ?? 0} invalid
+                        {importResult.summary.created === undefined
+                          ? `${importResult.summary.total} row(s): ${importResult.summary.valid ?? 0} valid, ${importResult.summary.invalid ?? 0} invalid`
+                          : `${importResult.summary.created} created, ${importResult.summary.failed ?? 0} failed`}
                       </p>
                       {failedRows.length ? (
-                        <button type="button" className="rk-btn-secondary" onClick={() => void submitCommit(failedRows)} disabled={importing}>
+                        <button type="button" className="rk-btn-secondary" onClick={() => void submitCommit(failedRows)} disabled={importing || previewing}>
                           <FiRefreshCw size={15} aria-hidden="true" />
                           Retry {failedRows.length} failed row(s)
                         </button>
@@ -1197,12 +1179,7 @@ export default function AdminUsersPage() {
                   </div>
                 ) : null}
               </section>
-            </div>
-
-            <div className="mt-8 flex items-center gap-2 text-xs text-mutedSlate">
-              <FiShield size={14} aria-hidden="true" />
-              Every create, import and role decision is written to the audit log.
-            </div>
+            </Drawer>}
 
       {selectedUser ? (
         <dialog
@@ -1222,8 +1199,8 @@ export default function AdminUsersPage() {
               <ShieldCheck size={22} aria-hidden />
             </span>
             <div className="grow">
-              <p className="text-[10px] font-bold uppercase tracking-[.16em] text-brandGold-200">Accounts &amp; roles</p>
-              <h2 id="manage-account-title" className="text-xl font-semibold">Manage account</h2>
+              <p className="text-[10px] font-bold uppercase tracking-[.16em] text-brandGold-200">User Management</p>
+              <h2 id="manage-account-title" className="text-xl font-semibold">Edit user</h2>
             </div>
             <button type="button" className="grid size-9 place-items-center rounded-lg text-white/80 transition hover:bg-white/15 hover:text-white focus-visible:outline-brandGold"
               onClick={() => setSelectedUser(null)} disabled={busy} aria-label="Close account management">
@@ -1273,7 +1250,7 @@ export default function AdminUsersPage() {
               </label>
               <div className="mt-5">
                 <h4 className="mb-2 text-sm font-semibold text-brandNavy">Current access</h4>
-                <RoleBadge user={selectedUser} />
+                <RoleText user={selectedUser} />
                 {(selectedUser.role_details || []).some((item) => item.is_active !== false) ? (
                   <details className="mt-3 text-xs text-mutedSlate">
                     <summary className="mb-2 cursor-pointer font-medium hover:text-brandNavy">Assignment details</summary>
@@ -1471,18 +1448,19 @@ export default function AdminUsersPage() {
         </dialog>
       ) : null}
 
-      {bulkConfirmOpen ? (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/70 p-4">
-          <div role="alertdialog" aria-modal="true" className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
+      {deleteTargets.length > 0 ? (
+        <dialog ref={deleteDialog} role="alertdialog" aria-labelledby="delete-user-title"
+          onCancel={event => { event.preventDefault(); if (!bulkDeleting) setDeleteTargets([]); }}
+          className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-auto rounded-2xl bg-white p-6 text-ink shadow-2xl backdrop:bg-slate-950/60">
             <div className="flex items-center gap-2 text-rose-700">
               <FiTrash2 size={20} aria-hidden="true" />
-              <h3 className="text-lg font-bold">Delete {selectedIds.length} account(s)?</h3>
+              <h3 id="delete-user-title" className="text-lg font-bold">{deleteTargets.length === 1 ? 'Delete user?' : `Delete ${deleteTargets.length} users?`}</h3>
             </div>
             <p className="mt-4 text-sm text-slate-600">
-              All selected accounts will lose system access immediately. Your own account cannot be selected and is also skipped by the server. This cannot be undone.
+              The users listed below will immediately lose access. This action cannot be undone.
             </p>
             <ul className="mt-3 max-h-40 space-y-1 overflow-y-auto rounded-xl border border-slate-200 px-4 py-3 text-xs text-slate-700" aria-label="Accounts to be deleted">
-              {users.filter((user) => selectedIds.includes(String(user.userID))).map((user) => (
+              {deleteTargets.map((user) => (
                 <li key={user.userID} className="break-all">
                   <span className="font-semibold text-ink">{accountDisplayName(user)}</span>
                   <span className="text-mutedSlate"> — {user.email}</span>
@@ -1490,10 +1468,10 @@ export default function AdminUsersPage() {
               ))}
             </ul>
             <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-800">
-              Historical nominations and audit records are preserved. Linked Panel / Adviser roster names remain available for past assignments.
+              Deleting an account can remove linked records. To temporarily prevent sign-in, deactivate the account using Edit.
             </p>
             <div className="mt-6 flex justify-end gap-3">
-              <button type="button" className="rk-btn-secondary" onClick={() => setBulkConfirmOpen(false)} disabled={bulkDeleting}>
+              <button type="button" className="rk-btn-secondary" onClick={() => setDeleteTargets([])} disabled={bulkDeleting}>
                 Cancel
               </button>
               <button
@@ -1503,11 +1481,10 @@ export default function AdminUsersPage() {
                 disabled={bulkDeleting}
               >
                 {bulkDeleting ? <ActionSpinner label="Deleting" /> : <FiTrash2 size={15} aria-hidden="true" />}
-                {bulkDeleting ? 'Deleting...' : `Delete ${selectedIds.length} account(s)`}
+                {bulkDeleting ? 'Deleting...' : deleteTargets.length === 1 ? 'Delete user' : `Delete ${deleteTargets.length} users`}
               </button>
             </div>
-          </div>
-        </div>
+        </dialog>
       ) : null}
     </DashboardShell>
   );

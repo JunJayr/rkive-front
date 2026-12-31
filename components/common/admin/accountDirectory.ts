@@ -61,15 +61,6 @@ export function accountDisplayName(user: AccountDirectoryUserLike): string {
   return name || user.email || 'Unnamed account';
 }
 
-/** Restrained, distinguishable role badge classes (RKIVE navy/gold identity). */
-export const ROLE_BADGE_CLASSES: Record<AccountDirectoryRole, string> = {
-  student: 'rk-badge--neutral',
-  panel: 'rk-badge--gold',
-  department_head: 'rk-badge--info',
-  dean: 'bg-violet-50 text-violet-800 ring-violet-200',
-  admin: 'bg-brandNavy text-white ring-brandNavy',
-};
-
 export type AccountReviewBadge = 'success' | 'warning' | 'danger' | 'info' | 'neutral' | null;
 
 export interface AccountReviewInfo {

@@ -59,7 +59,7 @@ export default function AdminManuscriptPage() {
     <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
       <DashboardHeader
         eyebrow="Administration"
-        title="Manuscript Review"
+        title="Manuscripts"
         subtitle="Review submitted manuscripts and record official approval decisions. Only approved manuscripts become eligible for repository publication based on visibility rules."
       />
 

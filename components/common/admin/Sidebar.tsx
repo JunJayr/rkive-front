@@ -7,7 +7,6 @@ import {
   FileCheck2,
   FileText,
   LayoutDashboard,
-  Network,
   ScrollText,
   Settings,
   Users,
@@ -29,13 +28,12 @@ export default function Sidebar() {
             { name: 'Dashboard', href: '/admin', icon: LayoutDashboard, exact: true },
             { name: 'Defense Calendar', href: '/admin/calendar', icon: CalendarDays },
             { name: 'Manuscripts', href: '/admin/manuscript', icon: BookOpen },
-            { name: 'Panel & adviser links', href: '/admin/faculty', icon: Network },
           ],
         },
         {
           label: 'Administration',
           items: [
-            { name: 'Accounts & Roles', href: '/admin/users', icon: Users },
+            { name: 'User Management', href: '/admin/users', icon: Users },
             { name: 'Departments', href: '/admin/departments', icon: Building2 },
             { name: 'Audit logs', href: '/admin/audit-logs', icon: ScrollText },
           ],
