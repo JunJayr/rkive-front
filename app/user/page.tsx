@@ -197,11 +197,6 @@ export default function UserDashboardPage() {
         {/* Workflow */}
         <Panel
           title="Your defense workflow"
-          actions={
-            <Link href="/user/defense-application" className="rk-link !text-xs">
-              Open all applications
-            </Link>
-          }
           className="mb-6"
         >
           {workflowLoading ? (
