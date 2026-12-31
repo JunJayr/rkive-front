@@ -12,7 +12,7 @@ export default function AdminPanelNominationFormPage() {
   const [updateTemplate] = useAdminUpdatePanelTemplateMutation();
 
   return (
-    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin" maxWidth="max-w-3xl">
+    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
       <DashboardHeader
         eyebrow="Administration · ISO forms"
         title="ISO Panel Nomination Template"

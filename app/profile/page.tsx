@@ -183,7 +183,7 @@ export default function ProfilePage() {
 
   return (
     <Layout>
-      <DashboardShell sidebar={sidebar} notificationsHref={hasFacultyRole ? '/faculty/notifications' : dashboardHref} dashboardHref={dashboardHref} maxWidth="max-w-4xl">
+      <DashboardShell sidebar={sidebar} notificationsHref={hasFacultyRole ? '/faculty/notifications' : dashboardHref} dashboardHref={dashboardHref}>
         <DashboardHeader
           eyebrow="Your account"
           title="Profile"

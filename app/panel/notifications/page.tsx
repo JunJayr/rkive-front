@@ -9,7 +9,6 @@ export default function PanelNotificationsPage() {
       sidebar={<PanelSidebar />}
       notificationsHref="/faculty/notifications"
       dashboardHref="/faculty/dashboard"
-      maxWidth="max-w-4xl"
     />
   );
 }

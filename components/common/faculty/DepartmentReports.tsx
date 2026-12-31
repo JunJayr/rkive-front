@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useAppSelector } from '@/redux/hooks';
 import { useGetApplicationsQuery, useGetFacultyWorkloadQuery, useRemindAdviserMutation, type WorkflowApplication } from '@/redux/features/authApiSlice';
 import { workflowErrorText } from '../workflow/errors';
 import { groupApplications, orderedFaculty, workloadTotal } from './workspaceData';
@@ -27,6 +28,7 @@ function AdviserReminder({ app }: { app: WorkflowApplication }) {
 }
 
 export default function DepartmentReports({ directory, initialStage }: { directory: boolean; initialStage: string | null }) {
+  const dean = useAppSelector(state => state.auth.roles.includes('dean'));
   const [search, setSearch] = useState('');
   const [stage, setStage] = useState(initialStage ?? '');
   const [status, setStatus] = useState('');
@@ -92,9 +94,9 @@ export default function DepartmentReports({ directory, initialStage }: { directo
     <div className="rk-card overflow-hidden" onChangeCapture={() => setPage(1)}>
     <div className="flex flex-wrap items-center justify-between gap-3 p-5">
       <div>
-        <h2 className="text-lg font-semibold text-brandNavy">{directory ? 'College faculty workload' : 'Department research progress'}</h2>
+        <h2 className="text-lg font-semibold text-brandNavy">{directory ? dean ? 'College faculty workload' : 'Department faculty workload' : 'Department research progress'}</h2>
         <p className="mt-1 max-w-2xl text-sm text-mutedSlate">{directory
-          ? 'Active faculty accounts and their open defense applications across departments. Each application counts once per person.'
+          ? `Counts show active research groups${dean ? ' across departments' : ' in your department'}. Select a faculty name to view active and completed groups.`
           : 'Furthest defense stage per nomination. Unlinked applications appear separately. Completed means final defense approved.'}</p>
       </div>
     </div>
@@ -105,11 +107,11 @@ export default function DepartmentReports({ directory, initialStage }: { directo
     </div>}
     <div className="flex flex-wrap items-end gap-3 border-y border-brandBorder bg-brandSurface/60 p-5 print:hidden">
       <label className="min-w-0 flex-auto"><span className="rk-label">Search</span>
-        <input className="rk-input" type="search" placeholder={directory ? 'Name or department' : 'Title, researcher or adviser'} value={search} onChange={e => setSearch(e.target.value)} /></label>
+        <input className="rk-input" type="search" placeholder={directory ? dean ? 'Name or department' : 'Faculty name' : 'Title, researcher or adviser'} value={search} onChange={e => setSearch(e.target.value)} /></label>
       <label><span className="rk-label">Sort</span><select className="rk-input" value={sort} onChange={e=>setSort(e.target.value)}>
         {(directory ? ['Workload','Name'] : ['Newest','Oldest','Title']).map(item => <option key={item}>{item}</option>)}
       </select></label>
-      {directory ? <label className="min-w-0"><span className="rk-label">Department</span>
+      {directory ? dean && <label className="min-w-0"><span className="rk-label">Department</span>
         <select className="rk-input" value={department} onChange={e => setDepartment(e.target.value)}>
           <option value="">All departments</option>
           {Array.from(new Set(faculty.map(f => f.department).filter(Boolean))).sort().map(item => <option key={item}>{item}</option>)}
@@ -135,12 +137,14 @@ export default function DepartmentReports({ directory, initialStage }: { directo
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead className="bg-brandNavy-50 text-xs text-brandNavy"><tr>
-          {(directory ? ['Faculty', 'Department', 'Adviser', 'Chair', 'Member', 'Total'] : ['Research title','Adviser','Progress','Status','Submitted']).map(label => <th className="px-5 py-3" key={label}>{label}</th>)}
+          {(directory ? ['Faculty', ...(dean ? ['Department'] : []), 'Adviser', 'Panel chair', 'Panel member', 'Active groups'] : ['Research title','Adviser','Progress','Status','Submitted']).map(label => <th className="px-5 py-3" key={label}>{label}</th>)}
         </tr></thead>
         <tbody className="divide-y divide-brandBorder">
-          {directory ? people.slice(start, start+10).map(f => <tr key={f.id}>
-            {[f.name, f.department, f.adviser, f.chair, f.member, workloadTotal(f)].map((cell,j) =>
-              <td key={j} className="px-5 py-4 first:font-semibold first:text-brandNavy">{cell}</td>)}
+          {directory ? people.slice(start, start+10).map(f => <tr key={f.id} className="hover:bg-brandSurface">
+            <td className="px-5 py-4"><Link className="font-semibold text-brandNavy underline underline-offset-4" href={`/faculty/directory/${f.id}`}>{f.name}</Link></td>
+            {dean && <td className="px-5 py-4">{f.department}</td>}
+            {[f.adviser, f.chair, f.member, workloadTotal(f)].map((cell,j) =>
+              <td key={j} className="px-5 py-4 last:font-semibold">{cell}</td>)}
           </tr>) : filtered.slice(start, start+10).map(group => {
             const [a] = group;
             return <tr key={a.application_id} className="cursor-pointer hover:bg-brandSurface" onClick={() => setSelected(a.application_id)}>

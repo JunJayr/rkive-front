@@ -35,7 +35,7 @@ export default function FacultySidebar() {
     label: 'Department Head', collapsible: true,
     items: [
       { name: 'Student monitoring', href: '/faculty/student-monitoring', icon: GraduationCap },
-      { name: 'Faculty directory', href: '/faculty/directory', icon: ContactRound },
+      ...(!dean ? [{ name: 'Faculty directory', href: '/faculty/directory', icon: ContactRound }] : []),
       { name: 'Faculty registration', href: '/faculty/pending-panel-registrations', related: ['/faculty/panel-registrations'], icon: ShieldCheck,
         badge: <OutstandingBadge count={(counts.panels ?? 0) + (counts.newPanels ?? 0)} /> },
       { name: 'Approval center', href: '/faculty/approvals', related: ['/faculty/approvals/nominations'], icon: ClipboardList,
@@ -48,6 +48,7 @@ export default function FacultySidebar() {
     items: [
       { name: 'Final approvals', href: '/faculty/awaiting-dean', icon: Inbox, badge: <OutstandingBadge count={counts.dean} /> },
       { name: 'All applications', href: '/faculty/all-applications', icon: Layers },
+      { name: 'Faculty directory', href: '/faculty/directory', icon: ContactRound },
     ],
   });
   return <AppSidebar workspaceLabel="Faculty workspace" homeHref={home} navLabel="Faculty navigation"

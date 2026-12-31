@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { Suspense, useEffect, useMemo, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useAppSelector } from '@/redux/hooks';
 import { Eye, RefreshCw, Search } from 'lucide-react';
 
 import PanelSidebar from '@/components/common/panel/Sidebar';
@@ -56,12 +57,18 @@ const SORT_OPTIONS = [
 ];
 
 function AssignedStudentsInner() {
+  const { facultyId } = useParams<{ facultyId?: string }>();
+  const dean = useAppSelector(state => state.auth.roles.includes('dean'));
+  const showDepartments = !facultyId || dean;
+  const base = facultyId ? `/faculty/directory/${encodeURIComponent(facultyId)}` : '/faculty/students';
   const router = useRouter();
   const searchParams = useSearchParams();
+  const tab = facultyId && searchParams.get('tab') === 'completed' ? 'completed' : 'active';
+  const detailHref = (id: number | string) => `${base}/${id}${facultyId && searchParams.size ? `?${searchParams}` : ''}`;
   const getParam = (name: string, fallback = '') => searchParams.get(name) || fallback;
 
   const q = getParam('q');
-  const department = getParam('department');
+  const department = showDepartments ? getParam('department') : '';
   const status = getParam('status');
   const stage = getParam('stage');
   const role = getParam('role');
@@ -71,7 +78,7 @@ function AssignedStudentsInner() {
 
   const [searchInput, setSearchInput] = useState(q);
   const [expanded, setExpanded] = useState(false);
-  const { data: departments = [] } = useGetDepartmentsQuery();
+  const { data: departments = [] } = useGetDepartmentsQuery(undefined, { skip: !showDepartments });
 
   const updateParams = (updates: Record<string, string | number | null>) => {
     const next = new URLSearchParams(searchParams.toString());
@@ -80,7 +87,7 @@ function AssignedStudentsInner() {
       else next.set(key, String(value));
     });
     const qs = next.toString();
-    router.replace(qs ? `/faculty/students?${qs}` : '/faculty/students', { scroll: false });
+    router.replace(qs ? `${base}?${qs}` : base, { scroll: false });
   };
 
   // Debounced search writes back to the URL so filters persist across pages.
@@ -93,6 +100,7 @@ function AssignedStudentsInner() {
   }, [searchInput]);
 
   const queryParams: PanelListParams = useMemo(() => ({
+    ...(facultyId ? { facultyId, tab } : {}),
     ...(q ? { q } : {}),
     ...(department ? { department } : {}),
     ...(status ? { status } : {}),
@@ -101,7 +109,7 @@ function AssignedStudentsInner() {
     ...(sort ? { sort } : {}),
     page,
     page_size: pageSize,
-  }), [q, department, status, stage, role, sort, page, pageSize]);
+  }), [facultyId, tab, q, department, status, stage, role, sort, page, pageSize]);
 
   const { currentData: data, isFetching, isError, error, refetch } = useGetPanelStudentsQuery(queryParams, { refetchOnMountOrArgChange: true });
   const isLoading = !data && isFetching;
@@ -110,16 +118,25 @@ function AssignedStudentsInner() {
 
   const resetFilters = () => {
     setSearchInput('');
-    router.replace('/faculty/students', { scroll: false });
+    router.replace(base + (tab === 'completed' ? '?tab=completed' : ''), { scroll: false });
   };
 
   const selectClass = 'rk-input';
   const labelClass = 'block text-xs font-bold text-mutedSlate mb-1';
 
   return (
-    <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/faculty/notifications" dashboardHref="/faculty/dashboard" maxWidth="max-w-6xl">
-      <DashboardHeader title="Assigned Students" />
+    <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/faculty/notifications" dashboardHref="/faculty/dashboard">
+      {facultyId && <Link className="rk-btn-secondary rk-btn-sm mb-4" href="/faculty/directory">← Back to Faculty Directory</Link>}
+      <DashboardHeader title={facultyId ? data?.faculty?.name || 'Assigned research groups' : 'Assigned Students'}
+        subtitle={facultyId ? [data?.faculty?.department, 'Assigned research groups'].filter(Boolean).join(' · ') : undefined} />
       <Panel padded={false} className="mb-6">
+        {facultyId && <div className="flex gap-6 border-b border-brandBorder px-5">
+          {(['active', 'completed'] as const).map(value => <button key={value} aria-pressed={tab === value}
+            className="border-b-2 border-transparent py-4 text-sm font-semibold text-mutedSlate aria-pressed:border-brandGold aria-pressed:text-brandNavy"
+            onClick={() => updateParams({ tab: value, status: null, page: 1 })}>
+            {value === 'active' ? 'Active groups' : 'Completed groups'} {data && `(${value === 'active' ? data.stats.active_research_groups : data.stats.completed_defenses})`}
+          </button>)}
+        </div>}
         <div className="border-b border-brandBorder p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-3">
             <div className="min-w-0 flex-[1_1_14rem]">
@@ -141,18 +158,18 @@ function AssignedStudentsInner() {
           </div>
           <div id="student-filters" hidden={!expanded}>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <div>
+            {showDepartments && <div>
               <label htmlFor="student-department" className={labelClass}>Department</label>
               <select id="student-department" value={department} onChange={(event) => updateParams({ department: event.target.value || null, page: 1 })} className={selectClass}>
                 <option value="">All departments</option>
                 {department && !departments.some((d) => d.name === department) ? <option value={department}>{department}</option> : null}
                 {departments.map((d) => <option key={d.department_id} value={d.name}>{d.name}</option>)}
               </select>
-            </div>
+            </div>}
             <div>
               <label htmlFor="student-status" className={labelClass}>Defense status</label>
               <select id="student-status" value={status} onChange={(event) => updateParams({ status: event.target.value || null, page: 1 })} className={selectClass}>
-                {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {STATUS_OPTIONS.filter(o => !facultyId || o.value !== 'active').map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </div>
             <div>
@@ -162,7 +179,7 @@ function AssignedStudentsInner() {
               </select>
             </div>
             <div>
-              <label htmlFor="student-role" className={labelClass}>Your role</label>
+              <label htmlFor="student-role" className={labelClass}>{facultyId ? 'Faculty role' : 'Your role'}</label>
               <select id="student-role" value={role} onChange={(event) => updateParams({ role: event.target.value || null, page: 1 })} className={selectClass}>
                 {ROLE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
@@ -198,8 +215,8 @@ function AssignedStudentsInner() {
             </div>
           ) : rows.length === 0 ? (
             <EmptyState
-              title={hasFilters ? 'No matches for these filters' : 'No assigned students yet'}
-              description={hasFilters ? 'Try a different search term or clear the filters.' : 'Students you advise or panel will appear here once assignments are accepted.'}
+              title={hasFilters ? 'No matches for these filters' : facultyId ? `No ${tab} research groups` : 'No assigned students yet'}
+              description={hasFilters ? 'Try a different search term or clear the filters.' : facultyId ? 'There are no groups to display in this view.' : 'Students you advise or panel will appear here once assignments are accepted.'}
               action={hasFilters ? <button type="button" onClick={resetFilters} className="rk-btn-secondary rk-btn-sm">Reset filters</button> : undefined}
             />
           ) : (
@@ -212,7 +229,7 @@ function AssignedStudentsInner() {
                       <th scope="col">Student</th>
                       <th scope="col">Research Title</th>
                       <th scope="col">Defense Status</th>
-                      <th scope="col">Your Role</th>
+                      <th scope="col">{facultyId ? 'Faculty role' : 'Your Role'}</th>
                       <th scope="col"><span className="sr-only">Actions</span></th>
                     </tr>
                   </thead>
@@ -224,15 +241,15 @@ function AssignedStudentsInner() {
                           {row.student.email ? <span className="block text-xs text-mutedSlate">{row.student.email}</span> : null}
                         </td>
                         <td>
-                          <Link href={`/faculty/students/${row.id}`} className="text-sm font-semibold text-brandNavy hover:underline">
+                          <Link href={detailHref(row.id)} className="text-sm font-semibold text-brandNavy hover:underline">
                             {row.research_title || 'Untitled research'}
                           </Link>
                           <span className="block text-xs text-mutedSlate">{row.stage_label} · {row.department || '—'}</span>
                         </td>
                         <td><StatusBadge status={row.status} label={row.status === 'awaiting_submission' ? 'Awaiting Nomination' : undefined} /></td>
-                        <td className="text-xs font-semibold text-ink">{row.my_role.startsWith('adviser') ? 'Adviser' : 'Panel'}</td>
+                        <td className="text-xs font-semibold text-ink">{row.my_role_label || 'Panel'}</td>
                         <td>
-                          <Link href={`/faculty/students/${row.id}`} className="rk-btn-secondary rk-btn-sm inline-flex items-center gap-1.5 whitespace-nowrap">
+                          <Link href={detailHref(row.id)} className="rk-btn-secondary rk-btn-sm inline-flex items-center gap-1.5 whitespace-nowrap">
                             <Eye size={13} aria-hidden /> View details
                           </Link>
                         </td>
@@ -250,7 +267,7 @@ function AssignedStudentsInner() {
                       <div className="min-w-0">
                         <p className="text-sm font-bold text-ink">{row.student.name || row.lead_researcher || 'Student'}</p>
                         <p className="text-xs text-mutedSlate">
-                          {row.my_role.startsWith('adviser') ? 'Adviser' : 'Panel'}
+                          {row.my_role_label || 'Panel'}
                         </p>
                       </div>
                       <StatusBadge status={row.status} label={row.status === 'awaiting_submission' ? 'Awaiting Nomination' : undefined} />
@@ -259,7 +276,7 @@ function AssignedStudentsInner() {
                     <p className="mt-0.5 text-xs text-mutedSlate">
                       {row.stage_label} · {row.department || '—'}
                     </p>
-                    <Link href={`/faculty/students/${row.id}`} className="rk-btn-secondary rk-btn-sm mt-3 inline-flex items-center gap-1.5">
+                    <Link href={detailHref(row.id)} className="rk-btn-secondary rk-btn-sm mt-3 inline-flex items-center gap-1.5">
                       <Eye size={13} aria-hidden /> View details
                     </Link>
                   </li>
@@ -287,7 +304,7 @@ export default function AssignedStudentsPage() {
   return (
     <Suspense
       fallback={
-        <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/faculty/notifications" dashboardHref="/faculty/dashboard" maxWidth="max-w-6xl">
+        <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/faculty/notifications" dashboardHref="/faculty/dashboard">
           <DashboardHeader title="Assigned Students" />
           <div className="space-y-2" aria-label="Loading assigned students">
             {[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-lg bg-white" aria-hidden="true" />)}

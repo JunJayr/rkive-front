@@ -61,7 +61,7 @@ export default function AdminSettingsPage() {
   };
 
   return (
-    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin" maxWidth="max-w-5xl">
+    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
       <DashboardHeader
         eyebrow="Research administration"
         title="Settings & Official Templates"

@@ -467,7 +467,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
 
   return (
     <Layout>
-      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user/notifications" dashboardHref="/user" maxWidth="max-w-5xl">
+      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user/notifications" dashboardHref="/user">
         <DashboardHeader eyebrow={`Academic workflow · Stage ${{ concept: 2, proposal: 3, final: 4 }[stage]}`} title={STAGE_TITLES[stage]}>
           <Link href="/user/defense-application" className="rk-link inline-flex items-center gap-1.5 !text-xs">
             <FiArrowLeft aria-hidden /> All applications

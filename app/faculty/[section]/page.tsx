@@ -37,6 +37,7 @@ export default function FacultySection() {
   const initialId = Number(params.get('id')) || null;
   const ready = params.get('review') === 'ready';
   const department = useAppSelector(state => state.auth.department);
+  const collegeDirectory = useAppSelector(state => state.auth.roles.includes('dean')) && section === 'directory';
   if (section === 'dashboard') return <WorkspaceDashboard />;
   if (section === 'tasks' || section === 'calendar') return <WorkspaceDashboard page={section} />;
   if (!Object.hasOwn(pages, section)) notFound();
@@ -46,9 +47,9 @@ export default function FacultySection() {
     [['applications', 'Defense applications'], ['nominations', 'Panel nominations']],
   ].find(group => group.some(([slug]) => slug === section));
   return (
-    <RequireAuth allow={[dean ? 'dean' : 'department_head']}>
-      <DashboardShell sidebar={<FacultySidebar />} notificationsHref="/faculty/notifications" dashboardHref="/faculty/dashboard" maxWidth="max-w-[1440px]">
-        <DashboardHeader subtitle={dean || section === 'directory' ? undefined : department || undefined} title={pages[section]} />
+    <RequireAuth allow={section === 'directory' ? ['dean', 'department_head'] : [dean ? 'dean' : 'department_head']}>
+      <DashboardShell sidebar={<FacultySidebar />} notificationsHref="/faculty/notifications" dashboardHref="/faculty/dashboard">
+        <DashboardHeader subtitle={dean || collegeDirectory ? undefined : department || undefined} title={pages[section]} />
         {tabs && <nav aria-label={pages[section]} className="mb-5 flex w-fit flex-wrap gap-1 rounded-xl border border-brandBorder bg-white p-1">
           {tabs.map(([slug, label]) => <Link key={slug} href={`/faculty/${routes[slug] ?? slug}`} aria-current={slug === section ? 'page' : undefined}
             className={`rounded-lg px-4 py-2.5 text-sm font-semibold ${slug === section ? 'bg-brandNavy text-white' : 'text-brandNavy hover:bg-brandSurface'}`}>{label}</Link>)}

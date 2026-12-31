@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { defenseTime } from '@/components/common/workflow/schedule';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, BookOpen, CalendarDays, ChevronDown, History, Pencil, Users, type LucideIcon } from 'lucide-react';
 import { toast } from 'react-toastify';
@@ -16,7 +16,7 @@ import DashboardShell from '@/components/common/workflow/DashboardShell';
 import Panel from '@/components/common/workflow/Panel';
 import { formatDateTime, workflowErrorText } from '@/components/common/workflow/errors';
 import {
-  useGetPanelStudentDetailQuery, useGetRosterGroupsQuery, useUpdateProponentsMutation,
+  useGetPanelStudentDetailQuery, useGetDirectoryGroupQuery, useGetRosterGroupsQuery, useUpdateProponentsMutation,
   type PanelStudentDetail, type RosterGroup,
 } from '@/redux/features/authApiSlice';
 
@@ -205,7 +205,7 @@ function HistoryEntry({ stage, label }: { stage: Stage; label: string }) {
       <p className="font-bold text-ink">Approval progress</p>
       {stage.submitted_at && <p>Submitted · {formatDateTime(stage.submitted_at)}</p>}
       {stage.approved_at && <p>Approved · {formatDateTime(stage.approved_at)}</p>}
-      {!approvals.length && <p>No approvals recorded yet.</p>}
+      {!approvals.length && (stage.approvals || stage.approval_records) && <p>No approvals recorded yet.</p>}
       {approvals.map(record => <p key={record.record_id}>
         <strong>{record.actor_name || record.role}</strong> · {record.action.replace(/_/g, ' ')} · Attempt {record.attempt} · {formatDateTime(record.created_at)}
         {record.has_signature && ' · Signed'} {record.comments}
@@ -241,14 +241,20 @@ function DefenseHistory({ detail }: { detail?: PanelStudentDetail }) {
 }
 
 export default function PanelStudentDetailPage() {
-  const { id } = useParams<{ id: string }>();
-  const initial = /^group-(\d+)-(new|\d+)$/.exec(id);
+  const { id, facultyId } = useParams<{ id: string; facultyId?: string }>();
+  const filters = useSearchParams();
+  const initial = facultyId ? null : /^group-(\d+)-(new|\d+)$/.exec(id);
   const applicationId = Number(id);
   const validId = Number.isInteger(applicationId) && applicationId > 0;
-  const { currentData: detail, isFetching, isError, error, refetch } = useGetPanelStudentDetailQuery(applicationId, {
-    skip: !validId, refetchOnMountOrArgChange: true, pollingInterval: 30000,
+  const personal = useGetPanelStudentDetailQuery(applicationId, {
+    skip: !!facultyId || !validId, refetchOnMountOrArgChange: true, pollingInterval: 30000,
   });
-  const adviser = !!initial || !!detail?.my_role.startsWith('adviser');
+  const directory = useGetDirectoryGroupQuery({ facultyId: facultyId || '', id }, {
+    skip: !facultyId, refetchOnMountOrArgChange: true, pollingInterval: 30000,
+  });
+  const { isFetching, isError, error, refetch } = facultyId ? directory : personal;
+  const detail = facultyId ? directory.currentData?.detail : personal.currentData;
+  const adviser = !facultyId && (!!initial || !!detail?.my_role.startsWith('adviser'));
   const studentId = initial ? Number(initial[1]) : detail?.student.user_id;
   const nomination = initial ? initial[2] : String(detail?.nomination_id);
   const groups = useGetRosterGroupsQuery(studentId ?? undefined, {
@@ -259,18 +265,18 @@ export default function PanelStudentDetailPage() {
   const research = detail?.research;
   const status = research?.status ?? group?.status ?? '';
   const loading = initial ? groups.isFetching && !group : isFetching && !detail;
-  return <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/faculty/notifications" dashboardHref="/faculty/dashboard" maxWidth="max-w-6xl">
-    <Link href="/faculty/students" className="rk-btn-secondary rk-btn-sm mb-4">
-      <ArrowLeft size={14} aria-hidden /> Back to Assigned Students
+  return <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/faculty/notifications" dashboardHref="/faculty/dashboard">
+    <Link href={facultyId ? { pathname: `/faculty/directory/${encodeURIComponent(facultyId)}`, search: filters.toString() } : '/faculty/students'} className="rk-btn-secondary rk-btn-sm mb-4">
+      <ArrowLeft size={14} aria-hidden /> Back to {facultyId ? 'Research Groups' : 'Assigned Students'}
     </Link>
     {loading ? <ActionSpinner label="Loading student details" /> : isError || (!detail && !group) ?
       <Notice tone="error" title="Research group unavailable."
         message={isError ? workflowErrorText(error) : 'This group is unavailable to your account.'}
-        onRetry={initial && studentId ? groups.refetch : validId ? refetch : undefined} /> :
+        onRetry={initial && studentId ? groups.refetch : facultyId || validId ? refetch : undefined} /> :
       <div className="[overflow-wrap:anywhere]">
         <DashboardHeader eyebrow={`${research?.stage_label || 'Panel Nomination'} · ${research?.department || group?.department || 'No department'}`}
           title={research?.research_title || group?.research_title || 'Untitled research'}
-          subtitle={`Your role: ${detail?.my_role_label || (adviser ? 'Adviser' : 'Panel')}`}>
+          subtitle={`${facultyId ? directory.currentData?.faculty_name : 'Your role'}: ${detail?.my_role_label || (adviser ? 'Adviser' : 'Panel')}`}>
           <StatusBadge status={status} label={status === 'awaiting_submission' || (initial && status === 'draft') ? 'Awaiting Nomination' : undefined} />
         </DashboardHeader>
         <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">

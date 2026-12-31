@@ -820,6 +820,7 @@ export interface PagedEnvelope<T> {
 }
 
 export interface PanelListParams {
+  facultyId?: string;
   q?: string;
   page?: number;
   page_size?: number;
@@ -912,6 +913,7 @@ export interface PanelStudentRow {
 }
 
 export type PanelStudentsEnvelope = PagedEnvelope<PanelStudentRow> & {
+  faculty?: FacultyWorkload;
   stats: PanelStudentStats;
 };
 
@@ -1615,9 +1617,17 @@ const authApiSlice = apiSlice.injectEndpoints({
 
 	  // --- Panel workspace (assigned students / assignments / evaluations) ---
 	  getPanelStudents: builder.query<PanelStudentsEnvelope, PanelListParams | void>({
-		query: (params) => `/panel/students/${panelQueryString(params as Record<string, string | number | undefined> | undefined)}`,
+        query: (params) => {
+          const { facultyId, ...filters } = params || {};
+          const url = facultyId ? `/faculty/workload/${encodeURIComponent(facultyId)}/` : '/panel/students/';
+          return url + panelQueryString(filters);
+        },
 		providesTags: ['Workflow', 'Registrations'],
 	  }),
+      getDirectoryGroup: builder.query<{ faculty_name: string; detail: PanelStudentDetail }, { facultyId: string; id: string }>({
+        query: ({ facultyId, id }) => `/faculty/workload/${encodeURIComponent(facultyId)}/${encodeURIComponent(id)}/`,
+        providesTags: ['Workflow', 'Registrations'],
+      }),
 	  getPanelStudentDetail: builder.query<PanelStudentDetail, number>({
 		query: (applicationID) => `/panel/students/${applicationID}/`,
 		providesTags: ['Workflow'],
@@ -2019,6 +2029,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 	useLazyGetPendingPanelSignatureQuery,
 	useGetPanelStudentsQuery,
 	useGetPanelStudentDetailQuery,
+    useGetDirectoryGroupQuery,
     useUpdateProponentsMutation,
 	useGetPanelEvaluationsQuery,
 	useGetNotificationPageQuery,

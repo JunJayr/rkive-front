@@ -654,7 +654,7 @@ export default function AdminUsersPage() {
   const failedRows = importResult?.rows.filter((row) => row.status !== 'success') || [];
 
   return (
-    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin" maxWidth="max-w-6xl">
+    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
       <DashboardHeader eyebrow="Administration" title="Accounts & Privileged Access"
         subtitle="Manage accounts, roles, activation and CSV imports.">
               <button type="button" className="rk-btn-secondary shrink-0" onClick={exportCsv} disabled={usersLoading || !users.length}>

@@ -106,7 +106,7 @@ export default function AdminDepartmentsPage() {
   };
 
   return (
-    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin" maxWidth="max-w-6xl">
+    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
       <DashboardHeader
         eyebrow="System owner"
         title="Departments & Department Heads"

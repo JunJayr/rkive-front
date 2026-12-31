@@ -15,13 +15,11 @@ export default function DashboardShell({
   sidebar,
   notificationsHref,
   dashboardHref,
-  maxWidth = 'max-w-7xl',
   children,
 }: {
   sidebar: ReactNode;
   notificationsHref: string;
   dashboardHref: string;
-  maxWidth?: string;
   children: ReactNode;
 }) {
   return (
@@ -29,7 +27,7 @@ export default function DashboardShell({
       {sidebar}
       <div className="flex min-w-0 flex-1 flex-col">
         <main className="flex-1 px-4 pb-14 pt-20 sm:px-6 md:pt-2 lg:px-8">
-          <div className={`mx-auto w-full ${maxWidth}`}>
+          <div className="mx-auto w-full max-w-[1440px]">
             <Topbar notificationsHref={notificationsHref} dashboardHref={dashboardHref} />
             {children}
           </div>

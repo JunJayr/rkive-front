@@ -11,7 +11,6 @@ export default function FacultyNotificationsPage() {
       dashboardHref="/faculty/dashboard"
       eyebrow="Faculty workspace"
       subtitle="Invitations, approvals, schedule updates, and other activity relevant to your assigned faculty roles."
-      maxWidth="max-w-4xl"
     />
   );
 }

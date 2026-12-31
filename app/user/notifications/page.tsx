@@ -11,7 +11,6 @@ export default function UserNotificationsPage() {
       dashboardHref="/user"
       eyebrow="Student workspace"
       subtitle="Defense updates, schedule notices, and other activity related to your research submissions."
-      maxWidth="max-w-4xl"
     />
   );
 }

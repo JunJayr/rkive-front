@@ -15,7 +15,7 @@ export default function AdminDocumentsPage() {
   const { data: counts } = useGetDocumentCountQuery();
 
   return (
-    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin" maxWidth="max-w-6xl">
+    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
       <DashboardHeader
         eyebrow="Administration"
         title="Documents"

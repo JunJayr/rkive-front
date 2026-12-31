@@ -260,7 +260,7 @@ export default function PanelNominationPage() {
 
   return (
     <Layout>
-      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user/notifications" dashboardHref="/user" maxWidth="max-w-5xl">
+      <DashboardShell sidebar={<Sidebar />} notificationsHref="/user/notifications" dashboardHref="/user">
         <DashboardHeader eyebrow="Academic workflow · Stage 1" title="Panel Nomination">
           <Link href="/user/defense-application" className="rk-link inline-flex items-center gap-1.5 !text-xs">
             <FiArrowLeft aria-hidden /> All applications

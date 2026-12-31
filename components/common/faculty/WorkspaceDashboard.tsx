@@ -67,7 +67,7 @@ function Workspace({ page }: { page: Page }) {
   const needsRetry = failed || students.isError || personal.isError || workload.isError;
   const base = dashboard ? home : `/faculty/${page}`;
   return (
-    <DashboardShell sidebar={<FacultySidebar />} dashboardHref={home} maxWidth="max-w-[1440px]"
+    <DashboardShell sidebar={<FacultySidebar />} dashboardHref={home}
       notificationsHref={'/faculty/notifications'}>
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -148,11 +148,11 @@ function Workspace({ page }: { page: Page }) {
                 })}
               </div>
             </Panel>
-            <Panel title="Faculty workload" description="Open defense applications across departments" className="!rounded-2xl"
+            <Panel title="Faculty workload" description="Active research groups per faculty member" className="!rounded-2xl"
               actions={<Link className="rk-link !text-xs" href="/faculty/directory">Directory →</Link>}>
               {!faculty.length && <p className="text-sm text-mutedSlate">{workload.isLoading ? 'Loading faculty…' : 'No workload data available.'}</p>}
               <ul className="space-y-3">{faculty.slice(0, 4).map(row => <li key={row.id} className="flex items-center gap-3 text-sm">
-                <span className="min-w-0 flex-1 truncate font-medium">{row.name}</span>
+                <Link href={`/faculty/directory/${row.id}`} className="min-w-0 flex-1 truncate font-medium text-brandNavy hover:underline">{row.name}</Link>
                 <span className="h-2 w-1/3 rounded-full bg-brandSurface"><span className="block h-full rounded-full bg-brandNavy-400"
                   style={{ width: `${100 * workloadTotal(row) / (workloadTotal(faculty[0]) || 1)}%` }} /></span>
                 <strong className="w-7 text-right">{workloadTotal(row)}</strong>

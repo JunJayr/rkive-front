@@ -42,14 +42,12 @@ export default function NotificationsPage({
   dashboardHref,
   eyebrow,
   subtitle,
-  maxWidth = 'max-w-4xl',
 }: {
   sidebar: ReactNode;
   notificationsHref: string;
   dashboardHref: string;
   eyebrow?: string;
   subtitle?: string;
-  maxWidth?: string;
 }) {
   const router = useRouter();
   const [status, setStatus] = useState<StatusFilter>('');
@@ -132,7 +130,7 @@ export default function NotificationsPage({
   const hasItems = (data?.count ?? 0) > 0;
 
   return (
-    <DashboardShell sidebar={sidebar} notificationsHref={notificationsHref} dashboardHref={dashboardHref} maxWidth={maxWidth}>
+    <DashboardShell sidebar={sidebar} notificationsHref={notificationsHref} dashboardHref={dashboardHref}>
       <DashboardHeader
         eyebrow={eyebrow}
         title="Notifications"

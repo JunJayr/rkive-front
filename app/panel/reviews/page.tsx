@@ -34,7 +34,7 @@ function ReviewQueues() {
 
 export default function PanelReviewsPage() {
   return (
-    <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/faculty/notifications" dashboardHref="/faculty/dashboard" maxWidth="max-w-6xl">
+    <DashboardShell sidebar={<PanelSidebar />} notificationsHref="/faculty/notifications" dashboardHref="/faculty/dashboard">
       <DashboardHeader title="Academic Requests" />
 
       <Suspense fallback={<p>Loading academic requests.</p>}><ReviewQueues /></Suspense>

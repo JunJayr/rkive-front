@@ -5,7 +5,7 @@ import { StudentRegistrationReviewQueue } from '@/components/common/workflow/Reg
 
 export default function AdviserRegistrations() {
   return (
-    <DashboardShell sidebar={<FacultySidebar />} notificationsHref="/faculty/notifications" dashboardHref="/faculty/dashboard" maxWidth="max-w-6xl">
+    <DashboardShell sidebar={<FacultySidebar />} notificationsHref="/faculty/notifications" dashboardHref="/faculty/dashboard">
       <DashboardHeader eyebrow="Panel / Adviser" title="Student Registration Requests" />
       <StudentRegistrationReviewQueue includeApplications />
     </DashboardShell>
