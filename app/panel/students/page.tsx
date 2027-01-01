@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import StudentDrawer from '@/components/common/faculty/StudentDrawer';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useAppSelector } from '@/redux/hooks';
@@ -58,14 +59,15 @@ const SORT_OPTIONS = [
 ];
 
 function AssignedStudentsInner() {
-  const { facultyId } = useParams<{ facultyId?: string }>();
+  const { facultyId, id } = useParams<{ facultyId?: string; id?: string }>();
+  const [selected, setSelected] = useState<string>();
+  const active = selected ?? id;
   const dean = useAppSelector(state => state.auth.roles.includes('dean'));
   const showDepartments = !facultyId || dean;
   const base = facultyId ? `/faculty/directory/${encodeURIComponent(facultyId)}` : '/faculty/students';
   const router = useRouter();
   const searchParams = useSearchParams();
   const tab = facultyId && searchParams.get('tab') === 'completed' ? 'completed' : 'active';
-  const detailHref = (id: number | string) => `${base}/${id}${facultyId && searchParams.size ? `?${searchParams}` : ''}`;
   const getParam = (name: string, fallback = '') => searchParams.get(name) || fallback;
 
   const q = getParam('q');
@@ -242,15 +244,15 @@ function AssignedStudentsInner() {
                           {row.student.email ? <span className="block text-xs text-mutedSlate">{row.student.email}</span> : null}
                         </td>
                         <td>
-                          <Link href={detailHref(row.id)} className="text-sm font-semibold text-brandNavy hover:text-blue-700">
+                          <button aria-haspopup="dialog" onClick={() => setSelected(String(row.id))} className="text-left text-sm font-semibold text-brandNavy hover:text-blue-700">
                             {row.research_title || 'Untitled research'}
-                          </Link>
+                          </button>
                           <span className="block text-xs text-mutedSlate">{row.stage_label} · {row.department || '—'}</span>
                         </td>
                         <td><StatusBadge status={row.status} label={row.status === 'awaiting_submission' ? 'Awaiting Nomination' : undefined} /></td>
                         <td className="text-xs font-semibold text-ink">{row.my_role_label || 'Panel'}</td>
                         <td>
-                          <RecordDetails title={row.research_title || row.student.name} href={detailHref(row.id)} />
+                          <RecordDetails title={row.research_title || row.student.name} onOpen={() => setSelected(String(row.id))} />
                         </td>
                       </tr>
                     ))}
@@ -275,7 +277,7 @@ function AssignedStudentsInner() {
                     <p className="mt-0.5 text-xs text-mutedSlate">
                       {row.stage_label} · {row.department || '—'}
                     </p>
-                    <div className="mt-3"><RecordDetails title={row.research_title || row.student.name} href={detailHref(row.id)} /></div>
+                    <div className="mt-3"><RecordDetails title={row.research_title || row.student.name} onOpen={() => setSelected(String(row.id))} /></div>
                   </li>
                 ))}
               </ul>
@@ -293,6 +295,8 @@ function AssignedStudentsInner() {
           )}
         </div>
       </Panel>
+      {active && <StudentDrawer key={active} id={active} facultyId={facultyId}
+        close={() => id ? updateParams({}) : setSelected(undefined)} />}
     </DashboardShell>
   );
 }

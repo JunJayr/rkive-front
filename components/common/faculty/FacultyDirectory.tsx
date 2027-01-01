@@ -30,7 +30,7 @@ function Pages({ current, total, change }: { current: number; total: number; cha
   </div>;
 }
 
-function Workload({ person, close }: { person: FacultyWorkload; close: () => void }) {
+export function Workload({ person, close }: { person: FacultyWorkload; close: () => void }) {
   const [role, setRole] = useState<Role>('');
   const [page, setPage] = useState(1);
   const { currentData, data, isError, refetch } = useGetPanelStudentsQuery({

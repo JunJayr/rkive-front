@@ -1207,8 +1207,10 @@ const authApiSlice = apiSlice.injectEndpoints({
 
 	  getBookmarks: builder.query<RepositoryManuscript[], void>({
 		query: () => '/repository/bookmarks/',
+		providesTags: ['Bookmarks'],
 	  }),
 	  addBookmark: builder.mutation<{ bookmarked: boolean }, number | string>({
+		invalidatesTags: ['Bookmarks'],
 		query: (manuscriptID) => ({
 		  url: '/repository/bookmarks/',
 		  method: 'POST',
@@ -1216,6 +1218,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 		}),
 	  }),
 	  removeBookmark: builder.mutation<{ bookmarked: boolean }, number | string>({
+		invalidatesTags: ['Bookmarks'],
 		query: (manuscriptID) => ({
 		  url: `/repository/bookmarks/${manuscriptID}/`,
 		  method: 'DELETE',

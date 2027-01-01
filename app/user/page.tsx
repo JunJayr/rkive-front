@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
+import ManuscriptDrawer from '@/components/common/ManuscriptDrawer';
 import { defenseStart } from '@/components/common/workflow/schedule';
 import {
   ArrowRight,
@@ -38,6 +40,7 @@ function workflowHref(stage: { key: string; nomination_id?: number | null }): st
 }
 
 export default function UserDashboardPage() {
+  const [selected, setSelected] = useState<string>();
   const { data, isLoading } = useSearchManuscriptsQuery({ sort: 'newest' } as any);
   const { data: workflowStatus, isLoading: workflowLoading } = useGetWorkflowStatusQuery(undefined, { pollingInterval: 30000 });
   const { data: registration, isLoading: loadingRegistration } = useGetStudentRegistrationQuery();
@@ -235,13 +238,13 @@ export default function UserDashboardPage() {
               <ul className="divide-y divide-brandBorder/70">
                 {recent.map((m: any) => (
                   <li key={m.manuscriptID}>
-                    <Link href={`/user/repository/${m.manuscriptID}`} className="group block px-5 py-3.5 transition hover:bg-brandSurface/70 sm:px-6">
+                    <button aria-haspopup="dialog" onClick={() => setSelected(String(m.manuscriptID))} className="group block w-full px-5 py-3.5 text-left transition hover:bg-brandSurface/70 sm:px-6">
                       <p className="line-clamp-1 text-sm font-bold text-ink group-hover:text-brandNavy">{m.title || 'Untitled Manuscript'}</p>
                       <p className="mt-0.5 line-clamp-1 text-xs text-mutedSlate">
                         {(m.authors ?? []).join(', ') || 'Unknown author'}{m.year_completed ? ` · ${m.year_completed}` : ''}
                         {(m.department || m.program) ? ` · ${[m.department, m.program].filter(Boolean).join(' · ')}` : ''}
                       </p>
-                    </Link>
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -277,6 +280,7 @@ export default function UserDashboardPage() {
             </Panel>
           </div>
         </div>
+        {selected && <ManuscriptDrawer id={selected} close={() => setSelected(undefined)} />}
       </DashboardShell>
     </Layout>
   );

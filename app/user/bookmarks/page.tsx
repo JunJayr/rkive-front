@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
+import ManuscriptDrawer from '@/components/common/ManuscriptDrawer';
 import { ArrowRight, FileText, Search, Trash2 } from 'lucide-react';
 
 import Sidebar from '@/components/common/Sidebar';
@@ -12,13 +14,13 @@ import Layout from '@/components/utils/Layout';
 import { useGetBookmarksQuery, useRemoveBookmarkMutation } from '@/redux/features/authApiSlice';
 
 export default function BookmarksPage() {
+  const [selected, setSelected] = useState<string>();
   const { data = [], isLoading, isError, refetch } = useGetBookmarksQuery();
   const [removeBookmark, { isLoading: removing }] = useRemoveBookmarkMutation();
 
   const handleRemove = async (id: number) => {
     try {
       await removeBookmark(id).unwrap();
-      refetch();
     } catch {
       // keep UI stable
     }
@@ -52,7 +54,7 @@ export default function BookmarksPage() {
             <div className="px-5 py-5 sm:px-6">
               <EmptyState
                 title="No saved manuscripts yet"
-                description="When you find research worth revisiting, save it from the manuscript details page and it will appear here."
+                description="Save a manuscript from its details drawer to find it here."
                 action={
                   <Link href="/user/search" className="rk-btn-primary">
                     Browse Research <ArrowRight size={16} aria-hidden />
@@ -66,7 +68,7 @@ export default function BookmarksPage() {
                 const meta = [(m.authors ?? []).join(', '), m.year_completed, m.department].filter(Boolean).join(' · ');
                 return (
                   <li key={m.manuscriptID} className="group flex flex-col gap-3 px-5 py-4 transition hover:bg-brandSurface/70 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-                    <Link href={`/user/repository/${m.manuscriptID}`} className="flex min-w-0 items-start gap-3.5">
+                    <button aria-haspopup="dialog" onClick={() => setSelected(String(m.manuscriptID))} className="flex min-w-0 items-start gap-3.5 text-left">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brandNavy-50 text-brandNavy">
                         <FileText size={18} aria-hidden />
                       </span>
@@ -79,11 +81,11 @@ export default function BookmarksPage() {
                           </span>
                         )}
                       </span>
-                    </Link>
+                    </button>
                     <div className="flex shrink-0 items-center gap-2 pl-[3.25rem] sm:pl-4">
-                      <Link href={`/user/repository/${m.manuscriptID}`} className="rk-btn-secondary rk-btn-sm">
+                      <button aria-haspopup="dialog" onClick={() => setSelected(String(m.manuscriptID))} className="rk-btn-secondary rk-btn-sm">
                         Open <ArrowRight size={13} aria-hidden />
-                      </Link>
+                      </button>
                       <button
                         type="button"
                         onClick={() => void handleRemove(m.manuscriptID)}
@@ -100,6 +102,7 @@ export default function BookmarksPage() {
             </ul>
           )}
         </Panel>
+        {selected && <ManuscriptDrawer id={selected} close={() => setSelected(undefined)} />}
       </DashboardShell>
     </Layout>
   );

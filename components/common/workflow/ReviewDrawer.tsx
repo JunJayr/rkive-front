@@ -112,7 +112,7 @@ function DecisionDrawer({ item, category, close, children, decide, busy, blockAp
     onClick={event => { if (event.target === event.currentTarget) dismiss(); }}
     onAnimationEnd={event => { if (closing && event.target === event.currentTarget) close(); }}>
     <div className="flex h-full flex-col bg-white text-ink [overflow-wrap:anywhere]">
-      <header className="flex shrink-0 items-start justify-between gap-3 border-b border-brandBorder bg-white px-5 py-4 sm:px-7 sm:py-5">
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-brandBorder bg-white px-5 py-4">
         <div>
           <h2 id={title} className="font-serif text-2xl font-bold text-brandNavy">{category}</h2>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-mutedSlate">
@@ -124,7 +124,7 @@ function DecisionDrawer({ item, category, close, children, decide, busy, blockAp
         </div>
         <button type="button" disabled={saving} aria-label="Close review" onClick={dismiss} className="rounded-lg p-2 text-brandNavy hover:bg-brandSurface"><X size={20} /></button>
       </header>
-      <div tabIndex={0} aria-label="Submission details" role="region" className="rk-scroll min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 focus-visible:outline-brandGold sm:p-5">
+      <div tabIndex={0} aria-label="Submission details" role="region" className="rk-scroll min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-5 focus-visible:outline-brandGold">
         {children}
         {beforeActions && <fieldset disabled={disabled || !!confirm}>{beforeActions}</fieldset>}
         {actionable && <Section title="Remarks">

@@ -565,7 +565,7 @@ function FacultyRegistrations({ pending, query, busy, decide }: {
       const { row } = item;
       return <ReviewDrawer category="Panel Registration" busy={busy} close={close} item={item}
         decide={(decision, reason) => decide(Number(item.id), decision, reason)}>
-        <Submission title={item.title} department={row.department} date={row.submitted_at}>
+        <Submission profile title={item.title} department={row.department} date={row.submitted_at}>
           <p>{row.email}</p>
           {!row.has_signature ? <p>No applicant e-signature on file</p> : 'pending_id' in row
             ? <PendingPanelSignatureImage pendingId={row.pending_id} />

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Download, Eye, FileText } from 'lucide-react';
+import { BookOpen, Download, Eye, FileText } from 'lucide-react';
 import { StatusBadge } from '@/components/common/Feedback';
 import {
   useLazyGetReviewDocumentQuery, useLazyGetSignedFormQuery,
@@ -11,18 +11,24 @@ import { Section } from './ReviewDrawer';
 import { ScheduleActions, scheduleSummary } from './DefenseScheduleFields';
 import { formatDateTime, workflowErrorText } from './errors';
 
-export function Submission({ title, department, adviser, date, children }: {
-  title: string; department: string; adviser?: string; date?: string | null; children?: ReactNode;
+export function Submission({ title, department, adviser, date, children, profile }: {
+  title: string; department: string; adviser?: string; date?: string | null; children?: ReactNode; profile?: boolean;
 }) {
-  return <Section title="Submission Information">
-    <p className="text-base font-bold leading-6 text-ink">{title}</p>
-    <dl className="grid gap-3 sm:grid-cols-2">
-      {[['Department', department], ['Assigned adviser', adviser], ['Submitted', date && formatDateTime(date)]]
+  return <section className="space-y-3 rounded-xl border border-brandBorder p-4 text-sm text-slate-600">
+    <div className="flex items-start gap-3">
+      <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-brandNavy font-bold text-white">
+        {profile ? title.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() : <BookOpen size={19} className="text-brandGold" />}
+      </span>
+      <div><h3 className="text-lg font-semibold leading-snug text-brandNavy">{title}</h3>
+        <p className="mt-1 text-mutedSlate">{department}</p></div>
+    </div>
+    <dl className="grid gap-3 empty:hidden sm:grid-cols-2">
+      {[['Assigned adviser', adviser], ['Submitted', date && formatDateTime(date)]]
         .map(([label, value]) => value ? <div key={label}><dt className="text-xs text-mutedSlate">{label}</dt>
           <dd className="mt-0.5 font-semibold text-ink">{value}</dd></div> : null)}
     </dl>
     {children}
-  </Section>;
+  </section>;
 }
 
 export function Team({ leader, email, people = [] }: {
@@ -37,7 +43,7 @@ export function Team({ leader, email, people = [] }: {
         <li key={index} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
           <div><p className="font-semibold text-ink">{person.name}</p>
             <p className="text-xs">{[person.email, person.student_number].filter(Boolean).join(' · ')}</p></div>
-          <span className="text-xs font-medium text-brandNavy">{index ? 'Proponent' : 'Leader'}</span>
+          <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-900">{index ? 'Proponent' : 'Lead'}</span>
         </li>
       ))}
     </ul>

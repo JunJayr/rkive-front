@@ -2,7 +2,9 @@
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import ManuscriptDrawer from '@/components/common/ManuscriptDrawer';
+import { RecordDetails } from '@/components/common/workflow/RecordDetails';
 import {
   ArrowRight,
   Bookmark,
@@ -49,6 +51,9 @@ function normalize(data: any): { results: Manuscript[]; count?: number } {
 
 function BrowseResearchContent() {
   const router = useRouter();
+  const { manuscriptID } = useParams<{ manuscriptID?: string }>();
+  const [selected, setSelected] = useState<string>();
+  const active = selected ?? manuscriptID;
   const searchParams = useSearchParams();
 
   const query = searchParams.get('q')?.trim() ?? '';
@@ -238,9 +243,9 @@ function BrowseResearchContent() {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
                             <h3 className="min-w-0 flex-1 font-sans text-[15px] font-bold leading-snug text-ink">
-                              <Link href={`/user/repository/${id}`} className="transition group-hover:text-brandNavy hover:underline">
+                              <button aria-haspopup="dialog" onClick={() => setSelected(String(id))} className="text-left transition group-hover:text-brandNavy hover:underline">
                                 {m.title || 'Untitled Manuscript'}
-                              </Link>
+                              </button>
                             </h3>
                             {m.year_completed && (
                               <span className="shrink-0 rounded-md bg-brandSurface px-2 py-0.5 text-xs font-semibold tabular-nums text-mutedSlate ring-1 ring-brandBorder">{m.year_completed}</span>
@@ -258,9 +263,7 @@ function BrowseResearchContent() {
                           )}
                           <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-brandBorder/70 pt-3">
                             <StatusBadge status="approved" label="Approved research" />
-                            <Link href={`/user/repository/${id}`} className="rk-link inline-flex items-center gap-1.5 !text-xs">
-                              View details <ArrowRight size={13} aria-hidden />
-                            </Link>
+                            <RecordDetails title={m.title || 'Untitled Manuscript'} onOpen={() => setSelected(String(id))} />
                           </div>
                         </div>
                       </div>
@@ -271,6 +274,7 @@ function BrowseResearchContent() {
             )}
           </section>
         </div>
+        {active && <ManuscriptDrawer key={active} id={active} close={() => manuscriptID ? router.replace('/user/search') : setSelected(undefined)} />}
       </DashboardShell>
     </Layout>
   );

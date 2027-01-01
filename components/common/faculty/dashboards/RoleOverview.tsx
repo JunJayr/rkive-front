@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { Workload } from '../FacultyDirectory';
+import StudentDrawer from '../StudentDrawer';
 import { ChevronRight } from 'lucide-react';
 import {
   useGetFacultyWorkloadQuery, useGetPublicDepartmentsQuery,
@@ -90,6 +92,8 @@ export function CollegeReview({ applications }: { applications?: WorkflowApplica
 
 export function DepartmentOverview({ applications, department, collegeAccess }: { applications?: WorkflowApplication[]; department?: string | null; collegeAccess: boolean }) {
   const workload = useGetFacultyWorkloadQuery(undefined, { pollingInterval: 60000, refetchOnMountOrArgChange: true });
+  const [selected, setSelected] = useState<number>();
+  const person = workload.currentData?.find(row => row.id === selected);
   const { data: departments = [] } = useGetPublicDepartmentsQuery();
   const faculty = orderedFaculty((workload.currentData ?? []).filter(row => !collegeAccess || departmentsMatch(row.department, department, departments)));
   const groups = groupApplications(applications ?? []);
@@ -114,7 +118,7 @@ export function DepartmentOverview({ applications, department, collegeAccess }: 
       {workload.isError ? <button className="rk-link m-5" onClick={() => workload.refetch()}>Retry loading faculty</button>
         : !faculty.length ? <p className={`p-5 ${muted}`}>{workload.isLoading ? 'Loading faculty…' : 'No department workload available.'}</p>
         : <ul className="divide-y divide-brandBorder">{faculty.slice(0, 5).map(row => <li key={row.id}>
-          <Link href={`/faculty/directory/${row.id}`} className="flex items-center gap-4 px-5 py-3 hover:bg-brandSurface">
+          <button aria-haspopup="dialog" onClick={() => setSelected(row.id)} className="flex w-full items-center gap-4 px-5 py-3 text-left hover:bg-brandSurface">
             <span className="min-w-0 flex-1">
               <strong className="block truncate text-sm text-brandNavy">{row.name}</strong>
               <span className="mt-1 block text-xs text-mutedSlate">{row.adviser} adviser · {row.chair} chair · {row.member} member</span>
@@ -122,26 +126,29 @@ export function DepartmentOverview({ applications, department, collegeAccess }: 
             <span className="hidden h-2 w-1/4 rounded-full bg-slate-100 sm:block"><span className="block h-full rounded-full bg-brandNavy"
               style={{ width: `${100 * workloadTotal(row) / (workloadTotal(faculty[0]) || 1)}%` }} /></span>
             <strong className="w-6 text-right tabular-nums text-brandNavy">{workloadTotal(row)}</strong>
-          </Link>
+          </button>
         </li>)}</ul>}
+      {person && <Workload person={person} close={() => setSelected(undefined)} />}
     </Panel>
   </>;
 }
 
 export function AssignedGroups({ rows, failed }: { rows?: PanelStudentRow[]; failed: boolean }) {
+  const [selected, setSelected] = useState<string>();
   return <Panel title="My research groups" description="Most recent active submissions" className={card} padded={false}
     actions={<Link href="/faculty/students" className={link}>My students →</Link>}>
     {!rows?.length && <p className={`p-5 ${muted}`}>{failed ? 'Assigned groups unavailable.' : !rows ? 'Loading groups…' : 'No active assignments yet.'}</p>}
     <ul className="divide-y divide-brandBorder">{rows?.map(row => <li key={row.id}>
-      <Link href={`/faculty/students/${encodeURIComponent(row.id)}`} className="flex flex-wrap items-center gap-3 px-5 py-4 hover:bg-brandSurface">
+      <button aria-haspopup="dialog" onClick={() => setSelected(String(row.id))} className="flex w-full flex-wrap items-center gap-3 px-5 py-4 text-left hover:bg-brandSurface">
         <span className="min-w-0 flex-1 basis-48">
           <strong className="line-clamp-2 break-words text-sm text-brandNavy">{row.research_title || row.lead_researcher || row.student.name}</strong>
           <span className="mt-1 block truncate text-xs text-mutedSlate">{row.stage_label} · {row.my_role_label}</span>
         </span>
         <StatusBadge status={row.status} label={row.status === 'awaiting_submission' ? 'Awaiting nomination' : undefined} />
         <ChevronRight className="hidden sm:block" size={15} />
-      </Link>
+      </button>
     </li>)}</ul>
+    {selected && <StudentDrawer id={selected} close={() => setSelected(undefined)} />}
     <div className="flex flex-wrap gap-3 border-t border-brandBorder px-5 py-4">
       <Link className="rk-btn-secondary rk-btn-sm" href="/faculty/students?status=active&role=adviser">My advisees</Link>
       <Link className="rk-btn-secondary rk-btn-sm" href="/faculty/students?status=active&role=panelist">Panel assignments</Link>
