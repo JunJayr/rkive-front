@@ -48,7 +48,7 @@ export default function AdminDashboard() {
     <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-serif text-[30px] font-bold leading-tight tracking-tight text-[#102747] sm:text-[36px]">
+          <h1 className="font-serif text-[30px] font-semibold leading-tight text-[#102747] sm:text-[36px]">
             Admin dashboard
           </h1>
           <p className="mt-1 text-sm text-slate-600">Research activity and account overview</p>
@@ -77,14 +77,14 @@ export default function AdminDashboard() {
           {metrics.map(({ label, value, icon: Icon, color }) => (
             <div key={label} className={`${panel} p-4 last:col-span-2 sm:last:col-span-1 xl:p-5`}>
               <div className="flex items-center justify-between gap-1">
-                <p className="text-[28px] font-semibold leading-tight tracking-tight tabular-nums xl:text-[32px]">
+                <p className="font-serif text-[28px] font-semibold leading-tight lining-nums tabular-nums xl:text-[32px]">
                   {value?.toLocaleString() ?? '—'}
                 </p>
                 <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${color}`}>
                   <Icon size={19} aria-hidden />
                 </span>
               </div>
-              <p className="mt-3 text-[13px] font-medium text-slate-600 xl:text-sm">{label}</p>
+              <p className="mt-3 font-serif text-sm font-medium text-slate-600 xl:text-base">{label}</p>
             </div>
           ))}
         </section>
@@ -92,7 +92,7 @@ export default function AdminDashboard() {
 
       <div className="grid gap-5 pb-6 xl:grid-cols-[1.3fr_1fr]">
         <section className={`${panel} flex flex-col p-5 sm:p-6`} aria-labelledby="stage-title">
-          <h2 className="flex items-center gap-2.5 text-lg font-semibold" id="stage-title">
+          <h2 className="flex items-center gap-2.5 font-serif text-xl font-semibold" id="stage-title">
             <ChartNoAxesColumn className="text-brandNavy" size={20} aria-hidden /> Research by stage
           </h2>
           <p className="mt-1 text-[13px] text-slate-500">Number of records at each stage</p>
@@ -100,7 +100,7 @@ export default function AdminDashboard() {
             <ul className="mt-6 flex flex-1 flex-col justify-evenly gap-5">
               {rows.map(({ label, count }) => (
                 <li key={label}>
-                  <div className="mb-2 flex justify-between gap-2 text-sm">
+                  <div className="mb-2 flex justify-between gap-2 font-serif text-base lining-nums">
                     <span className="font-medium text-slate-700">{label}</span>
                     <span className="font-semibold tabular-nums">{count.toLocaleString()}</span>
                   </div>
@@ -119,7 +119,7 @@ export default function AdminDashboard() {
 
         <section className={`${panel} p-5 sm:p-6`} aria-labelledby="activity-title">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2.5 text-lg font-semibold" id="activity-title">
+            <h2 className="flex items-center gap-2.5 font-serif text-xl font-semibold" id="activity-title">
               <History size={20} className="text-brandNavy" aria-hidden /> Recent activity
             </h2>
             <Link href="/admin/audit-logs" className="inline-flex items-center gap-1 text-[13px] font-semibold text-brandNavy hover:underline">
@@ -135,7 +135,7 @@ export default function AdminDashboard() {
               {activity.data.map((log, index) => (
                 <li key={log.logID} className="relative pb-5 pl-6 last:pb-0 before:absolute before:bottom-0 before:left-[4px] before:top-2 before:w-px before:bg-slate-200 last:before:hidden">
                   <span aria-hidden className={`absolute left-0 top-1.5 h-[9px] w-[9px] rounded-full ring-4 ring-white ${index === 0 ? 'bg-brandGold' : 'bg-slate-300'}`} />
-                  <p className="line-clamp-2 break-words text-sm font-medium leading-5">
+                  <p className="line-clamp-2 break-words font-serif text-base font-medium leading-5">
                     {log.summary || log.action.replace(/[._]/g, ' ')}
                   </p>
                   <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs text-slate-500">
