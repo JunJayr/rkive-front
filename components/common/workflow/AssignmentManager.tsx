@@ -32,9 +32,9 @@ interface AssignmentManagerProps {
   mode: 'application' | 'nomination';
   applicationId?: number;
   nominationId?: number;
-  /** Department Head / Dean (any row) or assigned Adviser (panelist rows). */
+  /** Assigned adviser only, for panelist rows. */
   canDirectReplace: boolean;
-  /** Department Head / Dean only — required to change the Adviser row. */
+  /** Separate department head authorization for adviser transfers. */
   canReplaceAdviser: boolean;
   /** Research-group student: records a request instead of changing assignments. */
   canRequest: boolean;

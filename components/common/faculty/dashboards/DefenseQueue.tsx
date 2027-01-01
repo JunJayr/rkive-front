@@ -15,11 +15,11 @@ import QueueTabs from '../QueueTabs';
 const refresh = { pollingInterval: 30000, refetchOnMountOrArgChange: true };
 
 function ApplicationReview({ app, dean, close }: { app: WorkflowApplication; dean: boolean; close: () => void }) {
-  const { currentData, refetch, isError } = useGetApplicationQuery(app.application_id, refresh);
+  const { currentData, isError } = useGetApplicationQuery(app.application_id, refresh);
   const selected = currentData ?? app;
   return <>
     {dean ? <FacultyDefenseReview application={selected} role="dean" close={close} detailError={isError} />
-      : <HeadReview selected={selected} close={close} refetchApps={refetch} detailError={isError} />}
+      : <HeadReview selected={selected} close={close} detailError={isError} />}
   </>;
 }
 

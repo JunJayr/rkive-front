@@ -2,13 +2,11 @@
 
 import { useState } from 'react';
 import { FiPlus, FiTrash2 } from 'react-icons/fi';
-import Drawer from './Drawer';
 import { toast } from 'react-toastify';
-import { useGetRosterGroupsQuery, useUpdateRosterMutation, type RosterGroup } from '@/redux/features/authApiSlice';
+import { useUpdateRosterMutation, type RosterGroup } from '@/redux/features/authApiSlice';
 import { FacultySelector } from './FacultySelector';
 import Spinner from '../Spinner';
 
-const keyOf = (g: RosterGroup) => `${g.student_id}:${g.nomination_id ?? 'new'}`;
 const label = (i: number) => i === 0 ? 'Adviser' : i === 1 ? 'Panel Chair' : 'Member';
 
 export function RosterEditor({ group, saved, cancel }: {
@@ -77,25 +75,4 @@ export function RosterEditor({ group, saved, cancel }: {
       {cancel && <button type="button" className="rk-btn-secondary" disabled={isLoading} onClick={cancel}>Cancel</button>}
     </div>
   </form>;
-}
-
-export function GroupRoster({ studentKey, nominationId, onSaved }: {
-  studentKey?: string; nominationId?: number; onSaved?: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const { currentData = [], isError, refetch } = useGetRosterGroupsQuery(undefined);
-  const groups = currentData.filter(g => g.can_transfer && (studentKey
-    ? `student-${g.student_id}` === studentKey : g.nomination_id === nominationId));
-  if (isError) return <button className="rk-link" onClick={refetch}>Retry loading panel information</button>;
-  if (!groups.length) return null;
-  const close = () => setOpen(false);
-  return <>
-    <button type="button" className="rk-link text-xs" onClick={() => setOpen(true)}>Edit panel</button>
-    {open && <Drawer title="Edit panel" close={close}>
-      {groups.map(group => <section key={keyOf(group)} className="rk-card p-4">
-        <h3 className="text-base font-bold text-brandNavy">{group.research_title || group.student}</h3>
-        <RosterEditor group={group} saved={() => { close(); onSaved?.(); }} cancel={close} />
-      </section>)}
-    </Drawer>}
-  </>;
 }

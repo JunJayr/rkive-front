@@ -25,7 +25,6 @@ import {
   useUpdateApplicationMutation,
   useSubmitApplicationMutation,
   useReviseApplicationMutation,
-  useGetUserProfileQuery,
   useLazyGetSignedFormQuery,
   type Proponent,
 } from '@/redux/features/authApiSlice';
@@ -33,7 +32,7 @@ import { useRegisteredStudentInfo } from '@/hooks/use-student-autofill';
 
 import { ApplicationRevisionItemsCard } from '@/components/common/academic/AcademicWorkflowTools';
 import AssignmentManager from '@/components/common/workflow/AssignmentManager';
-import { departmentsMatch, facultyDepartmentValue } from './facultyGroups';
+import { facultyDepartmentValue } from './facultyGroups';
 import { card, heading, disclosure, chevron, Table, Cell, Subheading, TeamTable, TeamEditor } from './ApplicationLayout';
 import { DefenseStatus, PanelApprovals } from './DefenseStatus';
 import { SignedFormActions, SubmissionConfirmation, submittedMessage } from './StudentFormActions';
@@ -97,7 +96,6 @@ function errorText(error: unknown): string {
 }
 
 export default function DefenseApplicationForm({ stage }: { stage: DefenseStage }) {
-  const { data: profile } = useGetUserProfileQuery();
   const { leadResearcher: registeredLead, department: registeredDepartment, proponents: registeredProponents, isLoading: registrationLoading } = useRegisteredStudentInfo();
   const { data: workflowStatus, isLoading: statusLoading, isError: statusError, refetch: refetchWorkflow } = useGetWorkflowStatusQuery(undefined, { refetchOnMountOrArgChange: true });
   const { currentData: applications, isLoading: appsLoading, isError: appsError, refetch: refetchApplications } = useGetApplicationsQuery({ stage });
@@ -116,23 +114,6 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
   const roster = application?.faculty_roster ?? (nomination?.status === 'approved' ? nomination.faculty_roster : []);
   const { data: faculty = [] } = useGetFacultyQuery(undefined, { skip: !roster.length });
 
-  // Reassignment authority (backend re-validates): Dean and the
-  // application's Department Head may replace anyone including the
-  // Adviser; the assigned Adviser may replace panelists only; other
-  // group members may only request a change.
-  const isDeanUser = profile?.account_type === 'dean' || Boolean(profile?.is_dean);
-  const isDepartmentHeadForApp = Boolean(
-    application
-    && (profile?.account_type === 'department_head' || profile?.is_department_head || profile?.is_headdept)
-    && departmentsMatch(application.department, profile?.department),
-  );
-  const assignedAdviserAssignment = application?.panel?.find((member) => member.position === 'adviser');
-  const isAssignedAdviserForApp = Boolean(
-    profile?.faculty_id && assignedAdviserAssignment
-    && assignedAdviserAssignment.faculty_id === profile.faculty_id,
-  );
-  const canDirectReplace = isDeanUser || isDepartmentHeadForApp || isAssignedAdviserForApp;
-  const canReplaceAdviser = isDeanUser || isDepartmentHeadForApp;
 
   const [createApplication, { isLoading: creating }] = useCreateApplicationMutation();
   const [updateApplication, { isLoading: updating }] = useUpdateApplicationMutation();
@@ -336,7 +317,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
   if (lead && leadIndex < 0) people.unshift({ id: 0, name: lead, email: application?.student_email || '' });
   const schedule = application?.schedule;
   const blockers = application?.status === 'draft' && stageState?.available ? application.submit_blockers : [];
-  const canManageAssignments = !nominationId && canDirectReplace && !application?.panel_locked && (isDeanUser || application?.status !== 'approved');
+  const canManageAssignments = !nominationId && !!application?.permissions?.can_assign_panels && !application.panel_locked;
   const field = (name: keyof FormState, label: string, type = 'text', placeholder?: string) => (
     <div>
       <label htmlFor={name} className="rk-label">{label} <span className="text-danger">*</span></label>
@@ -417,7 +398,7 @@ export default function DefenseApplicationForm({ stage }: { stage: DefenseStage 
                 assignmentId: member.assignment_id, role: member.position, label: member.position_label,
                 facultyId: member.faculty_id, name: member.name,
               }))}
-              canDirectReplace={canManageAssignments} canReplaceAdviser={!nominationId && canReplaceAdviser}
+              canDirectReplace={canManageAssignments} canReplaceAdviser={false}
               canRequest={false} onChanged={() => void refresh()}>
               {actions => <ul className="divide-y divide-brandBorder">
                 {application.panel.map(member => (

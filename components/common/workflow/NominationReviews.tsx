@@ -7,7 +7,6 @@ import {
   useReviewNominationAsAdviserMutation, useReviewNominationAsDepartmentHeadMutation,
 } from '@/redux/features/authApiSlice';
 import ReviewQueue from './ReviewQueue';
-import { GroupRoster } from './ManagePanelRoster';
 import ReviewDrawer, { Section } from './ReviewDrawer';
 import { Documents, Members, Submission, Team } from './ReviewContent';
 import { invitationItem, nominationOutcome, researchFields } from './reviewFilters';
@@ -51,7 +50,6 @@ export function NominationReviewQueue({ head = false }: { head?: boolean }) {
           {row.faculty_roster?.filter(m => m.role !== 'adviser' && !members?.some(a => a.faculty_id === m.faculty_id)).map(m =>
             <p key={m.faculty_id}><strong>{m.name}</strong> · {m.label || m.role}</p>)}
         </Members>
-        {head && <GroupRoster nominationId={row.nomination_id} onSaved={close} />}
         {item.outcome !== 'Needs Review' && (row.decision_reason || row.my_reviews?.[0]?.reason) &&
           <Section title="Remarks">{row.decision_reason || row.my_reviews?.[0]?.reason}</Section>}
       </ReviewDrawer>;
