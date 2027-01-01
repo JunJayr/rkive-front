@@ -1,14 +1,28 @@
 'use client';
 
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, X } from 'lucide-react';
 import { toast } from 'react-toastify';
-import { StatusBadge } from '@/components/common/Feedback';
 import Link from 'next/link';
 import { useGetProfileQuery, useGetPanelRegistrationQuery, type RegistrationDecision } from '@/redux/features/authApiSlice';
 import { workflowErrorText } from './errors';
 import type { ReviewItem } from './reviewFilters';
 import styles from './ReviewDrawer.module.css';
+
+type ReviewSummary = {
+  category: string;
+  status?: string;
+  outcome?: ReviewItem['outcome'];
+  personal?: string;
+  role?: string;
+  stage?: string;
+};
+
+const ReviewSummaryContext = createContext<ReviewSummary>({ category: '' });
+
+export function useReviewSummary() {
+  return useContext(ReviewSummaryContext);
+}
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="rounded-xl border border-brandBorder bg-white">
@@ -112,20 +126,17 @@ function DecisionDrawer({ item, category, close, children, decide, busy, blockAp
     onClick={event => { if (event.target === event.currentTarget) dismiss(); }}
     onAnimationEnd={event => { if (closing && event.target === event.currentTarget) close(); }}>
     <div className="flex h-full flex-col bg-white text-ink [overflow-wrap:anywhere]">
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-brandBorder bg-white px-5 py-4">
-        <div>
+      <header className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-3 border-b border-brandBorder bg-white px-5 py-4">
+        <div className="min-w-0">
           <h2 id={title} className="font-serif text-2xl font-bold text-brandNavy">{category}</h2>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-mutedSlate">
-            {item.role && <span>{item.role}</span>}
-            {item.status && <StatusBadge status={item.status} label={`Overall: ${item.status.replaceAll('_', ' ')}`} />}
-            {personal &&
-              <StatusBadge status={item.outcome} label={`You: ${personal}`} />}
-          </div>
+          {item.department && <p className="mt-1 text-sm text-mutedSlate">{item.department}</p>}
         </div>
-        <button type="button" disabled={saving} aria-label="Close review" onClick={dismiss} className="rounded-lg p-2 text-brandNavy hover:bg-brandSurface"><X size={20} /></button>
+        <button type="button" disabled={saving} aria-label="Close review" onClick={dismiss} className="rounded-lg p-2 hover:bg-brandSurface"><X size={19} /></button>
       </header>
       <div tabIndex={0} aria-label="Submission details" role="region" className="rk-scroll min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-5 focus-visible:outline-brandGold">
-        {children}
+        <ReviewSummaryContext.Provider value={{ category, status: item.status, outcome: item.outcome, personal, role: item.role, stage: item.stage }}>
+          {children}
+        </ReviewSummaryContext.Provider>
         {beforeActions && <fieldset disabled={disabled || !!confirm}>{beforeActions}</fieldset>}
         {actionable && <Section title="Remarks">
           {!beforeActions && blockApproval && <p className="text-amber-900">{blockApproval}</p>}
@@ -134,7 +145,7 @@ function DecisionDrawer({ item, category, close, children, decide, busy, blockAp
             maxLength={invite ? 1000 : undefined} onChange={e => { setReason(e.target.value); setError(''); }} />
         </Section>}
       </div>
-      <footer className="sticky bottom-0 max-h-[45dvh] shrink-0 space-y-3 overflow-y-auto border-t border-brandBorder bg-white px-4 py-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-5">
+      {actionable && <footer className="sticky bottom-0 max-h-[45dvh] shrink-0 space-y-3 overflow-y-auto border-t border-brandBorder bg-white px-4 py-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-5">
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         {confirm && <p role="alert" className="text-sm text-ink">{confirm === 'approved' ? confirmApproval : 'Declining removes you from this panel and requests a replacement. Confirm your decision?'}</p>}
         {needsSignature && confirm !== 'rejected' && (checking ? <p role="status" className="text-xs">Checking e-signature…</p>
@@ -146,8 +157,7 @@ function DecisionDrawer({ item, category, close, children, decide, busy, blockAp
             I authorize the use of my saved e-signature on this document.
           </label>)}
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {!actionable ? <button className="rk-btn-secondary" onClick={dismiss}>Close</button>
-            : confirm ? <>
+          {confirm ? <>
               <button className="rk-btn-secondary" disabled={disabled} onClick={() => setConfirm(null)}>Cancel</button>
               <button className={confirm === 'approved' ? 'rk-btn-primary' : 'rk-btn-danger'} disabled={disabled || (confirm === 'approved' && blocked)} onClick={() => submit(confirm)}>
                 {confirm === 'approved' ? `Confirm ${endorsement ? 'endorsement' : recommend ? 'recommendation' : 'approval'}` : 'Confirm decline'}
@@ -158,7 +168,7 @@ function DecisionDrawer({ item, category, close, children, decide, busy, blockAp
               <button className="rk-btn-primary rk-btn-sm min-h-10" disabled={disabled || blocked} onClick={() => submit('approved')}><Check size={15} />{primary}</button>
             </>}
         </div>
-      </footer>
+      </footer>}
     </div>
   </dialog>;
 }

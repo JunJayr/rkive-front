@@ -7,27 +7,36 @@ import {
   useLazyGetReviewDocumentQuery, useLazyGetSignedFormQuery,
   type ApprovalRecord, type PanelAssignment, type PanelNomination, type Proponent, type WorkflowApplication,
 } from '@/redux/features/authApiSlice';
-import { Section } from './ReviewDrawer';
+import { Section, useReviewSummary } from './ReviewDrawer';
 import { ScheduleActions, scheduleSummary } from './DefenseScheduleFields';
 import { formatDateTime, workflowErrorText } from './errors';
 
 export function Submission({ title, department, adviser, date, children, profile }: {
   title: string; department: string; adviser?: string; date?: string | null; children?: ReactNode; profile?: boolean;
 }) {
-  return <section className="space-y-3 rounded-xl border border-brandBorder p-4 text-sm text-slate-600">
-    <div className="flex items-start gap-3">
-      <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-brandNavy font-bold text-white">
-        {profile ? title.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() : <BookOpen size={19} className="text-brandGold" />}
+  const review = useReviewSummary();
+  const label = review.role || review.stage || review.category;
+  const hasBadges = Boolean(review.status || review.personal);
+  const initials = title.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?';
+  return <section className="rounded-xl border border-brandBorder p-4 text-sm text-slate-600">
+    <div className="flex flex-wrap items-center gap-2">
+      <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-brandNavy text-sm font-bold text-white">
+        {profile ? initials : <BookOpen size={19} className="text-brandGold" />}
       </span>
-      <div><h3 className="text-lg font-semibold leading-snug text-brandNavy">{title}</h3>
-        <p className="mt-1 text-mutedSlate">{department}</p></div>
+      {label && <span className="mr-auto rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-brandNavy">{label}</span>}
     </div>
-    <dl className="grid gap-3 empty:hidden sm:grid-cols-2">
+    <h3 className="mt-3 text-lg font-semibold leading-snug text-brandNavy">{title}</h3>
+    {department && <p className="mt-1 text-mutedSlate">{department}</p>}
+    {hasBadges && <div className="mt-3 flex flex-wrap items-center gap-2">
+      {review.status && <StatusBadge status={review.status} label={`Overall: ${review.status.replaceAll('_', ' ')}`} />}
+      {review.personal && <StatusBadge status={review.outcome} label={`You: ${review.personal}`} />}
+    </div>}
+    <dl className="mt-3 grid gap-3 empty:hidden sm:grid-cols-2">
       {[['Assigned adviser', adviser], ['Submitted', date && formatDateTime(date)]]
         .map(([label, value]) => value ? <div key={label}><dt className="text-xs text-mutedSlate">{label}</dt>
           <dd className="mt-0.5 font-semibold text-ink">{value}</dd></div> : null)}
     </dl>
-    {children}
+    {children && <div className="space-y-2 pt-2 empty:hidden">{children}</div>}
   </section>;
 }
 

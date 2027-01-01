@@ -55,8 +55,8 @@ function Workspace({ page }: { page: Page }) {
   const upcoming = upcomingDefenses(feed.currentData ?? []);
   const stats = students.currentData?.stats;
   const groupCount = counts.department && groupApplications(counts.department).length;
-  const title = calendar ? 'Defense Calendar' : !dashboard ? 'My tasks' : combined ? 'Faculty dashboard'
-    : dean ? 'Dean dashboard' : head ? 'Department dashboard' : 'Panel & adviser dashboard';
+  const title = calendar ? 'Defense Calendar' : !dashboard ? 'My tasks' : combined ? 'Dashboard'
+    : dean ? 'Dashboard' : head ? 'Dashboard' : 'Dashboard';
   const subtitle = combined ? 'All assigned roles' : dean ? 'College-wide applications and final approvals'
     : head ? department || 'Department research and faculty oversight' : 'My assigned research groups and reviews';
   const primary = combined ? [taskUrl, 'My tasks'] : dean ? ['/faculty/awaiting-dean', 'Final approvals']
