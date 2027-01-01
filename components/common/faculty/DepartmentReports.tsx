@@ -3,11 +3,9 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Search } from 'lucide-react';
-import { openRecord, RecordDetails } from '../workflow/RecordDetails';
-import { useAppSelector } from '@/redux/hooks';
-import { useGetApplicationsQuery, useGetFacultyWorkloadQuery, useRemindAdviserMutation, type WorkflowApplication } from '@/redux/features/authApiSlice';
+import { useGetApplicationsQuery, useRemindAdviserMutation, type WorkflowApplication } from '@/redux/features/authApiSlice';
 import { workflowErrorText } from '../workflow/errors';
-import { groupApplications, orderedFaculty, workloadTotal } from './workspaceData';
+import { groupApplications } from './workspaceData';
 import Drawer from '../workflow/Drawer';
 import { StatusBadge, RouteSkeleton, EmptyState } from '../Feedback';
 import { Metrics } from './Metrics';
@@ -29,32 +27,24 @@ function AdviserReminder({ app }: { app: WorkflowApplication }) {
   </div>;
 }
 
-export default function DepartmentReports({ directory, initialStage }: { directory: boolean; initialStage: string | null }) {
-  const dean = useAppSelector(state => state.auth.roles.includes('dean'));
+export default function DepartmentReports({ initialStage }: { initialStage: string | null }) {
   const [search, setSearch] = useState('');
   const [stage, setStage] = useState(initialStage ?? '');
   const [status, setStatus] = useState('');
-  const [department, setDepartment] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [tab, setTab] = useState('All groups');
   const [advanced, setAdvanced] = useState(!!initialStage);
-  const [sort, setSort] = useState(directory ? 'Workload' : 'Newest');
+  const [sort, setSort] = useState('Newest');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<number>();
   const waiting = tab === 'Pending 7+ days';
   const options = { pollingInterval: 60000, refetchOnMountOrArgChange: true };
-  const workload = useGetFacultyWorkloadQuery(undefined, { ...options, skip: !directory });
-  const applications = useGetApplicationsQuery({ scope: 'department' }, { ...options, skip: directory });
-  const source = directory ? workload : applications;
+  const source = useGetApplicationsQuery({ scope: 'department' }, options);
   if (source.isError) return <button className="rk-btn-secondary" onClick={() => source.refetch()}>Could not load records. Retry</button>;
   if (source.isLoading) return <RouteSkeleton compact label="Loading records" />;
   const needle = search.trim().toLowerCase();
-  const faculty = orderedFaculty(workload.currentData ?? []);
-  const people = faculty.filter(row => (!department || row.department === department)
-    && `${row.name} ${row.department}`.toLowerCase().includes(needle));
-  if (sort === 'Name') people.sort((a,b) => a.name.localeCompare(b.name));
-  const groups = groupApplications(applications.currentData ?? []);
+  const groups = groupApplications(source.currentData ?? []);
   const filtered = groups.filter(([app]) => {
     const date = (app.submitted_at || app.created_at || '').slice(0, 10);
     return (!stage || app.stage === stage) && (!status || app.status === status)
@@ -66,17 +56,13 @@ export default function DepartmentReports({ directory, initialStage }: { directo
   }).sort(([a],[b]) => sort === 'Title' ? a.research_title.localeCompare(b.research_title)
     : (sort === 'Newest' ? 1 : -1) * (b.submitted_at || b.created_at || '').localeCompare(a.submitted_at || a.created_at || ''));
   const history = filtered.find(([a]) => a.application_id === selected);
-  const count = directory ? people.length : filtered.length;
+  const count = filtered.length;
   const current = Math.min(page, Math.max(1, Math.ceil(count / 10)));
   const start = (current - 1) * 10;
   const stageCounts = stages.map(value => filtered.filter(([a]) => a.stage === value).length);
   const statuses = new Map<string, number>();
   for (const [app] of filtered) statuses.set(app.status, (statuses.get(app.status) ?? 0) + 1);
   return <section className="space-y-4">
-    {directory ? <Metrics items={[
-      ['Total Faculty', count], ['Advisers', people.filter(f => f.adviser > 0).length],
-      ['Panel Chairs', people.filter(f => f.chair > 0).length], ['Panel Members', people.filter(f => f.member > 0).length],
-    ]} /> : <>
       <Metrics items={ [['Groups', count], ['Concept', stageCounts[0]], ['Proposal', stageCounts[1]], ['Final', stageCounts[2]]] } />
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rk-card space-y-3 p-5">
@@ -92,30 +78,23 @@ export default function DepartmentReports({ directory, initialStage }: { directo
             <div key={value} className="flex items-center justify-between gap-2 text-sm"><StatusBadge status={value}/><strong>{n}</strong></div>)}</div>
         </div>
       </div>
-    </>}
     <div className="rk-card overflow-hidden" onChangeCapture={() => setPage(1)}>
-    {!directory && <div className="p-5">
+    <div className="p-5">
       <h2 className="text-lg font-semibold text-brandNavy">Department research progress</h2>
       <p className="mt-1 max-w-2xl text-sm text-mutedSlate">Furthest defense stage per nomination. Unlinked applications appear separately. Completed means final defense approved.</p>
-    </div>}
-    {!directory && <div className="flex flex-wrap gap-2 px-5 pb-3 print:hidden">
+    </div>
+    <div className="flex flex-wrap gap-2 px-5 pb-3 print:hidden">
       {['All groups','Pending 7+ days','Completed'].map(label => <button key={label} aria-pressed={label === tab}
         className={`rounded-lg px-3 py-2 text-sm font-semibold ${tab === label ? 'bg-brandNavy text-white' : 'bg-brandSurface text-brandNavy'}`}
         onClick={() => { setTab(label); setPage(1); }}>{label}</button>)}
-    </div>}
+    </div>
     <div className="flex flex-wrap items-end gap-3 border-b border-brandBorder p-5 print:hidden">
       <label className="min-w-0 flex-auto"><span className="rk-label">Search</span>
         <span className="relative block"><Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mutedSlate" />
-        <input className="rk-input !pl-9" type="search" placeholder={directory ? dean ? 'Name or department' : 'Faculty name' : 'Title, researcher or adviser'} value={search} onChange={e => setSearch(e.target.value)} /></span></label>
+        <input className="rk-input !pl-9" type="search" placeholder="Title, researcher or adviser" value={search} onChange={e => setSearch(e.target.value)} /></span></label>
       <label><span className="rk-label">Sort</span><select className="rk-input" value={sort} onChange={e=>setSort(e.target.value)}>
-        {(directory ? ['Workload','Name'] : ['Newest','Oldest','Title']).map(item => <option key={item}>{item}</option>)}
+        {['Newest','Oldest','Title'].map(item => <option key={item}>{item}</option>)}
       </select></label>
-      {directory ? dean && <label className="min-w-0"><span className="rk-label">Department</span>
-        <select className="rk-input" value={department} onChange={e => setDepartment(e.target.value)}>
-          <option value="">All departments</option>
-          {Array.from(new Set(faculty.map(f => f.department).filter(Boolean))).sort().map(item => <option key={item}>{item}</option>)}
-        </select>
-      </label> : <>
         <button className="rk-btn-secondary" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>Filters{[stage,status,from,to].some(Boolean) ? ' •' : ''}</button>
         {advanced && <div className="flex w-full flex-wrap items-end gap-3">
         <label><span className="rk-label">Stage</span><select aria-label="Stage" className="rk-input" value={stage} onChange={e => setStage(e.target.value)}>
@@ -129,27 +108,16 @@ export default function DepartmentReports({ directory, initialStage }: { directo
         <label><span className="rk-label">Through</span><input type="date" className="rk-input" value={to} min={from} onChange={e => setTo(e.target.value)} /></label>
         <button className="rk-link" onClick={() => { setStage(''); setStatus(''); setFrom(''); setTo(''); setPage(1); }}>Clear filters</button>
         </div>}
-      </>}
     </div>
-    <p role="status" className="px-5 py-3 text-xs text-mutedSlate">{count} {directory ? 'faculty members' : 'research groups'}
+    <p role="status" className="px-5 py-3 text-xs text-mutedSlate">{count} research groups
       {waiting && ' · You can remind the assigned adviser once every 24 hours while endorsement is pending.'}</p>
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead className="bg-brandNavy-50 text-xs text-brandNavy"><tr>
-          {(directory ? ['Faculty', ...(dean ? ['Department'] : []), 'Adviser', 'Panel Chair', 'Panel Member', 'Active Groups'] : ['Research title','Adviser','Progress','Status','Submitted']).map(label => <th className="px-5 py-3" key={label}>{label}</th>)}
-          {directory && <th scope="col"><span className="sr-only">Details</span></th>}
+          {['Research title','Adviser','Progress','Status','Submitted'].map(label => <th className="px-5 py-3" key={label}>{label}</th>)}
         </tr></thead>
         <tbody className="divide-y divide-brandBorder">
-          {directory ? people.slice(start, start+10).map(f => <tr key={f.id} className="group rk-record" onClick={openRecord}>
-            <td><Link className="block px-5 py-4 font-semibold text-brandNavy group-hover:text-blue-700 focus-visible:text-blue-700" href={`/faculty/directory/${f.id}`}>{f.name}</Link></td>
-            {dean && <td className="px-5 py-4">{f.department}</td>}
-            {[f.adviser, f.chair, f.member].map((cell,j) =>
-              <td key={j} className="px-5 py-4">{cell}</td>)}
-            <td className="px-5 py-4 font-semibold">{workloadTotal(f)}</td>
-            <td className="px-5 py-3">
-              <RecordDetails title={f.name} href={`/faculty/directory/${f.id}`} />
-            </td>
-          </tr>) : filtered.slice(start, start+10).map(group => {
+          {filtered.slice(start, start+10).map(group => {
             const [a] = group;
             return <tr key={a.application_id} className="cursor-pointer hover:bg-brandSurface" onClick={() => setSelected(a.application_id)}>
               <td className="px-5 py-4"><button className="text-left font-semibold text-brandNavy">{a.research_title || 'Untitled defense'}</button>

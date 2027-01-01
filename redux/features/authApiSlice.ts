@@ -14,6 +14,8 @@ export interface FacultyWorkload {
   id: number;
   name: string;
   department: string;
+  title?: string;
+  email?: string;
   adviser: number;
   chair: number;
   member: number;

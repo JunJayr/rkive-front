@@ -4,6 +4,7 @@ import { notFound, useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import WorkspaceDashboard from '@/components/common/faculty/WorkspaceDashboard';
 import DepartmentReports from '@/components/common/faculty/DepartmentReports';
+import FacultyDirectory from '@/components/common/faculty/FacultyDirectory';
 import FacultySidebar from '@/components/common/faculty/FacultySidebar';
 import DefenseQueue from '@/components/common/faculty/dashboards/DefenseQueue';
 import StudentMonitor from '@/components/common/faculty/StudentMonitor';
@@ -19,7 +20,7 @@ const pages: Record<string, string> = {
   'pending-panel-registrations': 'Faculty registration',
   nominations: 'Approval Center',
   applications: 'Approval Center',
-  directory: 'Faculty directory',
+  directory: 'Faculty Directory',
   reports: 'Research Reports',
   'awaiting-dean': 'Final Approvals',
 };
@@ -42,7 +43,7 @@ export default function FacultySection() {
   const approvals = section === 'applications' || section === 'nominations';
   const subtitle = dean ? 'Review department recommendations and record final decisions.'
     : approvals ? `Review panel nominations and recommend defenses${department ? ` for ${department}` : ''}.`
-    : collegeDirectory ? undefined : department || undefined;
+    : collegeDirectory ? 'Review advising and panel assignments across the college.' : department || undefined;
   const tabs = [
     [['pending-panel-registrations', 'New applicants'], ['panel-registrations', 'Existing accounts']],
   ].find(group => group.some(([slug]) => slug === section));
@@ -54,8 +55,8 @@ export default function FacultySection() {
           {tabs.map(([slug, label]) => <Link key={slug} href={`/faculty/${routes[slug] ?? slug}`} aria-current={slug === section ? 'page' : undefined}
             className={`rounded-lg px-4 py-2.5 text-sm font-semibold ${slug === section ? 'bg-brandNavy text-white' : 'text-brandNavy hover:bg-brandSurface'}`}>{label}</Link>)}
         </nav>}
-        {section === 'directory' || section === 'reports'
-          ? <DepartmentReports key={`${section}-${params.get('stage')}`} directory={section === 'directory'} initialStage={params.get('stage')} />
+        {section === 'directory' ? <FacultyDirectory dean={collegeDirectory} />
+          : section === 'reports' ? <DepartmentReports key={`${section}-${params.get('stage')}`} initialStage={params.get('stage')} />
           : section === 'student-registrations' ? <StudentMonitor />
           : section === 'panel-registrations' ? <PanelRegistrationReviewQueue />
           : section === 'pending-panel-registrations' ? <PendingPanelRegistrationQueue />
