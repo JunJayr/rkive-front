@@ -1,16 +1,16 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, CheckCheck, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Bell, CheckCheck, Trash2, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 
 import PaginationBar from '@/components/common/panel/PaginationBar';
-import { RouteSkeleton, EmptyState, Notice } from '@/components/common/Feedback';
+import { RouteSkeleton, Notice } from '@/components/common/Feedback';
 import Spinner from '../Spinner';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
-import Panel from '@/components/common/workflow/Panel';
 import { formatDateTime, workflowErrorText } from '@/components/common/workflow/errors';
 import {
   useClearNotificationsMutation,
@@ -41,7 +41,6 @@ export default function NotificationsPage({
   sidebar,
   notificationsHref,
   dashboardHref,
-  eyebrow,
   subtitle,
 }: {
   sidebar: ReactNode;
@@ -59,6 +58,10 @@ export default function NotificationsPage({
     page,
     page_size: pageSize,
   });
+  // Lightweight count-only queries keep the filter pill totals stable while a
+  // status filter is active (the paginated response's `count` is filtered).
+  const { data: allCountData } = useGetNotificationPageQuery({ page: 1, page_size: 1 });
+  const { data: unreadCountData } = useGetNotificationPageQuery({ status: 'unread', page: 1, page_size: 1 });
   const [markRead] = useMarkNotificationReadMutation();
   const [markAllRead, { isLoading: markingAll }] = useMarkAllNotificationsReadMutation();
   const [dismissNotification, { isLoading: dismissing }] = useDismissNotificationMutation();
@@ -129,13 +132,26 @@ export default function NotificationsPage({
 
   const unreadCount = data?.unread_count ?? 0;
   const hasItems = (data?.count ?? 0) > 0;
+  const totalAll = clearing ? 0 : (allCountData?.count ?? (status === '' ? data?.count : undefined));
+  const totalUnread = clearing ? 0 : (unreadCountData?.count ?? data?.unread_count ?? 0);
+  const totalRead = typeof totalAll === 'number' ? Math.max(totalAll - totalUnread, 0) : undefined;
+  const filterOptions: Array<{ key: StatusFilter; label: string; count?: number }> = [
+    { key: '', label: 'All', count: totalAll },
+    { key: 'unread', label: 'Unread', count: totalUnread },
+    { key: 'read', label: 'Read', count: totalRead },
+  ];
+  const emptyTitle = status === 'unread' ? 'No unread notifications' : status === 'read' ? 'No read notifications' : 'No notifications yet';
+  const emptyDescription = status === 'unread'
+    ? 'You are all caught up. New unread notifications will appear here.'
+    : status === 'read'
+      ? 'Notifications you have read will appear here.'
+      : 'Invitations, decisions, and schedule updates will appear here once activity begins.';
 
   return (
     <DashboardShell sidebar={sidebar} notificationsHref={notificationsHref} dashboardHref={dashboardHref}>
       <DashboardHeader
-        eyebrow={eyebrow}
         title="Notifications"
-        subtitle={subtitle}
+        subtitle={subtitle || 'Stay updated on approvals, invitations, schedules, and other activity related to your account.'}
       >
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -157,24 +173,34 @@ export default function NotificationsPage({
         </div>
       </DashboardHeader>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Notification filter">
-        {([
-          { key: '', label: 'All' },
-          { key: 'unread', label: `Unread${data ? ` (${data.unread_count})` : ''}` },
-          { key: 'read', label: 'Read' },
-        ] as Array<{ key: StatusFilter; label: string }>).map((option) => (
-          <button
-            key={option.key || 'all'}
-            type="button"
-            aria-pressed={status === option.key}
-            onClick={() => { setStatus(option.key); setPage(1); }}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ring-1 transition ${
-              status === option.key ? 'bg-brandNavy text-white ring-brandNavy' : 'bg-white text-ink ring-brandBorder hover:bg-brandSurface'
-            }`}
-          >
-            <Bell size={12} aria-hidden /> {option.label}
-          </button>
-        ))}
+      <div className="mb-5 flex flex-wrap items-center gap-2" role="group" aria-label="Notification filter">
+        {filterOptions.map((option) => {
+          const active = status === option.key;
+          return (
+            <button
+              key={option.key || 'all'}
+              type="button"
+              aria-pressed={active}
+              onClick={() => { setStatus(option.key); setPage(1); }}
+              className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold ring-1 transition ${
+                active
+                  ? 'bg-brandNavy text-white ring-brandNavy shadow-sm'
+                  : 'bg-white text-ink ring-brandBorder hover:border-brandNavy-200 hover:bg-brandNavy-50'
+              }`}
+            >
+              <span>{option.label}</span>
+              {typeof option.count === 'number' ? (
+                <span
+                  className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] leading-none ${
+                    active ? 'bg-white/20 text-white' : 'bg-brandSurface text-mutedSlate ring-1 ring-inset ring-brandBorder'
+                  }`}
+                >
+                  {option.count}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
       </div>
 
       {errorText ? (
@@ -186,50 +212,65 @@ export default function NotificationsPage({
       ) : isLoading ? (
         <RouteSkeleton compact cards={0} label="Loading notifications" />
       ) : !data?.results.length ? (
-        <EmptyState
-          title={status === 'unread' ? 'No unread notifications' : 'No notifications yet'}
-          description={status === 'unread' ? 'You are all caught up. Unread notifications will appear here.' : 'Invitations, decisions, and schedule updates will appear here.'}
-        />
+        <div className="flex min-h-[360px] flex-col items-center justify-center gap-4 rounded-2xl border border-brandBorder bg-white px-6 py-14 text-center shadow-rk">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brandNavy-50 text-brandNavy ring-1 ring-brandNavy-100">
+            <Bell size={26} aria-hidden />
+          </span>
+          <div className="max-w-md">
+            <h2 className="font-serif text-2xl font-bold text-brandNavy">{emptyTitle}</h2>
+            <p className="mt-2 text-sm leading-6 text-mutedSlate">{emptyDescription}</p>
+          </div>
+          <Link href={dashboardHref} className="rk-btn-primary mt-1">
+            <ArrowLeft size={15} aria-hidden /> Return to Dashboard
+          </Link>
+        </div>
       ) : (
-        <Panel padded={false}>
-          <div className="space-y-6 p-4 sm:p-5">
+        <div className="rounded-2xl border border-brandBorder bg-white p-4 shadow-rk sm:p-6">
+          <div className="space-y-6">
             {grouped.map(([group, items]) => (
               <section key={group} aria-label={group}>
-                <h2 className="mb-2 text-[11px] font-bold uppercase tracking-wide text-mutedSlate">{group}</h2>
+                <div className="mb-2.5 flex items-center gap-3">
+                  <h2 className="text-[11px] font-bold uppercase tracking-wide text-mutedSlate">{group}</h2>
+                  <span aria-hidden="true" className="h-px flex-1 bg-brandBorder" />
+                </div>
                 <ul className="divide-y divide-brandBorder/70 rounded-xl border border-brandBorder bg-white">
                   {items.map((notification) => (
-                    <li key={notification.notification_id} className="flex items-start gap-3 px-4 py-3.5">
+                    <li key={notification.notification_id} className="flex items-start gap-3 px-4 py-4 transition hover:bg-brandSurface/40">
                       {!notification.is_read ? (
                         <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brandGold" />
                       ) : (
                         <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0" />
                       )}
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold text-ink">{notification.title}</span>
-                          {!notification.is_read ? <span className="text-[11px] font-bold text-brandNavy">New</span> : null}
-                          {notification.category ? <span className="rounded bg-brandSurface px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-mutedSlate ring-1 ring-brandBorder">{notification.category}</span> : null}
-                        </span>
-                        {notification.message ? <span className="mt-0.5 block text-xs leading-5 text-mutedSlate">{notification.message}</span> : null}
-                        <span className="mt-0.5 block text-[11px] text-mutedSlate/80">{formatDateTime(notification.created_at)}</span>
-                      </span>
-                      <span className="flex shrink-0 flex-col gap-1.5 sm:flex-row">
-                        {!notification.is_read ? (
-                          <button type="button" onClick={() => void markOneRead(notification)} className="rk-btn-secondary rk-btn-sm">Mark read</button>
-                        ) : null}
-                        {notification.link && notification.link.startsWith('/') ? (
-                          <button type="button" onClick={() => void openNotification(notification)} className="rk-btn-primary rk-btn-sm">Open</button>
-                        ) : null}
-                        <button
-                          type="button"
-                          onClick={() => void dismissOne(notification)}
-                          disabled={dismissing}
-                          aria-label={`Dismiss notification: ${notification.title}`}
-                          className="rk-btn-secondary rk-btn-sm inline-flex items-center gap-1 text-mutedSlate hover:text-danger"
-                        >
-                          <X size={13} aria-hidden /> Dismiss
-                        </button>
-                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-bold text-ink">{notification.title}</span>
+                              {!notification.is_read ? <span className="text-[11px] font-bold text-brandNavy">New</span> : null}
+                              {notification.category ? <span className="rounded bg-brandSurface px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-mutedSlate ring-1 ring-brandBorder">{notification.category}</span> : null}
+                            </span>
+                            {notification.message ? <span className="mt-0.5 block text-xs leading-5 text-mutedSlate">{notification.message}</span> : null}
+                            <span className="mt-0.5 block text-[11px] text-mutedSlate/80">{formatDateTime(notification.created_at)}</span>
+                          </div>
+                          <span className="flex shrink-0 flex-wrap items-center gap-1.5">
+                            {!notification.is_read ? (
+                              <button type="button" onClick={() => void markOneRead(notification)} className="rk-btn-secondary rk-btn-sm">Mark read</button>
+                            ) : null}
+                            {notification.link && notification.link.startsWith('/') ? (
+                              <button type="button" onClick={() => void openNotification(notification)} className="rk-btn-primary rk-btn-sm">Open</button>
+                            ) : null}
+                            <button
+                              type="button"
+                              onClick={() => void dismissOne(notification)}
+                              disabled={dismissing}
+                              aria-label={`Dismiss notification: ${notification.title}`}
+                              className="rk-btn-secondary rk-btn-sm inline-flex items-center gap-1 text-mutedSlate hover:text-danger"
+                            >
+                              <X size={13} aria-hidden /> Dismiss
+                            </button>
+                          </span>
+                        </div>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -245,7 +286,7 @@ export default function NotificationsPage({
               itemLabel="notifications"
             />
           </div>
-        </Panel>
+        </div>
       )}
     </DashboardShell>
   );

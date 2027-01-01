@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, CalendarDays, CheckCheck, ChevronDown, LayoutDashboard, LogOut, Trash2, User, X } from 'lucide-react';
+import { ArrowRight, Bell, CalendarDays, CheckCheck, ChevronDown, LayoutDashboard, LogOut, Trash2, User, X } from 'lucide-react';
 import { toast } from 'react-toastify';
 
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
@@ -170,22 +170,19 @@ export default function Topbar({
             <div
               role="menu"
               aria-label="Notifications"
-              className="absolute right-0 z-40 mt-2 w-[min(24rem,90vw)] overflow-hidden rounded-xl border border-brandBorder bg-white shadow-rk-lg"
+              className="absolute right-0 z-40 mt-2 w-[min(24rem,90vw)] overflow-hidden rounded-2xl border border-brandBorder bg-white shadow-rk-lg"
             >
               <div className="flex items-center justify-between gap-3 border-b border-brandBorder px-4 py-3">
-                <div>
-                  <p className="text-sm font-bold text-ink">Notifications</p>
-                  {unread > 0 ? <p className="text-[11px] font-semibold text-[#9c2b2b]">{unread} unread</p> : null}
-                </div>
+                <p className="text-sm font-bold text-ink">Notifications</p>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => void markAllRead()}
                     disabled={markingAll || unread === 0}
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold text-brandNavy transition hover:bg-brandSurface disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold text-brandNavy transition hover:bg-brandNavy-50 disabled:opacity-40"
                     title="Mark all as read"
                   >
-                    <CheckCheck size={13} aria-hidden /> Read all
+                    <CheckCheck size={13} aria-hidden /> Mark all read
                   </button>
                   <button
                     type="button"
@@ -200,9 +197,17 @@ export default function Topbar({
               </div>
               <div className="max-h-80 overflow-y-auto">
                 {notificationsLoading ? (
-                  <p className="px-4 py-6 text-center text-xs text-mutedSlate">Loading notifications.</p>
+                  <p className="px-4 py-10 text-center text-xs text-mutedSlate">Loading notifications…</p>
                 ) : notifications.length === 0 ? (
-                  <p className="px-4 py-6 text-center text-xs text-mutedSlate">No notifications yet.</p>
+                  <div className="flex flex-col items-center justify-center gap-3 px-6 py-10 text-center">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brandNavy-50 text-brandNavy ring-1 ring-brandNavy-100">
+                      <Bell size={20} aria-hidden />
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-ink">You&apos;re all caught up</p>
+                      <p className="mt-1 text-xs leading-5 text-mutedSlate">No new notifications right now.</p>
+                    </div>
+                  </div>
                 ) : (
                   <ul className="divide-y divide-brandBorder/70">
                     {notifications.slice(0, 8).map((notification) => (
@@ -239,8 +244,8 @@ export default function Topbar({
                 )}
               </div>
               {allNotificationsHref ? (
-                <Link href={allNotificationsHref} onClick={() => setBellOpen(false)} className="block border-t border-brandBorder px-4 py-2.5 text-center text-xs font-bold text-brandNavy transition hover:bg-brandSurface">
-                  View all notifications
+                <Link href={allNotificationsHref} onClick={() => setBellOpen(false)} className="flex items-center justify-center gap-1.5 border-t border-brandBorder px-4 py-2.5 text-xs font-bold text-brandNavy transition hover:bg-brandNavy-50">
+                  View all notifications <ArrowRight size={13} aria-hidden />
                 </Link>
               ) : null}
             </div>
@@ -256,7 +261,7 @@ export default function Topbar({
             aria-label={`Account menu for ${fullName}`}
             className="inline-flex items-center gap-2 rounded-lg border border-brandBorder bg-white py-1.5 pl-1.5 pr-2.5 shadow-rk transition hover:bg-brandNavy-50 sm:pr-3"
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brandNavy text-[11px] font-bold text-white" aria-hidden="true">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brandNavy text-[11px] font-bold text-white" aria-hidden="true">
               {initials}
             </span>
             <span className="hidden min-w-0 text-left sm:block">
@@ -266,32 +271,42 @@ export default function Topbar({
           </button>
 
           {menuOpen && (
-            <div role="menu" aria-label="Account" className="absolute right-0 z-40 mt-2 w-[min(20rem,90vw)] overflow-hidden rounded-xl border border-brandBorder bg-white shadow-rk-lg">
-              <div className="border-b border-brandBorder px-4 py-3">
-                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-mutedSlate">Account Information</p>
-                <p className="mt-1.5 break-words text-sm font-bold text-ink">{fullName}</p>
-                {roleLabels.length > 0 && <p className="mt-1 text-xs font-medium leading-5 text-mutedSlate">
-                  <span className="sr-only">Account roles: </span>
-                  {roleLabels.map(label => label.replaceAll(' ', '\u00a0')).join(' · ')}
-                </p>}
+            <div role="menu" aria-label="Account" className="absolute right-0 z-40 mt-2 w-[min(20rem,90vw)] overflow-hidden rounded-2xl border border-brandBorder bg-white shadow-rk-lg">
+              <div className="flex items-center gap-3 border-b border-brandBorder px-4 py-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brandNavy text-xs font-bold text-white ring-2 ring-brandGold/50" aria-hidden="true">
+                  {initials}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-ink">{fullName}</p>
+                  {user?.email ? <p className="truncate text-xs text-mutedSlate">{user.email}</p> : null}
+                  {roleLabels.length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      <span className="sr-only">Account roles: </span>
+                      {roleLabels.map((label) => (
+                        <span key={label} className="inline-flex items-center rounded-full bg-brandNavy-50 px-2 py-0.5 text-[10px] font-bold text-brandNavy ring-1 ring-inset ring-brandNavy-100">
+                          {label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
-              <div className="border-b border-brandBorder py-1.5">
-                <p className="px-4 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-mutedSlate">Navigation</p>
-                <Link href={dashboardHref} role="menuitem" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-brandSurface">
+              <div className="px-2 pb-2 pt-3">
+                <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-mutedSlate">Navigation</p>
+                <Link href={dashboardHref} role="menuitem" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-brandSurface">
                   <LayoutDashboard size={16} className="text-brandNavy" aria-hidden /> My Dashboard
                 </Link>
-                <Link href={profileHref} role="menuitem" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-brandSurface">
+                <Link href={profileHref} role="menuitem" onClick={() => setMenuOpen(false)} className="mt-0.5 flex items-center gap-2.5 rounded-lg bg-brandNavy-50 px-3 py-2 text-sm font-bold text-brandNavy ring-1 ring-inset ring-brandNavy-100 transition hover:bg-brandNavy-100/70">
                   <User size={16} className="text-brandNavy" aria-hidden /> My Profile
                 </Link>
               </div>
-              <div className="py-1.5">
-                <p className="px-4 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-mutedSlate">Account Actions</p>
+              <div className="border-t border-brandBorder p-2">
                 <button
                   type="button"
                   role="menuitem"
                   disabled={loggingOut}
                   onClick={() => void handleLogout()}
-                  className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm font-semibold text-danger transition hover:bg-rose-50 disabled:opacity-50"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-semibold text-danger transition hover:bg-rose-50 disabled:opacity-50"
                 >
                   <LogOut size={16} aria-hidden /> {loggingOut ? 'Signing out.' : 'Sign Out'}
                 </button>
