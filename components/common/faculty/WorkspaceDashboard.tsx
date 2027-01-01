@@ -65,7 +65,7 @@ function Workspace({ page }: { page: Page }) {
   if (panel || head) cards.push({ label: 'Pending tasks', value: loading || failed ? undefined : total,
     icon: ListChecks, href: taskUrl, tone: 'bg-amber-50 text-amber-800' });
   if (dean) cards.push({ label: 'College applications', value: counts.college?.length,
-    icon: Files, href: '/faculty/all-applications', tone: 'bg-blue-50 text-blue-700' });
+    icon: Files, href: '/faculty/awaiting-dean?view=all', tone: 'bg-blue-50 text-blue-700' });
   if (head) cards.push({ label: 'Research groups', value: groupCount,
     icon: Users, href: '/faculty/reports', tone: 'bg-teal-50 text-teal-700' });
   if (panel) cards.push({ label: 'Active advisees', value: stats?.active_advisees,
@@ -74,7 +74,7 @@ function Workspace({ page }: { page: Page }) {
     { label: 'Awaiting my approval', value: counts.dean, icon: ClipboardCheck,
       href: '/faculty/awaiting-dean?review=ready', tone: 'bg-amber-50 text-amber-800' },
     { label: 'Approved applications', value: counts.college?.filter(a => a.status === 'approved' && a.dean_approved_at).length,
-      icon: CheckCircle2, href: '/faculty/all-applications', tone: 'bg-emerald-50 text-emerald-700' });
+      icon: CheckCircle2, href: '/faculty/awaiting-dean?view=approved', tone: 'bg-emerald-50 text-emerald-700' });
   if (!combined && head) cards.push({ label: 'Defense applications', value: counts.department?.length,
     icon: Files, href: '/faculty/approvals', tone: 'bg-blue-50 text-blue-700' });
   if (!combined && panel) cards.push({ label: 'Panel assignments', value: stats?.panel_assignments,
@@ -117,7 +117,7 @@ function Workspace({ page }: { page: Page }) {
     {calendar ? feed.isError ? null : !feed.currentData ? <RouteSkeleton compact cards={0} label="Loading calendar" /> :
       <ScheduleCalendar staff key={view} schedules={feed.currentData} initialWeek={params.get('range') === 'week'} initialEvent={Number(params.get('event')) || undefined}
         applicationHref={id => counts.department?.some(a => a.application_id === id) ? `/faculty/approvals?id=${id}`
-          : counts.college?.some(a => a.application_id === id) ? `/faculty/all-applications?id=${id}` : `/faculty/students/${id}`} /> :
+          : counts.college?.some(a => a.application_id === id) ? `/faculty/awaiting-dean?id=${id}` : `/faculty/students/${id}`} /> :
       <div className={dashboard ? 'grid items-start gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]' : ''}>
         {dashboard && <div className="grid min-w-0 gap-5">
           {dean && <CollegeOverview applications={counts.college} />}

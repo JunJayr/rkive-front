@@ -256,12 +256,12 @@ export default function AppSidebar({
           collapsed ? 'w-[72px]' : 'w-64'
         }`}
       >
-        <div className={`flex h-16 shrink-0 items-center border-b border-white/10 ${collapsed ? 'justify-center px-2' : 'px-4'}`}>
+        <div className={`relative flex h-16 shrink-0 items-center border-b border-white/10 ${collapsed ? 'justify-center px-2' : 'px-4'}`}>
           {brand(!collapsed)}
         </div>
         {renderNav(!collapsed)}
         {staff && !collapsed && sections.length <= 3 && <div className="admin-campus" aria-hidden="true" />}
-        <div className="relative shrink-0 border-t border-white/10 p-3">
+        <div className={staff ? 'absolute -right-3.5 top-[18px] z-20' : 'relative shrink-0 border-t border-white/10 p-3'}>
           <button
             type="button"
             onClick={() => saveNavigation(!collapsed, folded)}
@@ -269,11 +269,10 @@ export default function AppSidebar({
             aria-expanded={!collapsed}
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             className={staff
-              ? 'flex w-full items-center justify-center gap-2 rounded-lg p-2 text-sm text-blue-100 hover:bg-white/10'
+              ? 'grid size-7 place-items-center rounded-full border border-white/30 bg-brandNavy text-white shadow-md hover:bg-brandNavy-600 hover:text-brandGold'
               : 'absolute -right-3 top-1/2 z-20 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-brandBorder bg-white text-brandNavy shadow-rk transition hover:bg-brandNavy-50'}
           >
             {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
-            {staff && !collapsed && 'Collapse sidebar'}
           </button>
         </div>
       </aside>

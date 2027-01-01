@@ -1,0 +1,38 @@
+.rk-admin {
+  --font-geist-sans: "Source Sans 3 Variable";
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: 15px;
+}
+
+.rk-admin .rk-staff > aside nav a { font-size: 15px; }
+.rk-admin .rk-staff > aside a .font-serif { font-size: 24px; }
+.rk-admin .rk-label { font-size: 14px; }
+.rk-admin main time { font-size: 13px; }
+.rk-admin main :is(h1, h2) {
+  font-family: var(--font-heading), Georgia, serif;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+.rk-admin main h1 { font-size: clamp(26px, 4vw, 32px); }
+.rk-admin main h2 { font-size: 20px; line-height: 1.35; }
+.rk-admin .rk-page-subtitle {
+  margin-top: 4px;
+  font-size: 15px;
+  color: #475569;
+}
+.rk-admin .account-register {
+  font-size: 15px;
+  border-top: 2px solid #16345b;
+  border-bottom: 1px solid #b7c4d5;
+}
+.rk-admin .account-register th {
+  background: #f1f5fa;
+  color: #16345b;
+  font-size: 13px;
+  letter-spacing: .055em;
+  border-bottom: 2px solid #d4ac52;
+}
+.rk-admin .account-register td { padding-block: 14px; }
+.rk-admin .account-register tbody tr:nth-child(even) { background: #f9fbfd; }
+.rk-admin .account-register tbody tr:hover,
+.rk-admin .account-register tbody tr:has(:checked) { background: #edf3fa; }

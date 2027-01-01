@@ -48,10 +48,10 @@ export default function AdminDashboard() {
     <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-serif text-[30px] font-semibold leading-tight text-[#102747] sm:text-[36px]">
+          <h1 className="rk-page-title">
             Admin dashboard
           </h1>
-          <p className="mt-1 text-sm text-slate-600">Research activity and account overview</p>
+          <p className="rk-page-subtitle">Research activity and account overview</p>
         </div>
         <div className="flex gap-2.5">
           <button type="button" onClick={refresh} disabled={busy}
@@ -77,14 +77,14 @@ export default function AdminDashboard() {
           {metrics.map(({ label, value, icon: Icon, color }) => (
             <div key={label} className={`${panel} p-4 last:col-span-2 sm:last:col-span-1 xl:p-5`}>
               <div className="flex items-center justify-between gap-1">
-                <p className="font-serif text-[28px] font-semibold leading-tight lining-nums tabular-nums xl:text-[32px]">
+                <p className="text-[28px] font-bold leading-tight tabular-nums xl:text-[32px]">
                   {value?.toLocaleString() ?? '—'}
                 </p>
                 <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${color}`}>
                   <Icon size={19} aria-hidden />
                 </span>
               </div>
-              <p className="mt-3 font-serif text-sm font-medium text-slate-600 xl:text-base">{label}</p>
+              <p className="mt-3 text-sm font-medium text-slate-600">{label}</p>
             </div>
           ))}
         </section>
@@ -100,7 +100,7 @@ export default function AdminDashboard() {
             <ul className="mt-6 flex flex-1 flex-col justify-evenly gap-5">
               {rows.map(({ label, count }) => (
                 <li key={label}>
-                  <div className="mb-2 flex justify-between gap-2 font-serif text-base lining-nums">
+                  <div className="mb-2 flex justify-between gap-2 text-[15px]">
                     <span className="font-medium text-slate-700">{label}</span>
                     <span className="font-semibold tabular-nums">{count.toLocaleString()}</span>
                   </div>
@@ -135,7 +135,7 @@ export default function AdminDashboard() {
               {activity.data.map((log, index) => (
                 <li key={log.logID} className="relative pb-5 pl-6 last:pb-0 before:absolute before:bottom-0 before:left-[4px] before:top-2 before:w-px before:bg-slate-200 last:before:hidden">
                   <span aria-hidden className={`absolute left-0 top-1.5 h-[9px] w-[9px] rounded-full ring-4 ring-white ${index === 0 ? 'bg-brandGold' : 'bg-slate-300'}`} />
-                  <p className="line-clamp-2 break-words font-serif text-base font-medium leading-5">
+                  <p className="line-clamp-2 break-words text-[15px] font-medium leading-5">
                     {log.summary || log.action.replace(/[._]/g, ' ')}
                   </p>
                   <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs text-slate-500">

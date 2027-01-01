@@ -60,7 +60,7 @@ export default function AdminManuscriptPage() {
       <DashboardHeader
         eyebrow="Administration"
         title="Manuscripts"
-        subtitle="Review submitted manuscripts and record official approval decisions. Only approved manuscripts become eligible for repository publication based on visibility rules."
+        subtitle="Review submitted manuscripts and record publication decisions."
       />
 
       {notice && (

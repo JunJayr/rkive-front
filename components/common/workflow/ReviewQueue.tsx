@@ -57,7 +57,6 @@ export default function ReviewQueue<T extends ReviewItem>({
   const items = allItems.filter(item => archived ? state(item) === 'archive' : !state(item));
   const selected = items.find(item => `${item.id}:${item.outcome}` === selection || (defense && item.id === selection));
   const [tab, setTab] = useState<Tab>(initialTab);
-  const [stage, setStage] = useState('');
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
   const [department, setDepartment] = useState('');
@@ -67,7 +66,7 @@ export default function ReviewQueue<T extends ReviewItem>({
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(10);
   const departments = Array.from(new Set([...items.map(item => item.department), department].filter(Boolean))).sort();
-  const scoped = items.filter(item => (!stage || item.stage === stage) && (!status || item.status === status));
+  const scoped = items.filter(item => !status || item.status === status);
   const { counts, pages, current, rows } = filterReviews(scoped, tab, search, department, newest, page, size);
   const only = items.length ? items[0].kind : undefined;
   const context = only && items.every(item => item.kind === only) ? only : '';
@@ -76,7 +75,7 @@ export default function ReviewQueue<T extends ReviewItem>({
     Approved: defense === 'department_head' ? 'Recommended' : context === 'invitation' ? 'Accepted' : context === 'adviser' ? 'Endorsed' : 'Approved',
     Declined: defense ? 'Returned' : 'Declined', 'All Submissions': 'All Submissions',
   };
-  const filtered = Boolean(search.trim() || department || stage || status);
+  const filtered = Boolean(search.trim() || department || status);
   const placeholder = faculty ? 'Search by name or email' : 'Search by name, email or research title';
   const control = 'rk-input border-slate-300 focus:ring-brandGold/40';
   const fieldIcon = 'pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mutedSlate';
@@ -88,37 +87,37 @@ export default function ReviewQueue<T extends ReviewItem>({
           <Archive size={14} />{archived ? 'Back to submissions' : 'Archived'}
         </button>}
       description={description} ariaLabel={title} padded={false}>
-      <div className="grid grid-cols-2 gap-x-4 border-b border-brandBorder px-5 sm:flex sm:flex-wrap sm:gap-x-6 sm:px-6"
-        role="group" aria-label={`${title} filters`}>
-        {tabs.map(key => (
-          <button key={key} type="button" aria-pressed={key === tab} onClick={() => { setTab(key); setPage(1); }}
-            className={`flex min-h-12 items-center gap-2 border-b-2 py-2 text-xs font-bold ${key === tab
-              ? 'border-brandGold text-brandNavy' : 'border-transparent text-slate-600 hover:text-brandNavy'}`}>
-            {labels[key]}
-            <span className={`rounded-full px-2 py-0.5 ${key === tab ? 'bg-brandNavy text-white' : 'bg-brandSurface'}`}>{counts[key]}</span>
-          </button>
-        ))}
-      </div>
-      <div className="border-b border-brandBorder px-5 py-4 sm:px-6">
-        <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-0 flex-[1_1_14rem]"><Search className={fieldIcon} size={17} />
-        <input type="search" className={`${control} pl-10`} placeholder={placeholder}
-          aria-label={placeholder} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} /></div>
-        <FilterToggle expanded={expanded} toggle={() => setExpanded(!expanded)} controls={filtersId}
-          count={[department, !newest, stage, status].filter(Boolean).length} />
+      <div className="border-b border-brandBorder px-4 py-3 sm:px-6">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div className="grid w-full grid-cols-2 gap-x-2 sm:flex sm:w-auto sm:flex-wrap sm:gap-x-4"
+            role="group" aria-label={`${title} filters`}>
+            {tabs.map(key => (
+              <button key={key} type="button" aria-pressed={key === tab} onClick={() => { setTab(key); setPage(1); }}
+                className={`flex min-h-11 items-center gap-1.5 border-b-2 py-2 text-xs font-semibold ${key === tab
+                  ? 'border-brandGold text-brandNavy' : 'border-transparent text-slate-600 hover:text-brandNavy'}`}>
+                {labels[key]}
+                <span className={`rounded-full px-2 py-0.5 ${key === tab ? 'bg-brandNavy text-white' : 'bg-brandSurface'}`}>{counts[key]}</span>
+              </button>
+            ))}
+          </div>
+          <div className="ml-auto flex min-w-0 flex-[1_1_19rem] items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <Search className={fieldIcon} size={17} />
+              <input type="search" className={`${control} pl-10`} placeholder={placeholder}
+                aria-label={placeholder} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
+            </div>
+            <FilterToggle expanded={expanded} toggle={() => setExpanded(!expanded)} controls={filtersId}
+              count={[department, !newest, status].filter(Boolean).length} />
+          </div>
         </div>
         <div id={filtersId} hidden={!expanded}>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        {defense && <>
-          <select className={control} aria-label="Defense stage" value={stage} onChange={e => { setStage(e.target.value); setPage(1); }}>
-            <option value="">All stages</option>
-            {Array.from(new Set(items.map(item => item.stage).filter(Boolean))).sort().map(s => <option key={s}>{s}</option>)}
-          </select>
+        <div className={`mt-3 grid gap-3 ${defense ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+        {defense &&
           <select className={control} aria-label="Application status" value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}>
             <option value="">All statuses</option>
             {Array.from(new Set(items.map(item => item.status).filter(Boolean))).sort().map(s => <option key={s} value={s}>{s?.replaceAll('_',' ')}</option>)}
           </select>
-        </>}
+        }
         <div className="relative"><Building2 className={fieldIcon} size={16} />
         <select className={`${control} pl-10 pr-8`} aria-label="Department" value={department} onChange={e => { setDepartment(e.target.value); setPage(1); }}>
           <option value="">All departments</option>

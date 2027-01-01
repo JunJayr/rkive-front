@@ -27,7 +27,10 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       ['/auth/register/continue', '/auth/login'],
+      ['/admin/forms/application', '/admin/settings?tab=application'],
+      ['/admin/forms/nomination', '/admin/settings?tab=nomination'],
       ['/faculty', '/faculty/dashboard'],
+      ['/faculty/all-applications', '/faculty/awaiting-dean?view=all'],
       ['/panel/dashboard', '/faculty/dashboard'],
       ['/panel/schedule', '/faculty/calendar?scope=personal'],
       ['/panel/notifications', '/faculty/notifications'],

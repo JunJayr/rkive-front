@@ -18,7 +18,7 @@ export default function AuditLogsPage() {
       <DashboardHeader
         eyebrow="Administration"
         title="Audit Logs"
-        subtitle="Full academic and operational audit visibility for Admins, including account, permission, panel, and decision events."
+        subtitle="Track account changes, role assignments, and research decisions."
       >
         <button type="button" onClick={() => void refetch()} className="rk-btn-secondary">
           <RefreshCw size={15} className={isFetching ? 'animate-spin' : ''} aria-hidden /> Refresh
@@ -36,7 +36,7 @@ export default function AuditLogsPage() {
       ) : !logs?.length ? (
         <EmptyState title="No audit events recorded yet" description="Account, moderation, and workflow events will appear here as they are recorded." />
       ) : (
-        <Panel padded={false} title={`Audit events (${logs.length})`} description="Most recent first, as returned by the audit endpoint.">
+        <Panel padded={false} title={`Audit events (${logs.length})`}>
           <div className="p-5 sm:p-6">
             <DataTable headers={['Time', 'Actor', 'Action', 'Target', 'Summary']} caption="Audit logs">
               {logs.map((log: any) => (

@@ -67,12 +67,12 @@ export default function TemplateRevisionForm({
         {error && <Notice tone="error" title="Template could not be generated." message={error} />}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="rev" className="rk-label">Revision</label>
-            <input id="rev" value={rev} onChange={(e) => setRev(e.target.value)} placeholder="e.g. 02" className="rk-input" />
+            <label htmlFor={`${filename}-rev`} className="rk-label">Revision</label>
+            <input id={`${filename}-rev`} value={rev} onChange={(e) => setRev(e.target.value)} placeholder="e.g. 02" className="rk-input" />
           </div>
           <div>
-            <label htmlFor="date" className="rk-label">Date</label>
-            <input id="date" value={date} onChange={(e) => setDate(e.target.value)} placeholder="e.g. 2026-11-09" className="rk-input" />
+            <label htmlFor={`${filename}-date`} className="rk-label">Date</label>
+            <input id={`${filename}-date`} value={date} onChange={(e) => setDate(e.target.value)} placeholder="e.g. 2026-11-09" className="rk-input" />
           </div>
         </div>
         <div className="flex items-start gap-2.5 rounded-xl border border-brandNavy-100 bg-brandNavy-50/60 px-4 py-3 text-xs leading-5 text-brandNavy">

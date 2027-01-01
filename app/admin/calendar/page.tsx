@@ -13,7 +13,7 @@ export default function AdminCalendar() {
   return <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
     <header className="mb-6">
       <h1 className="rk-page-title">Defense Calendar</h1>
-      <p className="mt-1 text-sm text-mutedSlate">All departments · Read-only</p>
+      <p className="rk-page-subtitle">View scheduled defenses across all departments.</p>
     </header>
     {calendar.isError ? <p role="alert">Could not load schedules. <button className="rk-link" onClick={calendar.refetch}>Retry</button></p>
       : calendar.currentData ? <ScheduleCalendar staff schedules={calendar.currentData} />

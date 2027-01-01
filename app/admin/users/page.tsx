@@ -701,18 +701,9 @@ export default function AdminUsersPage() {
               </div>
             ) : null}
 
-            <section className="rk-card mb-8 p-4 sm:p-6">
-              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                <div>
-                  <h2 className="rk-section-title">User directory</h2>
-                  <p className="mt-1 text-xs text-mutedSlate">
-                    Status shows sign-in access. Review shows registration or role approval.
-                  </p>
-                </div>
-                {usersFetching && !usersLoading ? <ActionSpinner label="Refreshing accounts" /> : null}
-              </div>
-
-              <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+            <section aria-label="User directory" className="rk-card mb-8 p-4 sm:p-6">
+              {usersFetching && !usersLoading ? <ActionSpinner label="Refreshing accounts" /> : null}
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
                 <label className="block lg:col-span-2">
                   <span className="mb-2 block text-xs font-bold text-mutedSlate">Search</span>
                   <div className="relative">
@@ -855,7 +846,7 @@ export default function AdminUsersPage() {
                   ))}
                 </div>
                 <div className="mt-6 hidden overflow-x-auto md:block">
-                  <table className="rk-table min-w-[900px]">
+                  <table aria-label="User accounts" className="rk-table account-register min-w-[900px]">
                     <thead>
                       <tr>
                         <th className="w-10">
@@ -873,8 +864,8 @@ export default function AdminUsersPage() {
                         <th>Account</th>
                         <th>Role</th>
                         <th>Department</th>
-                        <th>Status</th>
-                        <th>Review</th>
+                        <th>Sign-in status</th>
+                        <th>Approval</th>
                         <th className="text-right">Actions</th>
                       </tr>
                     </thead>

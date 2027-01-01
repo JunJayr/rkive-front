@@ -4,7 +4,7 @@ import { useAccountDepartment } from '@/hooks/useAccountDepartment';
 
 import {
   BarChart3, CalendarDays, ClipboardCheck, ClipboardList, ContactRound, GraduationCap,
-  Inbox, Layers, LayoutDashboard, ShieldCheck, Users, CalendarClock, ListChecks, Bell, Settings,
+  Inbox, LayoutDashboard, ShieldCheck, Users, CalendarClock, ListChecks,
 } from 'lucide-react';
 import AppSidebar, { type SidebarSection } from '@/components/common/workflow/AppSidebar';
 import { OutstandingBadge, useWorkspaceTasks } from '@/components/common/panel/ReviewCounts';
@@ -54,14 +54,9 @@ export default function FacultySidebar() {
     label: multiple ? 'Dean' : 'College oversight', collapsible: multiple,
     items: [
       { name: 'Final approvals', href: '/faculty/awaiting-dean', icon: Inbox, badge: <OutstandingBadge count={counts.dean} /> },
-      { name: 'All applications', href: '/faculty/all-applications', icon: Layers },
       { name: 'Faculty directory', href: '/faculty/directory', icon: ContactRound },
     ],
   });
-  sections.push({ label: 'Personal', items: [
-    { name: 'Notifications', href: '/faculty/notifications', icon: Bell },
-    { name: 'Profile & settings', href: '/faculty/settings', icon: Settings },
-  ] });
   return <AppSidebar workspaceLabel={label} homeHref={home} navLabel="Faculty navigation"
     footerNote={department && (panel || head) && <span className="font-medium text-blue-100">Department · {department}</span>}
     sections={sections} />;

@@ -19,7 +19,7 @@ export default function AdminDocumentsPage() {
       <DashboardHeader
         eyebrow="Administration"
         title="Documents"
-        subtitle="Overview of generated documents and manuscript files stored by the system."
+        subtitle="Browse generated documents and uploaded manuscripts."
       />
 
       <section className="mb-6 grid gap-4 sm:grid-cols-2" aria-label="Document totals">

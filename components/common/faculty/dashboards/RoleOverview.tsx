@@ -51,7 +51,7 @@ export function CollegeOverview({ applications }: { applications?: WorkflowAppli
       })}</ul>
     </Panel>
     <Panel title="Applications by department" description="All defense stages" className={card}
-      actions={<Link href="/faculty/all-applications" className={link}>Applications →</Link>}>
+      actions={<Link href="/faculty/awaiting-dean?view=all" className={link}>Applications →</Link>}>
       {!totals.length && <p className={muted}>{applications ? 'No applications yet.' : 'Department data unavailable.'}</p>}
       <ul className="max-h-80 space-y-5 overflow-auto">{totals.map(t => <li key={t.name}>
         <div className="flex items-baseline justify-between gap-3 text-sm text-brandNavy">

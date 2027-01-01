@@ -1,10 +1,13 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { Suspense, useState, type FormEvent } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { toast } from 'react-toastify';
-import { FileText, Save, Settings as SettingsIcon } from 'lucide-react';
+import { ClipboardList, FileText, Save, Settings as SettingsIcon, Users } from 'lucide-react';
 
 import Sidebar from '@/components/common/admin/Sidebar';
+import TemplateRevisionForm from '@/components/common/admin/TemplateRevisionForm';
 import { EmptyState, Notice, StatusBadge } from '@/components/common/Feedback';
 import DashboardHeader from '@/components/common/workflow/DashboardHeader';
 import DashboardShell from '@/components/common/workflow/DashboardShell';
@@ -15,9 +18,49 @@ import {
   useUpdateSystemSettingsMutation,
   useGetOfficialTemplatesQuery,
   useUpdateOfficialTemplateMutation,
+  useAdminUpdateApplicationTemplateMutation,
+  useAdminUpdatePanelTemplateMutation,
 } from '@/redux/features/authApiSlice';
 
 export default function AdminSettingsPage() {
+  return <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
+    <DashboardHeader title="Settings & Templates" subtitle="Manage shared settings, official templates, and ISO form revisions." />
+    <Suspense fallback={<p>Loading settings…</p>}><SettingsTabs /></Suspense>
+  </DashboardShell>;
+}
+
+const tabs = [
+  ['general', 'Settings & templates'],
+  ['application', 'ISO Application Form'],
+  ['nomination', 'ISO Panel Nomination'],
+] as const;
+
+function SettingsTabs() {
+  const value = useSearchParams().get('tab');
+  const active = tabs.find(([key]) => key === value)?.[0] ?? 'general';
+  const [updateApplication] = useAdminUpdateApplicationTemplateMutation();
+  const [updatePanel] = useAdminUpdatePanelTemplateMutation();
+  return <>
+    <nav aria-label="Template settings" className="mb-5 grid gap-1 rounded-xl border border-brandBorder bg-white p-1.5 sm:grid-cols-3">
+      {tabs.map(([key, label]) => <Link key={key} href={`/admin/settings?tab=${key}`} scroll={false}
+        aria-current={active === key ? 'page' : undefined}
+        className={`rounded-lg px-3 py-2.5 text-center text-sm font-semibold ${active === key ? 'bg-brandNavy text-white' : 'text-brandNavy hover:bg-brandSurface'}`}>
+        {label}
+      </Link>)}
+    </nav>
+    <div hidden={active !== 'general'}><GeneralSettings /></div>
+    <div hidden={active !== 'application'}>
+      <TemplateRevisionForm icon={ClipboardList} updateTemplate={args => updateApplication(args).unwrap()}
+        errorFallback="Failed to update the application template." filename="template_application.docx" />
+    </div>
+    <div hidden={active !== 'nomination'}>
+      <TemplateRevisionForm icon={Users} updateTemplate={args => updatePanel(args).unwrap()}
+        errorFallback="Failed to update the panel nomination template." filename="template_panel.docx" />
+    </div>
+  </>;
+}
+
+function GeneralSettings() {
   const { data: settings, isLoading } = useGetSystemSettingsQuery();
   const { data: templates, refetch: refetchTemplates } = useGetOfficialTemplatesQuery();
   const [updateSettings, { isLoading: savingSettings }] = useUpdateSystemSettingsMutation();
@@ -61,12 +104,7 @@ export default function AdminSettingsPage() {
   };
 
   return (
-    <DashboardShell sidebar={<Sidebar />} notificationsHref="/admin#notifications" dashboardHref="/admin">
-      <DashboardHeader
-        eyebrow="Research administration"
-        title="Settings & Official Templates"
-        subtitle="Manage shared form numbers, revision codes and the official Word templates used for defense applications."
-      />
+    <>
 
       {error && (
         <div className="mb-6">
@@ -187,6 +225,6 @@ export default function AdminSettingsPage() {
           )}
         </div>
       </Panel>
-    </DashboardShell>
+    </>
   );
 }
