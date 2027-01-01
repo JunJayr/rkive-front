@@ -23,8 +23,8 @@
 .rk-staff > aside nav a[aria-current] svg { color: #f4ca6c; }
 .rk-staff > aside a .font-serif { font-size: 1.35rem; letter-spacing: .07em; }
 .rk-staff .admin-campus {
-  height: clamp(0px, 100vh - 690px, 148px);
-  background: url('/admin-campus.svg') center bottom / 100% auto no-repeat;
+  height: min(17dvh, 146px);
+  background: url('/admin-campus.svg') center bottom / contain no-repeat;
   opacity: .5;
   flex-shrink: 0;
 }

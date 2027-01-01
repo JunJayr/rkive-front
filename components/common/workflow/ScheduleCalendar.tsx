@@ -221,8 +221,7 @@ export default function ScheduleCalendar({ staff = false, schedules, initialWeek
         <ChevronRight size={16} aria-hidden />
       </div>)}
     </div>
-    {current && <Drawer title="Defense Details" close={() => setEventId(undefined)}>
-      <p className="font-semibold">{dayLabel(current.date)}</p>
+    {current && <Drawer title="Defense Details" subtitle={dayLabel(current.date)} close={() => setEventId(undefined)}>
       <DefenseCard staff={staff} key={current.schedule_id} schedule={current} href={applicationHref?.(current.application_id)} />
       {applicationHref && <Link className="rk-btn-secondary" href={applicationHref(current.application_id)}>View Application</Link>}
     </Drawer>}

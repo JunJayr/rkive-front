@@ -11,8 +11,8 @@ import type { ReviewItem } from './reviewFilters';
 import styles from './ReviewDrawer.module.css';
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="rounded-xl border border-brandBorder bg-white shadow-sm">
-    <h3 className="border-b border-brandBorder px-4 py-2.5 font-sans text-sm font-bold text-brandNavy sm:px-5">{title}</h3>
+  return <section className="rounded-xl border border-brandBorder bg-white">
+    <h3 className="border-b border-brandBorder px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-600 sm:px-5">{title}</h3>
     <div className="space-y-2 px-4 py-3 text-[13px] leading-5 text-slate-600 sm:px-5">{children}</div>
   </section>;
 }
@@ -111,10 +111,10 @@ function DecisionDrawer({ item, category, close, children, decide, busy, blockAp
     onCancel={event => { event.preventDefault(); if (confirm) setConfirm(null); else dismiss(); }}
     onClick={event => { if (event.target === event.currentTarget) dismiss(); }}
     onAnimationEnd={event => { if (closing && event.target === event.currentTarget) close(); }}>
-    <div className="flex h-full flex-col bg-brandSurface text-ink [overflow-wrap:anywhere]">
+    <div className="flex h-full flex-col bg-white text-ink [overflow-wrap:anywhere]">
       <header className="flex shrink-0 items-start justify-between gap-3 border-b border-brandBorder bg-white px-5 py-4 sm:px-7 sm:py-5">
         <div>
-          <h2 id={title} className="font-sans text-lg font-bold text-brandNavy">{category}</h2>
+          <h2 id={title} className="font-serif text-2xl font-bold text-brandNavy">{category}</h2>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-mutedSlate">
             {item.role && <span>{item.role}</span>}
             {item.status && <StatusBadge status={item.status} label={`Overall: ${item.status.replaceAll('_', ' ')}`} />}

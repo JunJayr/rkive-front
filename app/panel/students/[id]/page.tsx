@@ -7,6 +7,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, BookOpen, CalendarDays, ChevronDown, History, Pencil, Users, type LucideIcon } from 'lucide-react';
 import { toast } from 'react-toastify';
 import PanelSidebar from '@/components/common/panel/Sidebar';
+import { GroupDetails } from '@/components/common/faculty/GroupDetails';
 import { RosterEditor } from '@/components/common/workflow/ManagePanelRoster';
 import { ScheduleActions, scheduleSummary } from '@/components/common/workflow/DefenseScheduleFields';
 import { RevisionVerificationCard } from '@/components/common/academic/AcademicWorkflowTools';
@@ -273,7 +274,11 @@ export default function PanelStudentDetailPage() {
       <Notice tone="error" title="Research group unavailable."
         message={isError ? workflowErrorText(error) : 'This group is unavailable to your account.'}
         onRetry={initial && studentId ? groups.refetch : facultyId || validId ? refetch : undefined} /> :
-      <div className="[overflow-wrap:anywhere]">
+      facultyId && directory.currentData ? <div className="mx-auto max-w-2xl space-y-5 rounded-xl border border-brandBorder bg-white p-5 [overflow-wrap:anywhere]">
+        <h1 className="font-serif text-2xl font-bold text-brandNavy">Research Group Details</h1>
+        <p className="text-sm text-mutedSlate">{research?.department}</p>
+        <GroupDetails {...directory.currentData} />
+      </div> : <div className="[overflow-wrap:anywhere]">
         <DashboardHeader eyebrow={`${research?.stage_label || 'Panel Nomination'} · ${research?.department || group?.department || 'No department'}`}
           title={research?.research_title || group?.research_title || 'Untitled research'}
           subtitle={`${facultyId ? directory.currentData?.faculty_name : 'Your role'}: ${detail?.my_role_label || (adviser ? 'Adviser' : 'Panel')}`}>

@@ -1,10 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import { GroupDetails } from './GroupDetails';
 import { ArrowRight, Award, GraduationCap, Search, Users, UsersRound } from 'lucide-react';
 import {
-  useGetFacultyWorkloadQuery, useGetPanelStudentsQuery, type FacultyWorkload,
+  useGetDirectoryGroupQuery, useGetFacultyWorkloadQuery, useGetPanelStudentsQuery, type FacultyWorkload,
 } from '@/redux/features/authApiSlice';
 import { Notice, RouteSkeleton } from '../Feedback';
 import Drawer from '../workflow/Drawer';
@@ -39,7 +39,10 @@ function Workload({ person, close }: { person: FacultyWorkload; close: () => voi
   const profile = data?.faculty ?? person;
   const total = workloadTotal(profile);
   const share = total ? Math.round(100 * profile.adviser / total) : 0;
-  const base = `/faculty/directory/${person.id}`;
+  const [groupId, setGroupId] = useState<string>();
+  const group = useGetDirectoryGroupQuery({ facultyId: String(person.id), id: groupId ?? '' }, {
+    skip: !groupId, refetchOnMountOrArgChange: true,
+  });
   const names = profile.name.replace(/^(Dr|Prof|Mr|Mrs|Ms)\.?\s+/i, '').trim().split(/\s+/);
   const initials = (names[0][0] + (names.length > 1 ? names[names.length - 1][0] : '')).toUpperCase();
   const tabs = [
@@ -47,8 +50,7 @@ function Workload({ person, close }: { person: FacultyWorkload; close: () => voi
     ...roles.map(({ key, label }) => ({ key, label, count: profile[key] })),
   ];
   return (
-    <Drawer title="Faculty Workload & Assignments" subtitle={profile.department || 'Faculty Directory'} close={close}
-      footer={<Link href={base} className="rk-link inline-flex items-center gap-2 text-sm">View active and completed groups <ArrowRight size={15} aria-hidden /></Link>}>
+    <Drawer title="Faculty Workload & Assignments" subtitle={profile.department || 'Faculty Directory'} close={close}>
       {isError ? <Notice tone="error" title="Could not load faculty assignments." onRetry={refetch} /> : <>
         <section className="flex flex-wrap items-start gap-3 rounded-xl border border-brandBorder p-4">
           <span className="grid size-12 place-items-center rounded-full bg-brandNavy font-bold text-white" aria-hidden>{initials}</span>
@@ -63,7 +65,7 @@ function Workload({ person, close }: { person: FacultyWorkload; close: () => voi
         </section>
         <section aria-label="Active workload" className="grid grid-cols-3 gap-2 text-brandNavy">
           {[
-            ['Total active groups', total], ['As adviser', profile.adviser], ['As panelist', profile.chair + profile.member],
+            ['Total groups', total], ['As adviser', profile.adviser], ['As panelist', profile.chair + profile.member],
           ].map(([label, count], index) => (
             <div key={label} className="rounded-xl border border-brandBorder bg-brandSurface/70 p-2 sm:p-4">
               <h3 className="text-[10px] font-semibold uppercase tracking-wide text-slate-600 sm:text-xs">{label}</h3>
@@ -98,15 +100,23 @@ function Workload({ person, close }: { person: FacultyWorkload; close: () => voi
                 <p className="mt-1 text-sm text-slate-600">{group.research_title || 'Research title pending'}</p>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-brandNavy">{group.stage_label}</span>
-                  <Link href={`${base}/${group.id}`} className="inline-flex items-center gap-1 text-sm font-semibold text-brandNavy hover:underline">
+                  <button onClick={() => setGroupId(String(group.id))} className="inline-flex items-center gap-1 text-sm font-semibold text-brandNavy hover:underline">
                     View Group <ArrowRight size={14} aria-hidden />
-                  </Link>
+                  </button>
                 </div>
               </article>)}
             </section>;
           })}
         {currentData && <Pages current={currentData.page} total={currentData.total_pages} change={setPage} />}
       </>}
+      {groupId && <Drawer title="Research Group Details" subtitle={profile.department || 'Faculty Directory'} close={() => setGroupId(undefined)}>
+        <button className="inline-flex items-center gap-2 text-sm font-semibold text-brandNavy hover:underline" onClick={() => setGroupId(undefined)}>
+          <ArrowRight className="rotate-180" size={15} aria-hidden /> Back to assignments
+        </button>
+        {group.isError ? <Notice tone="error" title="Could not load this group." onRetry={group.refetch} />
+          : group.currentData ? <GroupDetails {...group.currentData} />
+          : <RouteSkeleton compact label="Loading group details" />}
+      </Drawer>}
     </Drawer>
   );
 }

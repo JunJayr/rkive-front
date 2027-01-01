@@ -17,7 +17,7 @@ export default function Drawer({ title, subtitle, close, children, footer }: {
     return () => { dialog.close(); root.style.overflow = previous; };
   }, []);
   return <dialog ref={ref} aria-label={title} onCancel={e => { e.preventDefault(); close(); }}
-    className={`${styles.drawer} ${footer ? 'bg-white open:flex open:flex-col' : 'bg-brandSurface'} text-ink`}>
+    className={`${styles.drawer} ${subtitle || footer ? 'bg-white open:flex open:flex-col' : 'bg-brandSurface'} text-ink`}>
     <header className="sticky top-0 z-10 flex items-center justify-between border-b border-brandBorder bg-white px-5 py-4">
       <div>
         <h2 className={`${subtitle ? 'font-serif text-2xl' : 'text-xl'} font-bold text-brandNavy`}>{title}</h2>

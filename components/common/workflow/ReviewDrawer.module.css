@@ -12,6 +12,7 @@
   box-shadow: -12px 0 48px rgb(10 28 55 / 16%);
 }
 .drawer::backdrop { background: rgb(9 23 46 / 42%); }
+.drawer .drawer::backdrop { background: transparent; }
 @media (max-width: 767px) { .drawer { width: 100vw; } }
 @media (prefers-reduced-motion: no-preference) {
   .drawer[open] { animation: enter 220ms ease-out; }

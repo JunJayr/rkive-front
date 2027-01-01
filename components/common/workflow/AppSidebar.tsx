@@ -174,13 +174,18 @@ export default function AppSidebar({
         </div>
       ))}
       {extra && showLabels ? <div className="mt-6">{extra}</div> : null}
-      {footerNote && showLabels ? (
+      {!staff && footerNote && showLabels ? (
         <div className="mt-6 rounded-lg border border-white/10 bg-white/5 px-3 py-3 text-[11px] leading-5 text-blue-100/80">
           {footerNote}
         </div>
       ) : null}
     </nav>
   );
+
+  const staffFooter = staff && <>
+    <div className="admin-campus" aria-hidden="true" />
+    {footerNote && <div className="shrink-0 border-t border-white/10 bg-white/5 px-5 py-4 [overflow-wrap:anywhere]">{footerNote}</div>}
+  </>;
 
   const brand = (showLabels: boolean) => (
     <Link href={homeHref} className="flex min-w-0 items-center gap-3" aria-label={`RKIVE ${workspaceLabel} home`}>
@@ -248,6 +253,7 @@ export default function AppSidebar({
           </button>
         </div>
         {renderNav(true)}
+        {staffFooter}
       </aside>
 
       {/* Desktop sidebar */}
@@ -260,7 +266,7 @@ export default function AppSidebar({
           {brand(!collapsed)}
         </div>
         {renderNav(!collapsed)}
-        {staff && !collapsed && sections.length <= 3 && <div className="admin-campus" aria-hidden="true" />}
+        {!collapsed && staffFooter}
         <div className={staff ? 'absolute -right-3.5 top-[18px] z-20' : 'relative shrink-0 border-t border-white/10 p-3'}>
           <button
             type="button"

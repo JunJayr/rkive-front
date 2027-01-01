@@ -6,6 +6,7 @@ import { useGetDepartmentStudentMonitorQuery } from '@/redux/features/authApiSli
 import { useAccountDepartment } from '@/hooks/useAccountDepartment';
 import { Notice, RouteSkeleton, StatusBadge } from '../Feedback';
 import Drawer from '../workflow/Drawer';
+import { GroupSummary } from './GroupDetails';
 import { openRecord, RecordDetails } from '../workflow/RecordDetails';
 
 const cards = [
@@ -125,35 +126,15 @@ export default function StudentMonitor() {
           footer={<p className="flex gap-3 text-sm text-mutedSlate"><LockKeyhole size={16} className="mt-0.5 shrink-0" aria-hidden />
             Department heads have read-only access to this group’s registration and committee.
           </p>}>
-          <section className="rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className={heading}>Group & research overview</h3><Stage label={selected.stage} />
-            </div>
-            <p className="mt-3 text-lg font-semibold text-brandNavy">{selected.title || 'Research title pending'}</p>
-            <h4 className={`${heading} mt-4 border-t border-brandBorder pt-4`}>Group roster</h4>
-            <ul className="mt-2 space-y-2 text-sm">
-              {selected.members?.length ? selected.members.map((person, index) => (
-                <li key={index} className="flex flex-wrap justify-between gap-2">
-                  <span>{person.name}{person.is_lead && ' (Lead)'}</span>
-                  <span className="font-mono text-xs text-mutedSlate">{person.student_number}</span>
-                </li>
-              )) : <li>{selected.name}</li>}
-            </ul>
-          </section>
-          <section className="rounded-xl border border-brandBorder">
-            <h3 className={`${heading} border-b border-brandBorder px-4 py-3`}>Faculty committee</h3>
-            <dl className="divide-y divide-brandBorder text-sm">
-              {[
-                ['Assigned adviser', selected.adviser], ['Panel chair', selected.chair], ['Panel members', selected.panel?.join(', ')],
-              ].map(([label, value]) => <div key={label} className={detailRow}>
-                <dt className="text-mutedSlate">{label}</dt><dd className="font-medium">{value || 'Unassigned'}</dd>
-              </div>)}
-            </dl>
-          </section>
+          <GroupSummary title={selected.title} stage={selected.stage} status={<RegistrationStatus status={selected.status} />}
+            members={selected.members?.length ? selected.members : [{ name: selected.name, is_lead: true }]}
+            committee={[
+              { name: selected.adviser, role: 'adviser' }, { name: selected.chair, role: 'panel_chair' },
+              ...(selected.panel ?? []).map(name => ({ name, role: 'member' })),
+            ].filter(p => p.name)} />
           <section className="rounded-xl border border-brandBorder">
             <h3 className={`${heading} border-b border-brandBorder px-4 py-3`}>Registration & approval log</h3>
             <dl className="divide-y divide-brandBorder text-sm">
-              <div className={detailRow}><dt className="text-mutedSlate">Registration status</dt><dd><RegistrationStatus status={selected.status} /></dd></div>
               <div className={detailRow}><dt className="text-mutedSlate">Submitted date</dt><dd>{selected.submitted_at
                 ? new Date(selected.submitted_at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : 'Not recorded'}</dd></div>
               <div className="px-4 py-3"><dt className="text-mutedSlate">Adviser review notes</dt>

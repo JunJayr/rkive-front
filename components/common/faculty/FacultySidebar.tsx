@@ -4,7 +4,7 @@ import { useAccountDepartment } from '@/hooks/useAccountDepartment';
 
 import {
   BarChart3, CalendarDays, ClipboardCheck, ClipboardList, ContactRound, GraduationCap,
-  Inbox, LayoutDashboard, ShieldCheck, Users, CalendarClock, ListChecks,
+  Inbox, LayoutDashboard, ShieldCheck, Users, CalendarClock,
 } from 'lucide-react';
 import AppSidebar, { type SidebarSection } from '@/components/common/workflow/AppSidebar';
 import { OutstandingBadge, useWorkspaceTasks } from '@/components/common/panel/ReviewCounts';
@@ -17,14 +17,13 @@ export default function FacultySidebar() {
   const head = roles.includes('department_head');
   const dean = roles.includes('dean');
   const home = '/faculty/dashboard';
-  const { personal, counts, total, failed, loading } = useWorkspaceTasks(panel, head, dean);
+  const { personal, counts } = useWorkspaceTasks(panel, head, dean);
   const multiple = [panel, head, dean].filter(Boolean).length > 1;
   const label = multiple ? 'Faculty workspace' : dean ? 'Dean' : head ? 'Department Head' : 'Panel / Adviser';
   const sections: SidebarSection[] = [{
     label: 'Workspace',
     items: [
       { name: 'Dashboard', href: home, icon: LayoutDashboard, exact: true },
-      { name: 'My tasks', href: '/faculty/tasks', icon: ListChecks, badge: <OutstandingBadge count={failed || loading ? undefined : total} /> },
       { name: 'Defense Calendar', href: '/faculty/calendar', icon: CalendarDays },
       ...(panel ? [{ name: 'My Availability', href: '/faculty/availability', icon: CalendarClock }] : []),
     ],
@@ -58,6 +57,7 @@ export default function FacultySidebar() {
     ],
   });
   return <AppSidebar workspaceLabel={label} homeHref={home} navLabel="Faculty navigation"
-    footerNote={department && (panel || head) && <span className="font-medium text-blue-100">Department · {department}</span>}
+    footerNote={department && <><span className="block text-[10px] font-bold uppercase tracking-widest text-blue-200/80">Department</span>
+      <span className="block text-sm font-medium text-white">{department}</span></>}
     sections={sections} />;
 }

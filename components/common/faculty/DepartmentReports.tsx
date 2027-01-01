@@ -139,12 +139,16 @@ export default function DepartmentReports({ initialStage }: { initialStage: stri
       <button className="rk-btn-secondary" disabled={start+10>=count} onClick={()=>setPage(current+1)}>Next</button>
     </div>}
     </div>
-    {history && <Drawer title="Research Progress" close={() => setSelected(undefined)}>
-      <h3 className="text-xl font-bold text-brandNavy">{history[0].research_title}</h3>
-      <p>{history[0].lead_researcher} · {history[0].department}</p>
-      <ol className="space-y-5 border-l-2 border-brandGold pl-5">{[...history].reverse().map(app =>
-        <li className="space-y-2" key={app.application_id}>
-          <strong>{app.stage_label}</strong> <StatusBadge status={app.status} />
+    {history && <Drawer title="Research Progress" subtitle={history[0].department || 'Research reports'} close={() => setSelected(undefined)}>
+      <section className="space-y-2 rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
+        <h3 className="text-lg font-semibold text-brandNavy">{history[0].research_title}</h3>
+        <p className="text-sm text-mutedSlate">Lead researcher · {history[0].lead_researcher}</p>
+        <p className="text-sm text-mutedSlate">Adviser · {history[0].adviser_name || 'Unassigned'}</p>
+      </section>
+      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">Defense history</h3>
+      <ol className="space-y-3">{[...history].reverse().map(app =>
+        <li className="space-y-2 rounded-xl border border-brandBorder p-4 text-sm" key={app.application_id}>
+          <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-brandNavy">{app.stage_label}</strong> <StatusBadge status={app.status} /></div>
           <p className="text-sm text-mutedSlate">Submitted: {readableDate(app.submitted_at)}</p>
           <Link className="rk-link" href={`/faculty/approvals?id=${app.application_id}`}>View Application →</Link>
         </li>)}</ol>
