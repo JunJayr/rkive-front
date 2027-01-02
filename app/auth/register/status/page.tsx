@@ -67,28 +67,18 @@ export default function RegistrationStatusPage() {
   }, []);
   useEffect(() => {
     void check();
-    const started = Number(localStorage.getItem('rkive-status-start')) || Date.now();
-    // Cookies are shared by tabs. Close stale summaries and edit forms without
-    // sending a logout request that could end the other tab's new session.
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === 'rkive-status-start' || event.key === null) {
-        setRecord(undefined);
-        location.replace('/auth/login');
-      }
-    };
-    window.addEventListener('storage', onStorage);
+    const started = Number(sessionStorage.getItem('rkive-status-start')) || Date.now();
     // Remove rendered personal information when the server session times out,
     // even if the applicant leaves the page open without making more requests.
     const timer = window.setTimeout(() => {
       setRecord(undefined);
       setError('Your registration session has expired. Sign in again to continue.');
-      if (Number(localStorage.getItem('rkive-status-start')) === started) {
-        localStorage.removeItem('rkive-status-start');
+      if (Number(sessionStorage.getItem('rkive-status-start')) === started) {
+        sessionStorage.removeItem('rkive-status-start');
       }
     }, Math.max(0, started + 15 * 60 * 1000 - Date.now()));
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener('storage', onStorage);
     };
   }, [check]);
   async function leave() {
@@ -96,7 +86,7 @@ export default function RegistrationStatusPage() {
     setRecord(undefined);
     try {
       await authRequest(path, undefined, 'DELETE');
-      localStorage.removeItem('rkive-status-start');
+      sessionStorage.removeItem('rkive-status-start');
       router.replace('/auth/login');
     } catch (err) {
       setError(authMessage(err));

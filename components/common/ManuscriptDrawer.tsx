@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Drawer from './workflow/Drawer';
+import { tabApiRoot } from '@/redux/services/tabSession';
 import {
   ArrowLeft,
   Bookmark,
@@ -119,8 +120,7 @@ function Manuscript({ manuscriptID, close, open, back }: {
     setDownloadLoading(true);
     setDownloadError(null);
     try {
-      const host = process.env.NEXT_PUBLIC_HOST || '';
-      const res = await fetch(`${host}/api/repository/manuscripts/${manuscriptID}/download/`, {
+      const res = await fetch(`${await tabApiRoot()}/repository/manuscripts/${manuscriptID}/download/`, {
         method: 'GET',
         credentials: 'include',
       });
@@ -155,8 +155,7 @@ function Manuscript({ manuscriptID, close, open, back }: {
     setPreviewLoading(true);
     setPreviewError(null);
     try {
-      const host = process.env.NEXT_PUBLIC_HOST || '';
-      const res = await fetch(`${host}/api/repository/manuscripts/${manuscriptID}/preview/`, {
+      const res = await fetch(`${await tabApiRoot()}/repository/manuscripts/${manuscriptID}/preview/`, {
         method: 'GET',
         credentials: 'include',
       });

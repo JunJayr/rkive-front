@@ -24,7 +24,7 @@ export default function PasswordResetForm({ link }: { link?: { uid: string; toke
         await authRequest('users/reset_password_confirm/', {
           ...link, new_password: form.get('password'), re_new_password: form.get('re_password'),
         });
-        localStorage.removeItem('rkive-status-start');
+        sessionStorage.removeItem('rkive-status-start');
       } else {
         await authRequest('users/reset_password/', { email: String(form.get('email')).trim().toLowerCase() });
       }

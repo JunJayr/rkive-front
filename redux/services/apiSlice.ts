@@ -6,12 +6,13 @@ import type {
 } from '@reduxjs/toolkit/query';
 import { logout } from '../features/authSlice';
 import { Mutex } from 'async-mutex';
+import { tabApiRoot } from './tabSession';
 
 const mutex = new Mutex();
-const baseQuery = fetchBaseQuery({
-	baseUrl: `${process.env.NEXT_PUBLIC_HOST || ''}/api`,
-	credentials: 'include',
-});
+const baseQuery: ReturnType<typeof fetchBaseQuery> = async (args, api, options) => {
+	const baseUrl = await tabApiRoot();
+	return fetchBaseQuery({ baseUrl, credentials: 'include' })(args, api, options);
+};
 const baseQueryWithReauth: BaseQueryFn<
 	string | FetchArgs,
 	unknown,

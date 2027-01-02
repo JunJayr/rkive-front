@@ -176,7 +176,7 @@ export default function RegistrationForm({ kind, initial, cancel }: {
         if (signature) body.append('signature', signature);
         await authRequest(endpoint, body);
       }
-      localStorage.removeItem('rkive-status-start');
+      sessionStorage.removeItem('rkive-status-start');
       go(3);
     } catch (err) {
       const message = authMessage(err);

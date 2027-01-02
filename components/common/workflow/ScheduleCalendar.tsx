@@ -106,13 +106,13 @@ export default function ScheduleCalendar({ staff = false, schedules, initialWeek
   useEffect(() => {
     if (initialWeek) return;
     let preferred: Mode | null = null;
-    try { preferred = localStorage.getItem(storageKey) as Mode | null; } catch {}
+    try { preferred = sessionStorage.getItem(storageKey) as Mode | null; } catch {}
     setMode(preferred && staffModes.includes(preferred) && (staff || preferred !== 'Day') ? preferred : window.innerWidth < 768 ? 'Agenda' : 'Month');
   }, [initialWeek, staff, storageKey]);
   function choose(value: Mode) {
     setSelected('');
     setMode(value);
-    try { localStorage.setItem(storageKey, value); } catch {}
+    try { sessionStorage.setItem(storageKey, value); } catch {}
   }
   const now = new Date();
   const today = localDay(now);

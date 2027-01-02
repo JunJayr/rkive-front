@@ -5,6 +5,7 @@ import { normalizeAccountType, useGetUserRoleMutation, type AccountType } from '
 import { homeRouteForRoles, normalizeRoles } from '@/constants/rbac';
 import { logout, setAuthLogin } from '@/redux/features/authSlice';
 import { authMessage, authRequest } from '@/components/common/auth/request';
+import { tabApiRoot } from '@/redux/services/tabSession';
 
 export function useServerRole() {
   const [getRole] = useGetUserRoleMutation();
@@ -60,13 +61,11 @@ export default function useLogin() {
       }
       setCheckingSession(false);
     }
-    if (localStorage.getItem('authState')) {
-      loadRole().then(dashboard => {
-        if (active) router.replace(dashboard);
-      }, showLogin);
-    } else {
-      showLogin();
-    }
+    void tabApiRoot().then(async () => {
+      if (!sessionStorage.getItem('authState')) return showLogin();
+      const dashboard = await loadRole();
+      if (active) router.replace(dashboard);
+    }).catch(showLogin);
     return () => { active = false; };
   }, [loadRole, router]);
 
@@ -82,12 +81,12 @@ export default function useLogin() {
         email: String(form.get('email')).trim(), password: form.get('password'),
       });
       if (result.registration) {
-        localStorage.setItem('rkive-status-start', String(Date.now()));
+        sessionStorage.setItem('rkive-status-start', String(Date.now()));
         router.replace('/auth/register/status');
         return;
       }
       const dashboard = await loadRole();
-      localStorage.setItem('authState', String(Date.now()));
+      sessionStorage.setItem('authState', String(Date.now()));
       router.replace(dashboard);
     } catch (err) {
       setError(authMessage(err));

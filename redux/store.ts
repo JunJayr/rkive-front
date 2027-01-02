@@ -17,8 +17,8 @@ authCacheResetListener.startListening({
   effect: (_action, listenerApi) => {
     listenerApi.dispatch(apiSlice.util.resetApiState());
     if (typeof window !== 'undefined') {
-      localStorage.removeItem('authState');
-      localStorage.removeItem('rkive-status-start');
+      sessionStorage.removeItem('authState');
+      sessionStorage.removeItem('rkive-status-start');
       localStorage.removeItem('token');
     }
   },
