@@ -10,18 +10,14 @@
 .rk-staff > aside nav { padding: 1.5rem .875rem; }
 .rk-staff > aside nav p, .rk-staff > aside nav button[aria-expanded] {
   color: #a3b8d3;
-  font-size: .65rem;
-  letter-spacing: .15em;
 }
 .rk-staff > aside nav a {
   color: #d9e3f2;
-  font-size: .855rem;
   height: 2.65rem;
 }
 .rk-staff > aside nav a:hover { background: #ffffff12; }
 .rk-staff > aside nav a[aria-current] { color: white; background: #ffffff18; }
 .rk-staff > aside nav a[aria-current] svg { color: #f4ca6c; }
-.rk-staff > aside a .font-serif { font-size: 1.35rem; letter-spacing: .07em; }
 .rk-staff .admin-campus {
   height: min(17dvh, 146px);
   background: url('/admin-campus.svg') center bottom / contain no-repeat;

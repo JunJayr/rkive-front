@@ -58,7 +58,7 @@ export default function TemplateRevisionForm({
           <Icon size={22} aria-hidden />
         </div>
         <div>
-          <h2 className="font-sans text-lg font-bold text-ink">Template revision</h2>
+          <h2 className="rk-panel-title">Template revision</h2>
           <p className="mt-0.5 text-xs text-mutedSlate">Provide the revision number and date used in the template.</p>
         </div>
       </div>

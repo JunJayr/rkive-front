@@ -100,7 +100,7 @@ export default function AppSidebar({
   const renderItem = (item: SidebarItem, showLabels: boolean) => {
     const Icon = item.icon;
     const active = isActive(item);
-    const itemClass = `relative flex h-10 items-center rounded-lg text-[13px] ${
+    const itemClass = `relative flex h-10 items-center rounded-lg text-sm ${
       showLabels ? 'gap-3 px-3' : 'justify-center px-0'
     }`;
     if (item.locked) {
@@ -151,7 +151,7 @@ export default function AppSidebar({
       {sections.map((section, sectionIndex) => (
         <div key={section.label ?? `section-${sectionIndex}`} className={sectionIndex > 0 ? 'mt-6' : ''}>
           {section.label && section.collapsible && showLabels ? (
-            <button type="button" className="mb-1 flex w-full items-center justify-between px-3 py-1 text-[10px] font-bold uppercase tracking-[.15em] text-blue-100/70 hover:text-white"
+            <button type="button" className="mb-1 flex w-full items-center justify-between px-3 py-1 text-[.65rem] font-bold uppercase tracking-[.15em] text-blue-100/70 hover:text-white"
               aria-expanded={!folded.includes(section.label)}
               onClick={() => {
                 const name = section.label!;
@@ -160,7 +160,7 @@ export default function AppSidebar({
               {section.label}<ChevronDown aria-hidden size={14} className={folded.includes(section.label) ? '-rotate-90' : ''} />
             </button>
           ) : section.label && showLabels ? (
-            <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-blue-200/50">
+            <p className="mb-2 px-3 text-[.65rem] font-bold uppercase tracking-[.15em] text-blue-200/50">
               {section.label}
             </p>
           ) : sectionIndex > 0 ? (
@@ -194,7 +194,7 @@ export default function AppSidebar({
       </span>
       {showLabels ? (
         <span className="min-w-0 overflow-hidden">
-          <span className="block truncate font-serif text-[17px] font-bold leading-tight tracking-wide text-white">RKIVE</span>
+          <span className="block truncate font-serif text-[1.35rem] font-bold leading-tight tracking-[.07em] text-white">RKIVE</span>
           <span className="block truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-blue-200/70">
             {workspaceLabel}
           </span>
@@ -211,7 +211,7 @@ export default function AppSidebar({
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brandGold text-brandNavy">
             <BookOpen size={16} aria-hidden />
           </span>
-          <span className="text-base font-extrabold tracking-tight text-brandNavy">RKIVE</span>
+          <span className="font-serif text-base font-bold tracking-[.07em] text-brandNavy">RKIVE</span>
           <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-mutedSlate">{workspaceLabel}</span>
         </span>
         <button

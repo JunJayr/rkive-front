@@ -152,7 +152,7 @@ export default function FacultyDirectory({ dean }: { dean: boolean }) {
           }`}>
           <span>
             <span className={`block text-[11px] font-semibold uppercase tracking-wider ${role === key ? 'text-blue-100' : 'text-mutedSlate'}`}>{label}</span>
-            <strong className="mt-1 block font-serif text-3xl font-semibold tabular-nums">{count}</strong>
+            <strong className="rk-stat-value mt-1 block">{count}</strong>
           </span>
           <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${role === key ? 'bg-brandGold text-brandNavy' : color}`}>
             <Icon size={18} aria-hidden />

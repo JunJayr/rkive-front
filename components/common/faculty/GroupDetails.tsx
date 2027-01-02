@@ -19,7 +19,7 @@ export function GroupSummary({ title, stage, members, committee, status, context
         <span className="mr-auto rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-brandNavy">{stage || 'Registration'}</span>
         {status}
       </div>
-      <h3 className="mt-3 text-lg font-semibold leading-snug text-brandNavy">{title || 'Research title pending'}</h3>
+      <h3 className="rk-section-title mt-3 leading-snug">{title || 'Research title pending'}</h3>
       {context && <p className="mt-1 text-sm text-mutedSlate">{context}</p>}
     </section>
     <div className="grid gap-3 sm:grid-cols-2">

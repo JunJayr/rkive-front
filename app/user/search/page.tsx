@@ -199,7 +199,7 @@ function BrowseResearchContent() {
 
           <section className="min-w-0" aria-label="Search results">
             <div className="mb-4">
-              <h2 className="font-sans text-[15px] font-bold text-ink">
+              <h2 className="rk-panel-title">
                 {query ? `Results for “${query}”` : 'Approved research'}
               </h2>
               <p className="mt-0.5 text-xs text-mutedSlate" aria-live="polite">
@@ -242,7 +242,7 @@ function BrowseResearchContent() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
-                            <h3 className="min-w-0 flex-1 font-sans text-[15px] font-bold leading-snug text-ink">
+                            <h3 className="rk-panel-title min-w-0 flex-1 leading-snug">
                               <button aria-haspopup="dialog" onClick={() => setSelected(String(id))} className="text-left transition group-hover:text-brandNavy hover:underline">
                                 {m.title || 'Untitled Manuscript'}
                               </button>

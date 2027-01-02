@@ -56,7 +56,7 @@ export default function StudentMonitor() {
               }`}>
               <span>
                 <span className={`block text-[10px] font-semibold uppercase tracking-wider sm:text-xs ${active ? 'text-blue-100' : 'text-mutedSlate'}`}>{label}</span>
-                <strong className="mt-1 block font-serif text-2xl font-semibold tabular-nums sm:text-3xl">
+                <strong className="rk-stat-value mt-1 block">
                   {data.filter(row => !filter || row.status === filter).length}
                 </strong>
               </span>

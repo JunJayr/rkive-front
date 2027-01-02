@@ -80,7 +80,7 @@ export default function DepartmentReports({ initialStage }: { initialStage: stri
       </div>
     <div className="rk-card overflow-hidden" onChangeCapture={() => setPage(1)}>
     <div className="p-5">
-      <h2 className="text-lg font-semibold text-brandNavy">Department research progress</h2>
+      <h2 className="rk-section-title">Department research progress</h2>
       <p className="mt-1 max-w-2xl text-sm text-mutedSlate">Furthest defense stage per nomination. Unlinked applications appear separately. Completed means final defense approved.</p>
     </div>
     <div className="flex flex-wrap gap-2 px-5 pb-3 print:hidden">
@@ -141,7 +141,7 @@ export default function DepartmentReports({ initialStage }: { initialStage: stri
     </div>
     {history && <Drawer title="Research Progress" subtitle={history[0].department || 'Research reports'} close={() => setSelected(undefined)}>
       <section className="space-y-2 rounded-xl border border-brandBorder bg-brandSurface/60 p-4">
-        <h3 className="text-lg font-semibold text-brandNavy">{history[0].research_title}</h3>
+        <h3 className="rk-section-title">{history[0].research_title}</h3>
         <p className="text-sm text-mutedSlate">Lead researcher · {history[0].lead_researcher}</p>
         <p className="text-sm text-mutedSlate">Adviser · {history[0].adviser_name || 'Unassigned'}</p>
       </section>

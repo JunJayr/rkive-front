@@ -73,7 +73,7 @@ export default function SubmitForm() {
               <FileText size={22} aria-hidden />
             </div>
             <div>
-              <h2 className="font-sans text-lg font-bold text-ink">Manuscript details</h2>
+              <h2 className="rk-panel-title">Manuscript details</h2>
               <p className="mt-0.5 text-xs text-mutedSlate">Complete all required fields to submit your research document.</p>
             </div>
           </div>
@@ -82,7 +82,7 @@ export default function SubmitForm() {
             <section className="space-y-5">
               <div className="flex items-center gap-3 border-b border-brandBorder pb-4">
                 <BookOpen size={19} className="text-brandNavy" aria-hidden />
-                <h3 className="font-sans text-lg font-bold text-ink">Research information</h3>
+                <h3 className="rk-panel-title">Research information</h3>
               </div>
 
               <div>
@@ -128,7 +128,7 @@ export default function SubmitForm() {
             <section className="space-y-5">
               <div className="flex items-center gap-3 border-b border-brandBorder pb-4">
                 <UploadCloud size={20} className="text-brandNavy" aria-hidden />
-                <h3 className="font-sans text-lg font-bold text-ink">Manuscript document</h3>
+                <h3 className="rk-panel-title">Manuscript document</h3>
               </div>
 
               <div>

@@ -25,7 +25,7 @@ export function Submission({ title, department, adviser, date, children, profile
       </span>
       {label && <span className="mr-auto rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-brandNavy">{label}</span>}
     </div>
-    <h3 className="mt-3 text-lg font-semibold leading-snug text-brandNavy">{title}</h3>
+    <h3 className="rk-section-title mt-3 leading-snug">{title}</h3>
     {department && <p className="mt-1 text-mutedSlate">{department}</p>}
     {hasBadges && <div className="mt-3 flex flex-wrap items-center gap-2">
       {review.status && <StatusBadge status={review.status} label={`Overall: ${review.status.replaceAll('_', ' ')}`} />}

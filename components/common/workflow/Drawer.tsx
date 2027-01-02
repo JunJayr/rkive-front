@@ -20,7 +20,7 @@ export default function Drawer({ title, subtitle, close, children, footer }: {
     className={`${styles.drawer} ${subtitle || footer ? 'bg-white open:flex open:flex-col' : 'bg-brandSurface'} text-ink`}>
     <header className="sticky top-0 z-10 flex items-center justify-between border-b border-brandBorder bg-white px-5 py-4">
       <div>
-        <h2 className={`${subtitle ? 'font-serif text-2xl' : 'text-xl'} font-bold text-brandNavy`}>{title}</h2>
+        <h2 className="rk-drawer-title">{title}</h2>
         {subtitle && <p className="mt-1 text-sm text-mutedSlate">{subtitle}</p>}
       </div>
       <button type="button" className="rounded-lg p-2 hover:bg-brandSurface" aria-label="Close" onClick={close}><X size={19} /></button>

@@ -128,7 +128,7 @@ function DecisionDrawer({ item, category, close, children, decide, busy, blockAp
     <div className="flex h-full flex-col bg-white text-ink [overflow-wrap:anywhere]">
       <header className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-3 border-b border-brandBorder bg-white px-5 py-4">
         <div className="min-w-0">
-          <h2 id={title} className="font-serif text-2xl font-bold text-brandNavy">{category}</h2>
+          <h2 id={title} className="rk-drawer-title">{category}</h2>
           {item.department && <p className="mt-1 text-sm text-mutedSlate">{item.department}</p>}
         </div>
         <button type="button" disabled={saving} aria-label="Close review" onClick={dismiss} className="rounded-lg p-2 hover:bg-brandSurface"><X size={19} /></button>

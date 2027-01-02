@@ -232,7 +232,7 @@ function Manuscript({ manuscriptID, close, open, back }: {
                   {isBookmarked ? 'Saved to collection' : 'Save to collection'}
                 </button>
               </div>
-              <h3 className="mt-3 text-lg font-semibold leading-snug text-brandNavy">{manuscript.title}</h3>
+              <h3 className="rk-section-title mt-3 leading-snug">{manuscript.title}</h3>
               {(manuscript.authors?.length ?? 0) > 0 && (
                 <p className="mt-3 flex items-start gap-2 text-sm text-mutedSlate">
                   <Users size={15} className="mt-0.5 shrink-0" aria-hidden />
@@ -331,7 +331,7 @@ function Manuscript({ manuscriptID, close, open, back }: {
 
             {related.length > 0 && (
               <section className="rk-card mt-6 px-5 py-5 sm:px-6" aria-label="Related research">
-                <h2 className="font-sans text-[15px] font-bold text-ink">Related research</h2>
+                <h2 className="rk-panel-title">Related research</h2>
                 <p className="mt-0.5 text-xs text-mutedSlate">Similar approved manuscripts you may find useful.</p>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   {related.map((item: any) => (

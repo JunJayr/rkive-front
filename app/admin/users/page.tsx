@@ -1191,7 +1191,7 @@ export default function AdminUsersPage() {
             </span>
             <div className="grow">
               <p className="text-[10px] font-bold uppercase tracking-[.16em] text-brandGold-200">User Management</p>
-              <h2 id="manage-account-title" className="text-xl font-semibold">Edit user</h2>
+              <h2 id="manage-account-title" className="rk-panel-title text-white">Edit user</h2>
             </div>
             <button type="button" className="grid size-9 place-items-center rounded-lg text-white/80 transition hover:bg-white/15 hover:text-white focus-visible:outline-brandGold"
               onClick={() => setSelectedUser(null)} disabled={busy} aria-label="Close account management">
@@ -1445,7 +1445,7 @@ export default function AdminUsersPage() {
           className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-auto rounded-2xl bg-white p-6 text-ink shadow-2xl backdrop:bg-slate-950/60">
             <div className="flex items-center gap-2 text-rose-700">
               <FiTrash2 size={20} aria-hidden="true" />
-              <h3 id="delete-user-title" className="text-lg font-bold">{deleteTargets.length === 1 ? 'Delete user?' : `Delete ${deleteTargets.length} users?`}</h3>
+              <h3 id="delete-user-title" className="rk-panel-title">{deleteTargets.length === 1 ? 'Delete user?' : `Delete ${deleteTargets.length} users?`}</h3>
             </div>
             <p className="mt-4 text-sm text-slate-600">
               The users listed below will immediately lose access. This action cannot be undone.

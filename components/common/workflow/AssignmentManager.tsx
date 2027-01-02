@@ -249,7 +249,7 @@ export default function AssignmentManager({
             <div className="mb-4 flex items-start justify-between gap-3">
               <div className="flex items-center gap-2">
                 <FiUsers className="text-brandNavy" aria-hidden />
-                <h3 id="assignment-dialog-title" className="text-lg font-bold text-brandNavy">
+                <h3 id="assignment-dialog-title" className="rk-section-title">
                   {dialog.kind === 'remove'
                     ? `Remove ${dialog.assignment.label}`
                     : canDirectFor(dialog.assignment)

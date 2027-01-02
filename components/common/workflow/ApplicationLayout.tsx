@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { FiCheck, FiChevronDown, FiClock, FiPlus, FiRefreshCw, FiTrash2, FiUsers, FiX } from 'react-icons/fi';
 
 export const card = 'rk-card p-4 sm:p-6';
-export const heading = 'flex items-center gap-2.5 font-sans text-sm font-bold uppercase tracking-wide text-brandNavy before:h-4 before:w-1 before:rounded-full before:bg-brandGold';
+export const heading = 'rk-section-title flex items-center gap-2.5 before:h-4 before:w-1 before:rounded-full before:bg-brandGold';
 export const disclosure = 'flex cursor-pointer list-none items-center justify-between gap-3 rounded focus-visible:outline-brandNavy [&::-webkit-details-marker]:hidden';
 export const chevron = 'shrink-0 text-brandNavy transition-transform group-open:rotate-180';
 

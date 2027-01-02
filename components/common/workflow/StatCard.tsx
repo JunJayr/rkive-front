@@ -35,7 +35,7 @@ export default function StatCard({ label, value, icon: Icon, detail, href, tone 
     </span>
     <span className={`mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 ${detail ? 'flex-col' : 'flex-col sm:flex-row'}`}>
       {loading ? <span role="status" aria-label={`Loading ${label}`} className="rk-skeleton h-8 w-14" /> :
-        <strong className="max-w-full break-words text-2xl tabular-nums sm:text-3xl">{value}</strong>}
+        <strong className="rk-stat-value max-w-full break-words">{value}</strong>}
       <span className={`text-sm font-medium ${primary ? 'text-blue-100' : 'text-slate-600'}`}>{label}</span>
     </span>
     {detail && (loading ? <span className="rk-skeleton mt-2 block h-4 w-3/4" /> :

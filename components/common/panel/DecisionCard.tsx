@@ -57,7 +57,7 @@ export default function DecisionCard({
             <span className="text-xs font-medium text-mutedSlate">{application.stage_label}</span>
             <span className="text-xs font-medium text-mutedSlate">attempt {application.attempt}</span>
           </div>
-          <h3 className="mt-2 font-sans text-[15px] font-bold text-ink">{application.research_title || 'Untitled research'}</h3>
+          <h3 className="rk-panel-title mt-2">{application.research_title || 'Untitled research'}</h3>
           <p className="mt-1 text-sm text-mutedSlate">Lead researcher: {application.lead_researcher || '—'}</p>
           {!!application.decision_reason && (
             <p className="mt-2 text-xs font-semibold text-[#9c2b2b]">Decision reason: {application.decision_reason}</p>

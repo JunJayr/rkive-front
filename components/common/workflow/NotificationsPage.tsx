@@ -217,7 +217,7 @@ export default function NotificationsPage({
             <Bell size={26} aria-hidden />
           </span>
           <div className="max-w-md">
-            <h2 className="font-serif text-2xl font-bold text-brandNavy">{emptyTitle}</h2>
+            <h2 className="rk-section-title">{emptyTitle}</h2>
             <p className="mt-2 text-sm leading-6 text-mutedSlate">{emptyDescription}</p>
           </div>
           <Link href={dashboardHref} className="rk-btn-primary mt-1">

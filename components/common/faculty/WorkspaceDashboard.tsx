@@ -85,8 +85,8 @@ function Workspace({ page }: { page: Page }) {
   return <DashboardShell sidebar={<FacultySidebar />} dashboardHref={home} notificationsHref="/faculty/notifications">
     <header className="mb-5 flex flex-wrap items-center justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="font-serif text-[30px] font-bold leading-tight tracking-tight text-[#102747] sm:text-[36px]">{title}</h1>
-        <p className="mt-1 break-words text-sm text-slate-600">{subtitle}</p>
+        <h1 className="rk-page-title text-[#102747]">{title}</h1>
+        <p className="rk-page-subtitle break-words text-slate-600">{subtitle}</p>
       </div>
       {dashboard && <div className="flex flex-wrap gap-2 print:hidden">
         <Link href={calendarUrl} className="rk-btn-secondary"><CalendarDays size={16} />Calendar</Link>
@@ -108,7 +108,7 @@ function Workspace({ page }: { page: Page }) {
         className="group min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-blue-300 hover:shadow-md">
         <span className="flex items-center justify-between gap-1">
           {value === undefined && !error ? <span className="rk-skeleton h-8 w-10" /> :
-            <strong className="text-[28px] leading-tight tabular-nums text-brandNavy">{value ?? '—'}</strong>}
+              <strong className="rk-stat-value text-brandNavy">{value ?? '—'}</strong>}
           <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${tone}`}><Icon size={18} aria-hidden /></span>
         </span>
         <span className="mt-2 block text-sm font-medium text-slate-600 group-hover:text-brandNavy">{label}</span>
